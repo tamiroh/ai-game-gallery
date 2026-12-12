@@ -1,0 +1,764 @@
+---
+import GameHeader from "../../components/GameHeader.astro";
+import game from "./index";
+---
+
+<!doctype html>
+<html lang="en" data-game="sunwake">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content={game.description} />
+    <link rel="icon" href={game.thumbnail} />
+    <title>Sunwake</title>
+  </head>
+  <body>
+    <GameHeader />
+    <sunwake-flight data-mode="menu">
+      <canvas aria-label="Sunwake flight over the Azure Isles" tabindex="-1"></canvas>
+      <div class="shade"></div>
+      <div class="tools">
+        <button id="sound" aria-label="Sound" aria-pressed="true" title="Sound (M)">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor" />
+            <path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+            <path class="off" d="m16 9 6 6m0-6-6 6" />
+          </svg>
+        </button>
+        <button id="screen" aria-label="Full screen" title="Full screen (F)">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5" />
+          </svg>
+        </button>
+        <button id="pause" class="flying" aria-label="Pause" title="Pause (P)">
+          <svg viewBox="0 0 24 24">
+            <path stroke-width="4" d="M8 5v14m8-14v14" />
+          </svg>
+        </button>
+      </div>
+      <section class="menu">
+        <h1>
+          <svg class="emblem" viewBox="0 0 300 68" aria-hidden="true">
+            <defs>
+              <linearGradient id="sunset" x1="0" x2="0" y1="0" y2="1">
+                <stop stop-color="#ffe870" />
+                <stop offset="1" stop-color="#ff8927" />
+              </linearGradient>
+            </defs>
+            <path fill="url(#sunset)" d="M113 41a37 37 0 0 1 74 0zm0 4h74l-2 7h-70zm4 11h66l-4 6h-58z" />
+            <g fill="currentColor" id="wing">
+              <path d="M0 24h106l-3 11H31zM36 40h66l1 9H60zm31 14h37l4 8H88z" />
+            </g>
+            <use href="#wing" transform="translate(300,0) scale(-1,1)" />
+          </svg>
+          <svg class="logo" viewBox="0 0 620 124" role="img" aria-label="Sunwake">
+            <text
+              x="2"
+              y="108"
+              textLength="601"
+              lengthAdjust="spacingAndGlyphs"
+              transform="skewX(-12) translate(22)"
+              fill="currentColor"
+            >
+              SUNWAKE
+            </text>
+          </svg>
+        </h1>
+        <div class="subtitle">Rhythm flight</div>
+        <div class="actions">
+          <button class="primary" id="start">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 4l14 8-14 8z" fill="currentColor" />
+            </svg>
+            Take off
+          </button>
+          <button id="guide">
+            <svg viewBox="0 0 24 24">
+              <path d="M7 6h10q3 0 4 5l1 5q0 5-5 1l-2-2H9l-2 2q-5 4-5-1l1-5q1-5 4-5zM6 10.5h4M8 8.5v4M15 11h.1M18 9h.1" />
+            </svg>
+            How to fly
+          </button>
+        </div>
+      </section>
+      <div class="record menu-only">
+        <svg viewBox="0 0 24 24">
+          <path d="M6 4h12v5q0 6-6 7-6-1-6-7zM6 6H2q0 7 5 7m11-7h4q0 7-5 7M12 16v4m-4 1h8" />
+        </svg>
+        Personal best <b id="best">—</b>
+      </div>
+      <button
+        id="listen"
+        class="track menu-only"
+        aria-label="Play Into the Blue with autopilot"
+        title="Watch the airshow"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-8v6" />
+        </svg>
+        <span>
+          <small>Play soundtrack</small>Into the Blue
+        </span>
+        <svg class="play-icon" viewBox="0 0 24 24">
+          <path d="M6 4l14 8-14 8z" fill="currentColor" />
+        </svg>
+      </button>
+      <button id="leave" hidden>
+        End show
+      </button>
+      <div class="flying">
+        <div class="stats">
+          <strong id="points">000000</strong>
+          <div id="combo">0 chain</div>
+        </div>
+        <div class="route">
+          <span id="zone"></span>
+          <div class="progress">
+            <div id="bar"></div>
+          </div>
+        </div>
+        <svg id="aim" viewBox="-28 -16 56 32" aria-hidden="true">
+          <path d="M-24 0h17M7 0h17M0-12v5" />
+          <circle r="7" />
+        </svg>
+        <svg id="pointer" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 2l14 10-14 10 4-10z" />
+        </svg>
+        <div id="feedback"></div>
+        <div id="hint"></div>
+        <div id="stick">
+          <div></div>
+        </div>
+        <button id="roll" aria-label="Roll">
+          <svg viewBox="0 0 24 24">
+            <path d="M20 12a8 8 0 1 0-4 7m0-11 4 4 3-5" />
+          </svg>
+          Roll
+        </button>
+      </div>
+      <section class="cover" hidden>
+        <div class="card">
+          <h2></h2>
+          <div id="instructions">
+            <p>
+              Steer the small white sight into each gold ring. It turns green when you’re lined up. Hit the center for a
+              perfect note.
+            </p>
+            <dl>
+              <dt>Steer</dt>
+              <dd>Arrow keys, WASD or drag</dd>
+              <dt>Roll</dt>
+              <dd>Space or tap Roll</dd>
+              <dt>Pause</dt>
+              <dd>P or Esc</dd>
+            </dl>
+            <p>Start a roll just before a ring for bonus points. Chain hits for up to 4× points.</p>
+          </div>
+          <div id="results" hidden>
+            <span id="grade"></span>
+            <strong id="total"></strong>
+            <span id="award"></span>
+            <dl>
+              <dt>Rings</dt>
+              <dd id="rings"></dd>
+              <dt>Perfect</dt>
+              <dd id="perfect"></dd>
+              <dt>Rolls scored</dt>
+              <dd id="tricks"></dd>
+              <dt>Best chain</dt>
+              <dd id="chain"></dd>
+            </dl>
+          </div>
+          <button id="continue" class="primary">
+            Resume
+          </button>
+          <button id="restart">Restart flight</button>
+          <button id="home">Title screen</button>
+        </div>
+      </section>
+    </sunwake-flight>
+    <script>
+      import "./game";
+    </script>
+  </body>
+</html>
+
+<style>
+  html[data-game="sunwake"],
+  body {
+    margin: 0;
+    height: 100%;
+    background: #006097;
+    overflow: hidden;
+    font-family: Arial, Helvetica, sans-serif;
+    color: white;
+  }
+  body :global(header.gallery-header) {
+    position: absolute;
+    z-index: 5;
+    top: max(16px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    background: transparent !important;
+    border: 0 !important;
+    color: white;
+    font-weight: 600;
+    text-shadow: 0 1px 5px #01335a;
+  }
+  body:has([data-mode="play"]) :global(.gallery-header) {
+    display: none;
+  }
+  sunwake-flight {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    isolation: isolate;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas,
+  .shade,
+  .cover {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    outline: 0;
+  }
+  .shade {
+    background:
+      linear-gradient(0deg, #0023499c, transparent 21%, transparent 86%, #0023524f),
+      linear-gradient(90deg, #00295169, transparent 64%);
+    pointer-events: none;
+  }
+  [data-mode="play"] .shade {
+    background: linear-gradient(#04225369, transparent 16%, transparent 83%, #00265340);
+  }
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+    cursor: pointer;
+    font:
+      700 16px Arial,
+      sans-serif;
+    color: white;
+    background: #07325370;
+    border: 1px solid #fff7;
+    border-radius: 50px;
+    padding: 0 24px;
+    height: 54px;
+    backdrop-filter: blur(12px);
+    transition:
+      transform 0.18s,
+      background 0.2s;
+    box-shadow: 0 4px 14px #00204421;
+    white-space: nowrap;
+  }
+  button:hover {
+    transform: translateY(-2px);
+    background: #174973cd;
+  }
+  button:active {
+    transform: scale(0.96);
+  }
+  button:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 4px;
+  }
+  svg {
+    width: 23px;
+    height: 23px;
+    flex: none;
+  }
+  button svg,
+  .track svg,
+  .record svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tools {
+    position: absolute;
+    right: max(26px, env(safe-area-inset-right));
+    top: max(22px, env(safe-area-inset-top));
+    display: flex;
+    gap: 10px;
+    z-index: 3;
+  }
+  .tools button {
+    height: 44px;
+    width: 44px;
+    padding: 0;
+    background: #052c564d;
+    border-color: #fff5;
+  }
+  .tools button:hover {
+    background: #073253ad;
+  }
+  [aria-pressed="true"] .off,
+  [aria-pressed="false"] .on,
+  [hidden],
+  sunwake-flight:not([data-mode="menu"]) :is(.menu, .menu-only),
+  sunwake-flight:not([data-mode="play"]) .flying {
+    display: none;
+  }
+  .menu {
+    position: absolute;
+    top: 48%;
+    left: 6%;
+    transform: translateY(-50%);
+    width: min(43%, 78vh);
+    text-align: center;
+  }
+  h1 {
+    margin: 0;
+    filter: drop-shadow(0 5px 0 #094d80) drop-shadow(0 9px 16px #00294d69);
+  }
+  .emblem {
+    display: block;
+    width: 47%;
+    height: auto;
+    margin: 0 auto 1%;
+  }
+  .logo {
+    display: block;
+    width: 100%;
+    height: auto;
+    font:
+      1000 137px "Arial Black",
+      Arial,
+      sans-serif;
+    letter-spacing: -5px;
+    stroke: white;
+    stroke-width: 3px;
+  }
+  .subtitle,
+  small,
+  .route,
+  #hint,
+  #combo {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 6px #003059c4;
+  }
+  .subtitle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    letter-spacing: 0.43em;
+    margin: 2% 0 9%;
+    font-size: clamp(11px, 1.1vw, 18px);
+  }
+  .subtitle:before,
+  .subtitle:after {
+    content: "";
+    height: 2px;
+    background: #fff9;
+    box-shadow: 0 1px 3px #00386266;
+    width: 10%;
+  }
+  .actions {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    align-items: center;
+  }
+  .primary {
+    background: linear-gradient(#ffe767, #ffbb27);
+    border-color: #fff091;
+    color: #102f48;
+    box-shadow:
+      0 4px #e37a17,
+      0 7px 22px #00295147;
+    text-transform: uppercase;
+    font:
+      1000 18px "Arial Black",
+      Arial,
+      sans-serif;
+    letter-spacing: 0.04em;
+    padding: 0 32px;
+    height: 55px;
+    margin-bottom: 4px;
+  }
+  .primary:hover {
+    background: #ffe271;
+  }
+  .record,
+  .track {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    font-weight: 600;
+    font-size: 15px;
+    text-shadow: 0 2px 4px #002545aa;
+    position: absolute;
+    bottom: max(29px, env(safe-area-inset-bottom));
+  }
+  .track {
+    right: 34px;
+    color: white;
+    text-align: left;
+    padding: 6px 0 6px 10px;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    backdrop-filter: none;
+  }
+  .track:hover {
+    background: transparent;
+    color: #ffe266;
+  }
+  .play-icon {
+    width: 14px;
+  }
+  #leave {
+    position: absolute;
+    bottom: 22px;
+    right: 26px;
+    height: 40px;
+    font-size: 14px;
+  }
+  [data-show="true"] .stats,
+  [data-show="true"] .route,
+  [data-show="true"] #roll,
+  [data-show="true"] #stick,
+  [data-show="true"] #hint,
+  [data-show="true"] #feedback,
+  [data-show="true"] #aim,
+  [data-show="true"] #pointer {
+    display: none;
+  }
+  .record {
+    left: 34px;
+  }
+  .record svg,
+  .record b {
+    color: #ffde5c;
+  }
+  .record b {
+    font-size: 20px;
+  }
+  small {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    margin-bottom: 4px;
+    opacity: 0.8;
+  }
+  .cover[hidden] {
+    display: none;
+  }
+  .cover {
+    display: grid;
+    place-items: center;
+    background: #0216367d;
+    backdrop-filter: blur(9px);
+    z-index: 4;
+    overflow: auto;
+  }
+  .card {
+    width: min(370px, 76vw);
+    padding: clamp(18px, 7vw, 34px);
+    border-radius: 25px;
+    text-align: center;
+    background: linear-gradient(145deg, #144b70f5, #062342f5);
+    border: 1px solid #ffffff47;
+    box-shadow: 0 16px 55px #00204373;
+  }
+  h2 {
+    margin: 0 0 22px;
+    font:
+      italic 1000 34px "Arial Black",
+      Arial,
+      sans-serif;
+    text-transform: uppercase;
+    letter-spacing: -1px;
+  }
+  p,
+  dl {
+    font-size: 16px;
+    line-height: 1.52;
+    text-align: left;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 9px;
+    border-block: 1px solid #fff3;
+    padding: 16px 0;
+  }
+  dt {
+    font-weight: 700;
+    color: #ffdc61;
+  }
+  dd {
+    text-align: right;
+    margin: 0;
+  }
+  .card button[hidden] {
+    display: none;
+  }
+  .card button {
+    width: 100%;
+    margin-top: 14px;
+  }
+  .card button:not(.primary) {
+    height: 44px;
+  }
+  #total,
+  #points {
+    display: block;
+    font:
+      italic 1000 36px "Arial Black",
+      Arial,
+      sans-serif;
+    letter-spacing: 0.02em;
+  }
+  #grade {
+    color: #ffdf65;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    font-weight: 800;
+  }
+  #award,
+  #combo {
+    color: #ffdf63;
+  }
+  #aim,
+  #pointer {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px #002148);
+  }
+  #aim {
+    stroke: white;
+    fill: none;
+    stroke-width: 3.5;
+    width: clamp(32px, 5vh, 50px);
+    height: auto;
+    stroke-linecap: round;
+  }
+  #aim[data-lock="on"] {
+    stroke: #66ffbc;
+  }
+  #pointer {
+    fill: #ffdf52;
+  }
+  .stats,
+  .route,
+  #feedback,
+  #hint {
+    position: absolute;
+    text-shadow: 0 2px 7px #0023429e;
+    pointer-events: none;
+  }
+  .stats {
+    top: max(22px, env(safe-area-inset-top));
+    left: max(26px, env(safe-area-inset-left));
+  }
+  #combo {
+    letter-spacing: 0.13em;
+    font-size: 15px;
+  }
+  .route {
+    top: max(31px, env(safe-area-inset-top));
+    width: min(26%, 350px);
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+  .progress {
+    background: #001a4055;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 6px;
+    border: 1px solid #fff6;
+  }
+  #bar {
+    height: 5px;
+    background: #ffe059;
+  }
+  #feedback,
+  #hint {
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    white-space: nowrap;
+  }
+  #feedback {
+    top: 19%;
+    font:
+      italic 1000 clamp(22px, 3vw, 40px) "Arial Black",
+      Arial,
+      sans-serif;
+    color: #ffe565;
+  }
+  #hint {
+    bottom: 8%;
+    letter-spacing: 0.12em;
+    font-size: 14px;
+  }
+  #stick,
+  #roll {
+    position: absolute;
+    bottom: 10%;
+    display: none;
+  }
+  #stick {
+    left: 7%;
+    width: 96px;
+    height: 96px;
+    background: #08355933;
+    border-radius: 100%;
+    border: 2px solid #fffb;
+    pointer-events: none;
+  }
+  #stick div {
+    position: absolute;
+    inset: 28px;
+    background: #fffc;
+    border-radius: 100%;
+  }
+  #roll {
+    right: 7%;
+    height: 82px;
+    width: 82px;
+    flex-direction: column;
+    gap: 2px;
+    background: #0732537a;
+  }
+  @media (pointer: coarse) {
+    #stick {
+      display: block;
+    }
+    #roll {
+      display: flex;
+    }
+    #hint {
+      bottom: 3%;
+      font-size: 12px;
+    }
+  }
+  @media (max-width: 960px) {
+    .actions {
+      gap: 10px;
+    }
+    .actions button {
+      padding: 0 18px;
+      height: 47px;
+      font-size: 14px;
+      gap: 6px;
+    }
+    .tools {
+      right: 15px;
+      top: max(16px, env(safe-area-inset-top));
+    }
+    .tools button {
+      width: 38px;
+      height: 38px;
+    }
+    .stats {
+      top: 14px;
+      left: 15px;
+    }
+    #points {
+      font-size: 25px;
+    }
+    #combo {
+      font-size: 12px;
+    }
+    .route {
+      top: 21px;
+      font-size: 10px;
+      letter-spacing: 0.09em;
+    }
+  }
+  @media (max-aspect-ratio: 1/1) {
+    .menu {
+      width: min(87%, 59vh);
+      left: 50%;
+      top: 14%;
+      transform: translateX(-50%);
+    }
+    .shade {
+      background: linear-gradient(#00284e73, transparent 60%, transparent 83%, #00284e9e);
+    }
+    .track,
+    .record {
+      font-size: 12px;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      gap: 6px;
+    }
+    .record {
+      left: 14px;
+    }
+    .track {
+      right: 14px;
+      padding: 0;
+    }
+    .play-icon {
+      display: none;
+    }
+    small {
+      font-size: 8px;
+    }
+    .route {
+      top: 78px;
+      width: 57%;
+    }
+    #feedback {
+      top: 21%;
+    }
+    #hint {
+      font-size: 11px;
+    }
+    .tools {
+      gap: 6px;
+    }
+  }
+  @media (max-width: 360px) {
+    .actions button {
+      padding: 0 12px;
+      font-size: 13px;
+    }
+    .record svg {
+      display: none;
+    }
+  }
+  @media (max-height: 540px) {
+    .menu {
+      top: 49%;
+      width: 44%;
+    }
+    .actions button {
+      padding: 0 12px;
+      font-size: 13px;
+      height: 39px;
+    }
+    .record,
+    .track {
+      bottom: 12px;
+      font-size: 12px;
+    }
+    .card {
+      padding: 20px;
+      margin: 12px 0;
+    }
+    p,
+    dl {
+      font-size: 14px;
+    }
+    h2 {
+      font-size: 26px;
+    }
+  }
+</style>
