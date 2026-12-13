@@ -1,0 +1,640 @@
+---
+import { track, targets } from "./circuit";
+const path = track.nodes
+  .filter((_, i) => i % 5 === 0)
+  .map(({ x, z }) => Math.round(x) + "," + Math.round(z))
+  .join(" ");
+---
+
+<div id="lap-hud" data-phase="grid">
+  <div class="timer">
+    <span class="stripes">Time trial</span>
+    <b id="lap-time">0:00.000</b>
+    <div class="sector-line">
+      <i id="lap-progress"></i>
+    </div>
+    <div class="best">
+      <span>Best</span> <span id="lap-best">—</span>
+    </div>
+    <span id="lap-delta" hidden></span>
+  </div>
+  <div class="layout">
+    <svg class="track" viewBox="2900 -234 480 589" aria-hidden="true">
+      <polygon points={path} fill="none" stroke="#112344a6" stroke-width="35" />
+      <polygon points={path} fill="none" stroke="#fff9ec" stroke-width="15" />
+      <path d="M2912 50H2977" stroke="#ffc654" stroke-width="12" />
+      <circle id="lap-ghost" cx="0" cy="0" r="15" fill="#41fffb" stroke="#122446" stroke-width="6" />
+      <path
+        id="lap-arrow"
+        d="M0 -37L23 19L0 12L-23 19Z"
+        stroke-linejoin="round"
+        fill="#ffbd38"
+        stroke="#17213f"
+        stroke-width="7"
+      />
+    </svg>
+  </div>
+  <div class="meter">
+    <div>
+      <b id="lap-speed">0</b> <span>km/h</span>
+    </div>
+    <div class="battery">
+      <i id="lap-charge"></i>
+    </div>
+    <div class="boost">
+      <span id="lap-power">Boost</span>
+      <span id="lap-energy">100%</span>
+    </div>
+  </div>
+  <div class="guide">
+    <strong id="lap-turn"></strong>
+    <div>
+      <b id="lap-name"></b>
+      <span id="lap-ahead"></span>
+    </div>
+  </div>
+  <div id="lap-callout" role="status" hidden></div>
+  <div class="start">
+    <div class="eyebrow">
+      <i></i>Hibiki Motor Club<i></i>
+    </div>
+    <h2>Coast Circuit</h2>
+    <div class="challenge">
+      1 lap · 2.37 km <span>Gold ≤ {targets[0]} s</span>
+    </div>
+    <div class="prompt desktop">
+      Hold <kbd>W</kbd> to start
+    </div>
+    <div class="prompt mobile">Push up to start</div>
+  </div>
+  <div class="how desktop">
+    <span>
+      <kbd>A</kbd> <kbd>D</kbd> Steer
+    </span>
+    <span>
+      <kbd>Space</kbd> Brake
+    </span>
+    <span>
+      <kbd>Shift</kbd> Boost
+    </span>
+  </div>
+  <div class="how mobile">Steer with the stick · Brake to recharge</div>
+  <div class="finish">
+    <div class="result">
+      <div class="eyebrow">
+        <i></i>
+        <span id="lap-prize">Finish</span>
+        <i></i>
+      </div>
+      <h2 id="lap-final"></h2>
+      <div id="lap-outcome"></div>
+      <button id="lap-retry">
+        <kbd>Space</kbd> Race again
+      </button>
+    </div>
+  </div>
+</div>
+<style>
+  #lap-hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: #fffaf0;
+    font-weight: 750;
+    line-height: 1.15;
+    --navy: #0e1b39da;
+    --tint: var(--mint);
+    font-variant-numeric: tabular-nums;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  .timer,
+  .layout,
+  .guide,
+  .meter,
+  #lap-callout,
+  .how,
+  .start,
+  .finish {
+    position: absolute;
+  }
+  .timer,
+  .guide,
+  .meter,
+  #lap-callout,
+  .how,
+  .start,
+  .result {
+    background: var(--navy);
+    border: 1px solid #f8e4ae37;
+    box-shadow: 0 5px 15px #05173018;
+    border-radius: 17px;
+  }
+  .timer {
+    display: grid;
+    gap: 5px;
+    top: var(--top);
+    left: var(--left);
+    padding: 13px 18px;
+    min-width: 164px;
+  }
+  .stripes,
+  .eyebrow,
+  .boost,
+  .meter span,
+  .best,
+  .guide span {
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.095em;
+  }
+  .stripes {
+    color: var(--gold);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .stripes::before {
+    content: "";
+    background: repeating-linear-gradient(90deg, var(--gold) 0 5px, transparent 5px 9px);
+    width: 24px;
+    height: 10px;
+    transform: skewX(-21deg);
+  }
+  #lap-time,
+  .meter b,
+  h2 {
+    font-weight: 950;
+    letter-spacing: -0.054em;
+    font-style: italic;
+  }
+  #lap-time {
+    font-size: 29px;
+  }
+  .sector-line,
+  .battery {
+    height: 5px;
+    border-radius: 10px;
+    background: #ffffff43;
+    overflow: hidden;
+    position: relative;
+  }
+  .sector-line::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 32.6%,
+      #202540 32.6% 34%,
+      transparent 34% 66%,
+      #202540 66% 67.4%,
+      transparent 67.4%
+    );
+  }
+  .sector-line i,
+  .battery i {
+    display: block;
+    transform-origin: left center;
+    background: var(--gold);
+    width: 100%;
+    height: 100%;
+  }
+  .best,
+  .boost {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 2px;
+  }
+  .best span + span,
+  .boost span + span {
+    letter-spacing: 0;
+  }
+  #lap-delta {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    background: var(--navy);
+    padding: 4px 12px;
+    border-radius: 8px;
+    font-size: 15px;
+    color: var(--mint);
+  }
+  #lap-delta.behind {
+    color: #ff9e85;
+  }
+  .layout {
+    left: var(--left);
+    bottom: var(--bottom);
+    width: clamp(106px, 12.75vw, 213px);
+  }
+  .track {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(0 2px 3px #0d153388);
+  }
+  .track polygon {
+    stroke-linejoin: round;
+  }
+  .meter {
+    right: var(--right);
+    bottom: var(--bottom);
+    min-width: 155px;
+    padding: 10px 17px 13px;
+    text-align: right;
+  }
+  .meter b {
+    font-size: 44px;
+    line-height: 1.05;
+  }
+  .meter span {
+    font-style: italic;
+  }
+  .battery {
+    height: 7px;
+    margin: 5px 0 6px;
+  }
+  .battery i {
+    background: var(--tint);
+  }
+  .boost {
+    color: var(--tint);
+  }
+  .guide {
+    display: flex;
+    align-items: center;
+    top: var(--top);
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 12px;
+    padding: 9px 17px;
+    min-width: 152px;
+  }
+  .guide strong {
+    font:
+      900 30px/1 ui-sans-serif,
+      system-ui;
+    color: var(--gold);
+  }
+  .guide b,
+  .guide span {
+    display: block;
+  }
+  .guide span {
+    margin-top: 3px;
+    color: #e2eaff;
+    font-size: 10px;
+  }
+  .guide b {
+    font-size: 16px;
+  }
+  .start,
+  #lap-callout,
+  .how {
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  #lap-callout {
+    top: calc(var(--top) + 77px);
+    background: #123e43de;
+    color: #b2ffce;
+    border-radius: 40px;
+    padding: 8px 18px;
+    text-transform: uppercase;
+    font-size: 14px;
+    font-weight: 950;
+    letter-spacing: 0.04em;
+  }
+  #lap-callout.warn {
+    background: #ab3033f5;
+    color: white;
+  }
+  #lap-callout.big {
+    top: 22%;
+    font-size: clamp(44px, 10vh, 100px);
+    background: none;
+    color: var(--gold);
+    border: 0;
+    box-shadow: none;
+    text-shadow:
+      0 0.065em #d54a24,
+      0 0.117em #15204b;
+    letter-spacing: -0.037em;
+    font-style: italic;
+  }
+  .start {
+    top: 21%;
+    padding: 18px 29px;
+    text-align: center;
+    box-shadow:
+      inset 0 -3px #ffffff29,
+      0 6px 30px #120f2b4f;
+    backdrop-filter: blur(12px);
+  }
+  .eyebrow {
+    display: flex;
+    gap: 10px;
+    color: var(--gold);
+    justify-content: center;
+    align-items: center;
+  }
+  .eyebrow i {
+    width: 29px;
+    height: 10px;
+    background: repeating-conic-gradient(currentColor 0 25%, transparent 25% 50%) 0/10px 10px;
+    transform: skewX(-12deg);
+  }
+  h2 {
+    font-size: clamp(34px, 5.2vh, 56px);
+    margin: 3px 0 8px;
+    line-height: 1.12;
+  }
+  .challenge,
+  #lap-outcome {
+    font-size: 14px;
+  }
+  .challenge span {
+    color: var(--gold);
+    padding-left: 9px;
+  }
+  .prompt,
+  #lap-retry {
+    margin-top: 15px;
+    color: var(--ink);
+    font-size: 16px;
+    padding: 9px 19px;
+    border: 1px solid #fff599;
+    border-radius: 30px;
+    font-weight: 900;
+    background: linear-gradient(170deg, #ffe88a, #ffc036);
+    text-shadow: none;
+  }
+  kbd {
+    display: inline-block;
+    padding: 2px 5px;
+    line-height: 1.2;
+    border-radius: 5px;
+    font-family: inherit;
+    font-weight: 900;
+    color: var(--ink);
+    background: ivory;
+    text-shadow: none;
+    font-size: 0.9em;
+  }
+  .how {
+    bottom: var(--bottom);
+    display: flex;
+    gap: 16px;
+    font-size: 13px;
+    padding: 7px 13px;
+  }
+  .finish {
+    inset: 0;
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    padding-top: 14vh;
+  }
+  .result {
+    text-align: center;
+    padding: 21px 32px;
+    background: #101d3ef2;
+  }
+  .finish h2 {
+    font-size: clamp(36px, 7vh, 68px);
+  }
+  .finish .eyebrow {
+    color: var(--medal);
+    font-size: 18px;
+  }
+  #lap-retry {
+    cursor: pointer;
+    pointer-events: auto;
+    font-family: inherit;
+  }
+  #lap-retry:hover {
+    filter: brightness(1.07);
+  }
+  .mobile,
+  .guide,
+  .finish,
+  .start,
+  .how,
+  #lap-callout[hidden],
+  #lap-delta[hidden] {
+    display: none;
+  }
+  [data-phase="finish"] .finish {
+    display: grid;
+  }
+  [data-phase="grid"] .start {
+    display: block;
+  }
+  [data-phase="grid"] .how.desktop,
+  [data-phase="lap"] .guide {
+    display: flex;
+  }
+  [data-phase="finish"] :is(.meter, .timer, .layout) {
+    display: none;
+  }
+  @media (pointer: coarse), (max-width: 740px) {
+    .desktop,
+    [data-phase="grid"] .how.desktop,
+    #lap-retry kbd {
+      display: none;
+    }
+    .prompt.mobile,
+    [data-phase="grid"] .how.mobile {
+      display: block;
+    }
+    .layout {
+      bottom: calc(var(--bottom) + 132px);
+      width: min(106px, 22vw);
+    }
+    .meter {
+      bottom: calc(var(--bottom) + 93px);
+      min-width: 116px;
+      padding: 9px 12px;
+    }
+    .meter b {
+      font-size: 33px;
+    }
+    .meter span,
+    .best,
+    .stripes {
+      font-size: 9px;
+    }
+    .timer {
+      padding: 9px 12px;
+      min-width: 121px;
+    }
+    #lap-time {
+      font-size: 21px;
+    }
+    .how {
+      bottom: calc(var(--bottom) + 251px);
+      font-size: 12px;
+    }
+  }
+  @media (max-width: 740px) {
+    .timer {
+      min-width: 106px;
+      padding: 8px 10px;
+    }
+    #lap-time {
+      font-size: 19px;
+    }
+    #lap-delta {
+      font-size: 13px;
+    }
+    .layout {
+      bottom: calc(var(--bottom) + 129px);
+    }
+    .start {
+      top: 22%;
+      padding: 15px 20px;
+    }
+    .finish {
+      padding-top: 18vh;
+    }
+    .finish h2 {
+      font-size: clamp(36px, 5.3vh, 48px);
+    }
+    .guide {
+      top: calc(var(--top) + 93px);
+      left: auto;
+      right: var(--right);
+      transform: none;
+      min-width: 117px;
+      text-align: right;
+      justify-content: space-between;
+      padding: 8px 13px;
+      gap: 6px;
+    }
+    .guide strong {
+      font-size: 22px;
+    }
+    .guide b {
+      font-size: 14px;
+    }
+    #lap-callout {
+      top: calc(var(--top) + 158px);
+      font-size: 12px;
+    }
+    .challenge {
+      font-size: 12px;
+    }
+    .how {
+      bottom: calc(var(--bottom) + 65px);
+      max-width: 140px;
+      white-space: normal;
+      text-align: center;
+      padding: 6px 9px;
+      font-size: 11px;
+    }
+    #lap-callout.big {
+      top: 29%;
+    }
+    .result {
+      padding: 21px 26px;
+    }
+  }
+  @media (max-width: 369px) {
+    .how.mobile {
+      max-width: 104px;
+      bottom: calc(var(--bottom) + 30px);
+    }
+  }
+  @media (max-height: 540px) {
+    .timer {
+      padding: 6px 11px;
+      min-width: 107px;
+      gap: 3px;
+    }
+    .best,
+    .stripes,
+    .meter span {
+      font-size: 9px;
+    }
+    #lap-time {
+      font-size: 18px;
+    }
+    .meter {
+      right: calc(var(--right) + 133px);
+      bottom: var(--bottom);
+      padding: 6px 11px;
+      min-width: 99px;
+    }
+    .meter b {
+      font-size: 26px;
+    }
+    .battery {
+      margin: 3px 0;
+    }
+    .guide {
+      top: var(--top);
+      left: 49%;
+      right: auto;
+      transform: translateX(-50%);
+      min-width: 115px;
+      padding: 6px 11px;
+      gap: 8px;
+    }
+    .guide b {
+      font-size: 13px;
+    }
+    #lap-callout {
+      top: calc(var(--top) + 53px);
+      font-size: 12px;
+    }
+    .how,
+    .layout,
+    [data-phase="grid"] .how.mobile {
+      display: none;
+    }
+    .start {
+      padding: 10px 20px;
+      top: 14%;
+    }
+    .start h2 {
+      font-size: 29px;
+      margin: 1px 0 5px;
+    }
+    .prompt {
+      font-size: 14px;
+      margin-top: 7px;
+      padding: 5px 10px;
+    }
+    .challenge {
+      font-size: 12px;
+    }
+    [data-phase="grid"] .meter {
+      display: none;
+    }
+    .result {
+      padding: 12px 20px;
+    }
+    .finish {
+      padding-top: 10vh;
+    }
+    .finish .eyebrow {
+      font-size: 14px;
+    }
+    #lap-outcome {
+      font-size: 12px;
+    }
+    #lap-retry {
+      font-size: 14px;
+      margin-top: 8px;
+      padding: 7px 17px;
+    }
+    .finish h2 {
+      font-size: 29px;
+    }
+  }
+</style>

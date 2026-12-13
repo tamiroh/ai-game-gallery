@@ -1,0 +1,261 @@
+---
+import Icon from "./Icon.astro";
+---
+
+<div class="ribbon">
+  <div class="course">
+    <i id="air-bearing">
+      <Icon name="go" />
+    </i>
+    <div class="goal">
+      <strong id="air-target">Updraft 1</strong>
+      <span id="air-range">150 m</span>
+    </div>
+    <div class="ascent">
+      <strong id="air-climb">0.0 m/s</strong>
+      <span id="air-clock">0:00</span>
+    </div>
+    <button id="soaring-guide" type="button" aria-pressed="false" aria-label="Toggle automatic course steering">
+      <kbd>G</kbd>
+      <span id="air-guide">Auto steer</span>
+    </button>
+  </div>
+  <div class="progress">
+    <div id="air-progress"></div>
+  </div>
+  <div class="status" id="air-title" role="status"></div>
+</div>
+<style>
+  .ribbon {
+    width: max-content;
+    max-width: 100%;
+    position: absolute;
+    left: 50%;
+    top: var(--top);
+    transform: translateX(-50%);
+    text-align: center;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .course {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    color: white;
+    white-space: nowrap;
+    line-height: 1.13;
+    background: linear-gradient(112deg, #15273ee8, #162035d9);
+    border-radius: 30px;
+    padding: 7px;
+    border: 1px solid #e3feff5e;
+    box-shadow: 0 3px 16px #031d3937;
+    backdrop-filter: blur(7px);
+  }
+  #air-bearing {
+    width: 39px;
+    height: 39px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #0f2933;
+    background: var(--mint);
+  }
+  #air-bearing :global(svg) {
+    width: 24px;
+    height: 24px;
+  }
+  .goal,
+  .ascent {
+    display: grid;
+    gap: 3px;
+    text-align: left;
+  }
+  .goal {
+    min-width: 105px;
+  }
+  .ascent {
+    min-width: 82px;
+    border-left: 1px solid #ffffff50;
+    padding-left: 13px;
+  }
+  #air-target {
+    color: var(--mint);
+  }
+  .goal span,
+  .ascent span {
+    font-size: 0.876em;
+    font-weight: 700;
+    color: #f6f7ffcc;
+  }
+  .ascent span {
+    color: var(--gold);
+  }
+  #soaring-guide {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    pointer-events: auto;
+    min-height: 37px;
+    font-size: 13px;
+    font-weight: 800;
+    border: 1px solid #ffffff57;
+    border-radius: 24px;
+    padding: 0 12px;
+    background: #ffffff17;
+  }
+  #soaring-guide[hidden] {
+    display: none;
+  }
+  #soaring-guide[aria-pressed="true"] {
+    background: var(--gold);
+    color: var(--ink);
+    text-shadow: none;
+  }
+  kbd {
+    font: inherit;
+    font-size: 0.84em;
+    display: inline-grid;
+    place-items: center;
+    width: 19px;
+    height: 20px;
+    border: 1px solid;
+    border-radius: 6px;
+  }
+  .progress {
+    height: 4px;
+    background: #10213370;
+    border-radius: 8px;
+    width: 83%;
+    margin: -2px auto 0;
+    overflow: hidden;
+    position: relative;
+  }
+  #air-progress {
+    width: 100%;
+    height: 100%;
+    background: var(--mint);
+    transform-origin: left;
+    transition: transform 0.32s;
+  }
+  .status {
+    font-size: 14px;
+    background: #141e36c2;
+    border-radius: 18px;
+    margin: 9px auto 0;
+    padding: 7px 14px;
+    width: max-content;
+    max-width: 97%;
+  }
+  .status:empty {
+    display: none;
+  }
+  @media (max-width: 1150px), (pointer: coarse) {
+    .course {
+      font-size: 12px;
+      gap: 9px;
+      padding: 5px;
+    }
+    .goal {
+      min-width: 85px;
+    }
+    .ascent {
+      padding-left: 9px;
+      min-width: 67px;
+    }
+    #soaring-guide {
+      font-size: 12px;
+      padding: 0 9px;
+      min-height: 33px;
+    }
+    #air-bearing {
+      height: 33px;
+      width: 33px;
+    }
+    .status {
+      font-size: 12px;
+    }
+    kbd {
+      display: none;
+    }
+  }
+  @media (max-width: 925px) {
+    .ribbon {
+      top: calc(var(--top) + 55px);
+    }
+  }
+  @media (max-height: 460px) and (min-width: 566px) {
+    .ribbon {
+      top: var(--top);
+      left: 45%;
+    }
+    .status {
+      font-size: 11px;
+      padding: 5px 9px;
+      margin-top: 5px;
+    }
+  }
+  @media (max-width: 555px) {
+    .ribbon {
+      top: calc(var(--top) + 58px);
+      right: var(--right);
+      left: auto;
+      transform: none;
+    }
+    .course {
+      gap: 7px;
+      font-size: 11px;
+    }
+    .goal {
+      min-width: 73px;
+    }
+    #soaring-guide {
+      font-size: 11px;
+      padding: 0 8px;
+    }
+    .ascent {
+      min-width: 57px;
+      padding-left: 7px;
+    }
+    .status {
+      font-size: 11px;
+      max-width: 174px;
+      margin-right: 0;
+    }
+  }
+  @media (max-width: 409px), (max-height: 401px) and (max-width: 681px) {
+    .course {
+      font-size: 10.5px;
+      gap: 6px;
+    }
+    #air-bearing {
+      width: 28px;
+      height: 28px;
+    }
+    #air-bearing :global(svg) {
+      width: 19px;
+      height: 19px;
+    }
+    #soaring-guide {
+      font-size: 10px;
+      min-height: 30px;
+      padding: 0 7px;
+    }
+    .ascent {
+      min-width: 53px;
+    }
+    .goal {
+      min-width: 66px;
+    }
+  }
+  @media (max-width: 385px) {
+    .ribbon {
+      top: calc(var(--top) + 107px);
+    }
+    .status {
+      margin-left: auto;
+      max-width: 218px;
+    }
+  }
+</style>

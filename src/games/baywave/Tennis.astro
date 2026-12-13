@@ -1,0 +1,512 @@
+---
+import { matchGoal } from "./tennis";
+---
+
+<div id="match" data-phase="ready">
+  <div class="fixture">
+    <div class="league">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="11" fill="currentColor" />
+        <path d="M2 7Q16 9 7 22 M17 2Q8 15 22 17" fill="none" stroke="#233052" stroke-width="1.85" />
+      </svg>
+      College Open
+    </div>
+    <div class="side" id="home-row">
+      <span>You</span>
+      <b id="home-points">0</b>
+    </div>
+    <div class="side" id="away-row">
+      <span>Haru</span>
+      <b id="away-points">0</b>
+    </div>
+    <div class="summary">
+      <span>First to {matchGoal}</span>
+      <span id="rally-count"></span>
+    </div>
+  </div>
+  <div class="play-call" id="rally-call" data-won="false" role="status" hidden>
+    <small id="line-call"></small>
+    <strong id="point-call"></strong>
+    <div id="career"></div>
+  </div>
+  <div class="instructions" id="court-lesson" hidden>
+    <b>Your player runs to the ball</b>
+    <span class="wide">
+      Aim with <kbd>A</kbd> <kbd>D</kbd> and hit <kbd>Space</kbd> on green.
+    </span>
+    <span class="compact">Tap a direction when the bar turns green.</span>
+  </div>
+  <div class="swing">
+    <button id="serve" data-shot="0" type="button">
+      <kbd>Space</kbd>
+      <span id="serve-label">Serve</span>
+    </button>
+    <div class="pace" id="swing-aim" hidden>
+      <div class="timing" id="court-meter">
+        <strong id="swing-now">Ready</strong>
+        <div class="bar">
+          <div class="zone"></div>
+          <i id="swing-tick"></i>
+        </div>
+      </div>
+      <div class="direction compact">
+        <button type="button" data-shot="-1" aria-label="Hit left">
+          ↖
+        </button>
+        <button type="button" data-shot="0" aria-label="Hit straight">
+          ↑
+        </button>
+        <button type="button" data-shot="1" aria-label="Hit right">
+          ↗
+        </button>
+      </div>
+      <div class="wide pad">
+        <kbd>A</kbd>
+        <kbd>D</kbd> Aim{" "}
+        <span>
+          <kbd>Space</kbd> Swing
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+  #match {
+    --felt: #e3fc67;
+    --glass: #102043e8;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    font-weight: 780;
+    color: #fff9ed;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  .fixture,
+  .swing,
+  .play-call,
+  .instructions {
+    position: absolute;
+  }
+  .fixture,
+  .timing,
+  .play-call,
+  .instructions,
+  .pad {
+    background: var(--glass);
+    box-shadow: 0 3px 15px #07133227;
+    border: 1px solid #fffbe64d;
+    border-radius: 14px;
+  }
+  .fixture {
+    min-width: 171px;
+    top: var(--top);
+    left: var(--left);
+    overflow: hidden;
+  }
+  .league,
+  .summary,
+  .side {
+    display: flex;
+    align-items: center;
+    padding: 4px 13px;
+  }
+  .league,
+  .summary,
+  .play-call small {
+    text-transform: uppercase;
+    letter-spacing: 0.091em;
+    font-size: 11px;
+    font-weight: 900;
+  }
+  .league {
+    gap: 7px;
+    padding-block: 9px;
+    background: #142349;
+    color: var(--felt);
+  }
+  .league svg {
+    height: 17px;
+    width: 17px;
+  }
+  .side {
+    font-size: 16px;
+    gap: 8px;
+    padding-right: 0;
+    padding-block: 0;
+    border-top: 1px solid #dfe3fc22;
+  }
+  .side b {
+    font-weight: 900;
+    font-size: 20px;
+    min-width: 38px;
+    padding: 5px;
+    text-align: center;
+    margin-left: auto;
+    background: #0b142b;
+  }
+  .side:before {
+    content: "";
+    width: 6px;
+    height: 16px;
+    border-radius: 2px;
+    background: #ff6a55;
+  }
+  #away-row:before {
+    background: #39dfd3;
+  }
+  .side.serving span:after {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: var(--felt);
+    margin: 0 0 2px 9px;
+    border-radius: 50%;
+  }
+  .summary {
+    justify-content: space-between;
+    color: #aad1de;
+    padding-block: 7px;
+    letter-spacing: 0.048em;
+    font-size: 10px;
+    background: #162945;
+  }
+  #rally-count {
+    color: var(--felt);
+  }
+  .swing,
+  .instructions,
+  .play-call {
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+  .swing {
+    bottom: var(--bottom);
+    white-space: nowrap;
+  }
+  .play-call,
+  .instructions {
+    top: 34%;
+    display: grid;
+    gap: 8px;
+    padding: 18px 26px;
+    width: max-content;
+    max-width: 84vw;
+  }
+  .play-call {
+    padding: 14px 34px;
+    top: 39%;
+  }
+  .play-call small {
+    font-size: 13px;
+    color: #ffd687;
+  }
+  .play-call strong {
+    font-size: clamp(23px, 3.44vw, 45px);
+    font-style: italic;
+    font-weight: 950;
+    letter-spacing: -0.025em;
+  }
+  #career {
+    font-weight: 690;
+    color: #eef6ed;
+    font-size: 14px;
+  }
+  #career:empty {
+    display: none;
+  }
+  #match[data-phase="result"] .play-call {
+    background: #122147f2;
+    padding: 26px 32px;
+  }
+  .play-call[data-won="true"] strong,
+  .instructions b {
+    color: var(--felt);
+  }
+  .instructions {
+    top: auto;
+    bottom: calc(var(--bottom) + 68px);
+    font-size: 14px;
+    gap: 7px;
+    padding: 12px 19px;
+  }
+  .instructions b {
+    font-size: 17px;
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--ink);
+    background: var(--felt);
+    height: 50px;
+    min-width: 170px;
+    padding-inline: 24px;
+    pointer-events: auto;
+    border: none;
+    box-shadow:
+      0 4px 0 #81bb61,
+      0 7px 21px #02123840;
+    border-radius: 24px;
+    font: inherit;
+    font-size: 18px;
+    font-weight: 900;
+    touch-action: none;
+    cursor: pointer;
+  }
+  button:active {
+    transform: translateY(2px);
+  }
+  kbd {
+    padding: 4px 7px;
+    color: #172442;
+    background: #fff7e7;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 880;
+  }
+  #serve kbd {
+    background: #19304a;
+    color: white;
+  }
+  .pace,
+  .timing,
+  .direction,
+  .pad {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+  }
+  .timing,
+  .pad {
+    height: 43px;
+    padding-inline: 14px;
+  }
+  .timing {
+    gap: 13px;
+    font-size: 14px;
+  }
+  .timing strong {
+    width: 90px;
+    font-weight: 860;
+  }
+  .bar {
+    position: relative;
+    width: 126px;
+    background: #586785;
+    height: 9px;
+    border-radius: 9px;
+  }
+  .zone {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 49.2%;
+    right: 0;
+    background: #50bd9b;
+    border-radius: 0 8px 8px 0;
+  }
+  .zone:after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 46%;
+    width: 42%;
+    background: var(--felt);
+  }
+  .bar i {
+    position: absolute;
+    height: 21px;
+    width: 4px;
+    border-radius: 4px;
+    top: -6px;
+    left: 0;
+    background: #fff;
+    box-shadow: 0 0 5px #031f39d4;
+  }
+  .pad {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .pad span {
+    margin-left: 12px;
+  }
+  #match[data-open="true"] .timing {
+    color: #102946;
+    background: #71f6b6;
+  }
+  #match[data-sweet="true"] .timing {
+    background: var(--felt);
+  }
+  .compact {
+    display: none;
+  }
+  @media (max-width: 1040px), (pointer: coarse) {
+    .wide,
+    kbd,
+    .pad {
+      display: none;
+    }
+    .compact {
+      display: flex;
+    }
+    .fixture {
+      min-width: 127px;
+    }
+    .league,
+    .summary {
+      padding: 6px 9px;
+      font-size: 9px;
+    }
+    .league svg {
+      width: 13px;
+      height: 13px;
+    }
+    .side {
+      font-size: 13px;
+      padding-left: 9px;
+      gap: 6px;
+    }
+    .side b {
+      font-size: 15px;
+      min-width: 30px;
+      padding: 4px;
+    }
+    .side:before {
+      height: 13px;
+      width: 4px;
+    }
+    .summary {
+      font-size: 8px;
+    }
+    .pace {
+      flex-direction: column;
+      gap: 10px;
+    }
+    .timing {
+      height: 31px;
+      border-radius: 18px;
+      font-size: 13px;
+    }
+    .direction {
+      gap: 11px;
+    }
+    .direction button {
+      font-size: 27px;
+      min-width: 77px;
+      height: 50px;
+      background: #122947e6;
+      color: #fff5e6;
+      box-shadow: 0 3px 0 #050c3788;
+      border: 1px solid #fff6;
+    }
+    #match[data-open="true"] .direction button {
+      background: var(--felt);
+      color: #172442;
+      box-shadow: 0 4px 0 #85bb66;
+    }
+    .instructions {
+      padding: 11px 14px;
+      font-size: 12px;
+    }
+    .instructions b {
+      font-size: 15px;
+    }
+  }
+  @media (max-height: 540px) {
+    .swing {
+      bottom: max(10px, env(safe-area-inset-bottom));
+    }
+    .pace {
+      flex-direction: row;
+    }
+    .timing,
+    .direction button {
+      height: 42px;
+    }
+    .timing {
+      font-size: 11px;
+      padding: 7px 9px;
+      gap: 6px;
+    }
+    .timing strong {
+      width: 74px;
+    }
+    .bar {
+      width: 94px;
+    }
+    .direction button {
+      min-width: 57px;
+      padding: 0;
+      font-size: 22px;
+    }
+    .fixture {
+      min-width: 112px;
+    }
+    .league,
+    .summary {
+      padding-block: 4px;
+      font-size: 8px;
+    }
+    .side b {
+      font-size: 14px;
+      padding: 3px;
+    }
+    .side {
+      font-size: 12px;
+    }
+    .instructions {
+      top: 35%;
+      bottom: auto;
+      padding: 7px 14px;
+    }
+    #serve {
+      height: 41px;
+      font-size: 16px;
+    }
+    .play-call {
+      top: 37%;
+      padding: 11px 23px;
+    }
+    #match[data-phase="result"] .play-call {
+      top: 34%;
+      padding: 16px;
+    }
+  }
+  @media (max-width: 510px) {
+    .fixture {
+      min-width: 114px;
+    }
+    .play-call,
+    #match[data-phase="result"] .play-call {
+      padding: 19px 16px;
+    }
+    .play-call small {
+      font-size: 11px;
+    }
+    #career {
+      font-size: 12px;
+    }
+    .bar {
+      width: 129px;
+    }
+    .pace {
+      flex-direction: column;
+    }
+  }
+</style>

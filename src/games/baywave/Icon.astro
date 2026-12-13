@@ -1,0 +1,56 @@
+---
+const icons = {
+  film: "M4 4h16q1.5 0 1.5 1.5v13q0 1.5-1.5 1.5H4q-1.5 0-1.5-1.5v-13Q2.5 4 4 4ZM2.5 8h19m-14-4v4m5-4v4m5-4v4M10 11l5 3-5 3z",
+  bus: "M4 17V6q0-3 3-3h10q3 0 3 3v11q0 2-2 2H6q-2 0-2-2ZM4 13h16M4 6h16M7 16h1m8 0h1M7 19v2m10-2v2",
+  music: "M9 17V6l11-2v11M9 17a3.5 2.7 0 1 1-7 0 3.5 2.7 0 0 1 7 0ZM20 15a3.5 2.7 0 1 1-7 0 3.5 2.7 0 0 1 7 0Z",
+  sound: "M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8M19 4.5q7.5 7.5 0 15",
+  mute: "M3 9h4l5-4v14l-5-4H3z M16 9l6 6m0-6-6 6",
+  full: "M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5",
+  play: "M6 4.7q0-2 1.7-.9l12.1 7.3q1.4.9 0 1.8L7.7 20.2q-1.7 1.1-1.7-.9Z",
+  pause: "M6 5h3v14H6z M15 5h3v14h-3Z",
+  guide: "M8 6h8q4 0 5 5l1 5q0 5-4 2l-3-3H9l-3 3q-4 3-4-2l1-5q1-5 5-5zM6 10.6h4M8 8.6v4M15 12h.1M17.3 9.4h.1",
+  phones: "M3 14v-2a9 9 0 0 1 18 0v2M3 14q0-2 2-2h2v8H5q-2 0-2-2zM21 14q0-2-2-2h-2v8h2q2 0 2-2z",
+  tape: "M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM8 19l1-3h6l1 3M10 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0m8 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0M8 8h8m-8 4h8",
+  photo: "M2 9q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0M18 10h.1",
+  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15",
+  locate: "M4 12a8 8 0 1 1 16 0 8 8 0 1 1-16 0Zm6 0a2 2 0 1 1 4 0 2 2 0 1 1-4 0ZM12 1v4M1 12h4M12 19v4M19 12h4",
+  go: "M12 3l9 17-9-5-9 5Z",
+  close: "M6 6l12 12M18 6 6 18",
+  right: "M5 12h14m-5-5 5 5-5 5",
+  change: "M5 6v12l9-6Zm13 0v12",
+  sun: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5m11-11L19 5",
+  rain: "M6 15a4 4 0 0 1 0-8 6 6 0 0 1 11-1 4.5 4.5 0 0 1 1 9M9 14l-2 5m7-5-2 5m6-2-1.5 4",
+  moon: "M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z",
+  check: "M4.5 12.5l5 5L20 6.5",
+  boost: "M14 2 4 14h7l-1 8 10-12h-7Z",
+  walk: "M15 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 1 1 15 4ZM5 13l2-4 5-2 4 5 4 1M12 7l-2 7 5 3 1 5M10 14l-2 5-4 3",
+  bike: "M7 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm15 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM3 13l2-3h5l1 6h3l2-6-1-5h-3m3 1h3M6 10V8h4",
+  brake: "M19.5 12a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM4.5 4q-7 8 0 16M19.5 4q7 8 0 16M12 8v5m0 3h.1",
+  view: "M2.5 12q3.5-7 9.5-7t9.5 7q-3.5 7-9.5 7t-9.5-7ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+  rail: "M5 6q0-3 3-3h8q3 0 3 3v9q0 3-3 3H8q-3 0-3-3ZM7 10h10M9 14h.1M15 14h.1M8 18l-3 3m11-3 3 3",
+  reset: "M4 11a8 8 0 1 1 1 5M4 5v6h6",
+  radio: "M3 20V9h18v11ZM3 9l15-6M12 14.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm3-.5h3m-3 3h3",
+  plus: "M5 12h14M12 5v14",
+  minus: "M5 12h14",
+};
+interface Props {
+  name: keyof typeof icons;
+  class?: string;
+}
+const { name, class: className } = Astro.props;
+---
+
+<svg
+  aria-hidden="true"
+  viewBox="0 0 24 24"
+  class={className}
+  width="23"
+  height="23"
+  fill={name === "play" || name === "pause" || name === "go" ? "currentColor" : "none"}
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d={icons[name]}></path>
+</svg>

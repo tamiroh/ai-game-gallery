@@ -1,0 +1,687 @@
+---
+import { animals } from "./reef";
+import Icon from "./Icon.astro";
+---
+
+<div id="waterproof">
+  <div id="swim-display">
+    <div class="survey">
+      <div class="sounder">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="3" stroke-dasharray="1.56 3.327" />
+          <circle
+            id="depth-arc"
+            cx="32"
+            cy="32"
+            r="28"
+            stroke="var(--gold)"
+            stroke-width="3"
+            stroke-linecap="round"
+            transform="rotate(-90 32 32)"
+          />
+          <path d="M23 17q3-3 6 0t6 0t6 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+        <strong id="depth"></strong>
+        <small>m</small>
+      </div>
+      <div class="area">
+        <small id="reef-area">Turtle Sands</small>
+        <strong>
+          <Icon name="photo" />
+          <span id="seen"></span>
+        </strong>
+      </div>
+    </div>
+    <div id="frame-fish" aria-hidden="true">
+      <i></i>
+      <i></i>
+      <i></i>
+      <i></i>
+    </div>
+    <div id="neutral" hidden></div>
+    <div id="reef-subject">
+      <span id="species"></span>
+      <b id="shot-rating"></b>
+    </div>
+    <div id="finder">
+      <button type="button" id="track-fish">
+        <kbd>G</kbd>
+        <svg viewBox="0 0 20 20" width="18" height="18" id="follow-arrow" aria-hidden="true">
+          <path d="M10 1L18 18L10 14L2 18Z" fill="currentColor" />
+        </svg>
+        <span id="fish-guide"></span>
+      </button>
+    </div>
+    <div class="strobe" id="strobe"></div>
+    <span id="dive-news" role="status" hidden></span>
+    <div class="recipe">
+      <span>
+        <kbd>WASD</kbd> Swim
+      </span>
+      <span>
+        <kbd>Q</kbd> Down <kbd>E</kbd> Up
+      </span>
+      <span>
+        <kbd>Shift</kbd> Fast
+      </span>
+      <span>Drag to look</span>
+    </div>
+    <button type="button" id="shutter" aria-label="Take a reef photo (Space)">
+      <Icon name="photo" />
+      <kbd>Space</kbd>
+      <span>Take photo</span>
+    </button>
+  </div>
+  <section id="album" aria-labelledby="dive-title" hidden>
+    <div class="album-head">
+      <div>
+        <h2 id="dive-title">Reef album</h2>
+        <span>Choose a species to follow. Swim closer for three stars.</span>
+      </div>
+      <b id="album-tally"></b>
+    </div>
+    <div class="plates">
+      {animals.map((animal, i) => (
+        <button type="button" id={"species-" + i} class="species">
+          <div class="print">
+            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true">
+              <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3" />
+              <path
+                d="M11 12a5 5 0 1 1 8 4q-3 2-3 4M16 23v.5"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            <img alt="" id={"reef-print-" + i} width="384" height="256" hidden />
+            <small id={"fish-stars-" + i} hidden></small>
+            <em>{String(i + 1).padStart(2, "0")}</em>
+          </div>
+          <strong>{animal.name}</strong>
+          <span>{animal.area}</span>
+        </button>
+      ))}
+    </div>
+  </section>
+</div>
+<style>
+  *,
+  *::after,
+  *::before {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  #waterproof {
+    --aqua: #93ffed;
+    --ocean: #082642cc;
+    --edge: #c7fbff71;
+    color: #fffef3;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    appearance: none;
+    border: 0;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+    transition:
+      filter 0.15s,
+      background 0.15s;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 3px;
+  }
+  button:hover {
+    filter: brightness(1.11);
+  }
+  button:active {
+    filter: brightness(0.9);
+  }
+  .survey {
+    position: absolute;
+    top: var(--top);
+    left: var(--left);
+    display: flex;
+    gap: 13px;
+    align-items: center;
+  }
+  .area {
+    display: grid;
+    gap: 5px;
+    font-size: 18px;
+    line-height: 1;
+  }
+  .area strong {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 900;
+  }
+  .area :global(svg) {
+    width: 20px;
+    color: var(--aqua);
+  }
+  .area small {
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.146em;
+    font-size: 11px;
+  }
+  .sounder {
+    width: 66px;
+    aspect-ratio: 1;
+    border-radius: 100%;
+    background: var(--ocean);
+    position: relative;
+    display: grid;
+    place-items: center;
+    font: 900 17px/1 system-ui;
+    font-variant-numeric: tabular-nums;
+  }
+  .sounder svg {
+    position: absolute;
+    color: var(--aqua);
+    width: 100%;
+    height: 100%;
+    inset: 0;
+  }
+  .sounder small {
+    position: absolute;
+    bottom: 18%;
+    font-size: 0.64em;
+  }
+  #frame-fish {
+    color: var(--aqua);
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: min(38vw, 47vh, 410px);
+    height: min(34vh, 31vw, 287px);
+    filter: drop-shadow(0 2px 4px #06284670);
+  }
+  #frame-fish i {
+    border: solid currentColor;
+    border-width: 2px 0 0 2px;
+    width: 10%;
+    height: 13%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 9px 0 0;
+  }
+  #frame-fish i:nth-child(2) {
+    left: auto;
+    right: 0;
+    transform: scaleX(-1);
+  }
+  #frame-fish i:nth-child(3) {
+    top: auto;
+    bottom: 0;
+    transform: scaleY(-1);
+  }
+  #frame-fish i:nth-child(4) {
+    top: auto;
+    bottom: 0;
+    left: auto;
+    right: 0;
+    transform: scale(-1);
+  }
+  #neutral {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px;
+    border: 1.6px solid #fff9;
+    border-radius: 50%;
+    box-shadow: 0 1px 10px #0b253859;
+  }
+  #finder,
+  #dive-news,
+  #reef-subject,
+  #shutter {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  #finder {
+    top: var(--top);
+    max-width: 96vw;
+  }
+  #track-fish,
+  #shutter,
+  #reef-subject,
+  #dive-news {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6em;
+    border-radius: 40px;
+    padding: 0 16px;
+    height: 39px;
+    background: var(--ocean);
+    border: 1px solid var(--edge);
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 0 4px 19px #001e3833;
+  }
+  #track-fish {
+    color: var(--aqua);
+  }
+  #track-fish[aria-pressed="true"] {
+    border-color: var(--aqua);
+  }
+  #follow-arrow {
+    width: 16px;
+    height: 16px;
+  }
+  #reef-subject {
+    bottom: calc(var(--bottom) + 71px);
+    font-size: 15px;
+    letter-spacing: 0.01em;
+  }
+  #shot-rating,
+  .print small,
+  #album-tally {
+    color: var(--gold);
+    letter-spacing: 0.04em;
+  }
+  #dive-news {
+    top: 23%;
+    background: var(--aqua);
+    color: var(--ink);
+    text-shadow: none;
+    height: 36px;
+  }
+  .strobe {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: white;
+  }
+  .recipe {
+    position: absolute;
+    left: var(--left);
+    bottom: var(--bottom);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 11px 15px;
+    max-width: 35vw;
+  }
+  .recipe span {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  kbd {
+    background: #fffaf0;
+    color: var(--ink);
+    font: 800 12px/1 system-ui;
+    padding: 5px 6px;
+    border-radius: 5px;
+    text-shadow: none;
+  }
+  #shutter {
+    bottom: var(--bottom);
+    height: 49px;
+    font-size: 16px;
+    color: var(--ink);
+    background: var(--gold);
+    border-color: #fff7ba;
+    padding: 0 21px;
+  }
+  #shutter :global(svg) {
+    width: 23px;
+    height: 23px;
+  }
+  #album {
+    position: absolute;
+    inset: calc(var(--top) + 101px) var(--right) var(--bottom) var(--left);
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    width: min(967px, 100% - var(--left) - var(--right));
+    height: max-content;
+    max-height: calc(100% - var(--top) - 101px - var(--bottom));
+    padding: clamp(13px, 2.5vh, 29px);
+    gap: 17px;
+    background: linear-gradient(134deg, #103d59fa, #102045f5);
+    backdrop-filter: blur(15px);
+    border: 1px solid var(--edge);
+    border-radius: 25px;
+    box-shadow: 0 18px 68px #041a3b75;
+    pointer-events: auto;
+  }
+  .album-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 11px;
+  }
+  h2 {
+    font: 900 italic 29px/1 system-ui;
+    margin: 0 0 6px;
+  }
+  .album-head span {
+    font-weight: 600;
+    font-size: 13px;
+    color: #cdedf2;
+  }
+  #album-tally {
+    white-space: nowrap;
+    font: 800 16px/1.3 system-ui;
+    letter-spacing: 0;
+  }
+  .plates {
+    display: grid;
+    grid-auto-rows: max-content;
+    align-content: start;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 9px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    min-height: 0;
+    scrollbar-width: thin;
+  }
+  .species {
+    display: grid;
+    text-align: left;
+    background: #ffffff09;
+    padding: 0 0 10px;
+    overflow: hidden;
+    border-radius: 13px;
+    border: 1px solid #ffffff29;
+    touch-action: pan-y;
+  }
+  .species:hover,
+  .species:focus-visible,
+  .species[aria-pressed="true"] {
+    border-color: var(--aqua);
+    background: #64ebdb24;
+    outline: none;
+  }
+  .species strong,
+  .species span {
+    padding: 0 8px;
+    display: block;
+    line-height: 1.24;
+  }
+  .species strong {
+    font-size: 14px;
+    margin: 8px 0 3px;
+  }
+  .species span {
+    color: #a9e4eb;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .print {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1.55;
+    background:
+      repeating-radial-gradient(circle at 36% 104%, #39748a36, #11558220 2px, transparent 3px, transparent 15px),
+      #0a2a48;
+  }
+  .print img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .print svg {
+    color: #b1f3ff77;
+    width: 32px;
+    height: 32px;
+  }
+  .print small,
+  .print em {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    padding: 4px 6px;
+    font: 900 11px/1 system-ui;
+    background: #0c1936b8;
+    border-radius: 10px;
+  }
+  .print small {
+    top: auto;
+    left: auto;
+    right: 6px;
+    bottom: 6px;
+  }
+  @media (max-width: 980px), (pointer: coarse) {
+    #finder {
+      top: calc(var(--top) + 97px);
+    }
+    .area {
+      font-size: 15px;
+    }
+    .area small {
+      font-size: 10px;
+    }
+    .survey {
+      gap: 8px;
+    }
+    .sounder {
+      width: 54px;
+      font-size: 15px;
+    }
+    #album {
+      padding: 14px;
+      gap: 12px;
+      inset-block-start: calc(var(--top) + 85px);
+      max-height: calc(100% - var(--top) - 85px - var(--bottom));
+    }
+    .species strong {
+      font-size: 12px;
+    }
+    .species span {
+      font-size: 11px;
+    }
+    #dive-news {
+      top: calc(var(--top) + 143px);
+    }
+    #track-fish,
+    #reef-subject,
+    #dive-news {
+      font-size: 13px;
+      height: 35px;
+      padding-inline: 12px;
+    }
+    #track-fish kbd {
+      display: none;
+    }
+  }
+  @media (max-width: 740px), (pointer: coarse) {
+    .recipe,
+    #shutter kbd,
+    #shutter span {
+      display: none;
+    }
+    #shutter {
+      width: 64px;
+      height: 64px;
+      padding: 0;
+      bottom: calc(var(--bottom) + 29px);
+      border: 4px solid #fffde7;
+      outline: 1px solid #14325841;
+      box-shadow:
+        inset 0 0 0 2px #84675750,
+        0 5px 21px #15255b59;
+    }
+    #shutter :global(svg) {
+      width: 29px;
+      height: 29px;
+    }
+    #reef-subject {
+      bottom: calc(var(--bottom) + 152px);
+    }
+  }
+  @media (max-width: 761px) and (orientation: portrait) {
+    .plates {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .print {
+      aspect-ratio: 2;
+    }
+    .sounder {
+      width: 47px;
+      font-size: 13px;
+    }
+    .area {
+      font-size: 14px;
+    }
+    .area small {
+      font-size: 9px;
+      max-width: 100px;
+      line-height: 1.21;
+    }
+    #frame-fish {
+      width: 68vw;
+      height: 49vw;
+    }
+    #album-tally {
+      font-size: 14px;
+    }
+    .album-head span {
+      font-size: 12px;
+    }
+    h2 {
+      font-size: 24px;
+    }
+  }
+  @media (max-width: 380px) {
+    .area small,
+    .area :global(svg) {
+      display: none;
+    }
+    .survey {
+      gap: 4px;
+    }
+    #shutter {
+      width: 49px;
+      height: 49px;
+    }
+    #shutter :global(svg) {
+      width: 24px;
+      height: 24px;
+    }
+    #dive-news {
+      font-size: 12px;
+    }
+    #reef-subject {
+      bottom: calc(var(--bottom) + 142px);
+    }
+  }
+  @media (max-height: 540px) and (orientation: landscape) {
+    #finder {
+      top: var(--top);
+    }
+    #dive-news {
+      top: calc(var(--top) + 41px);
+      font-size: 11px;
+      height: 27px;
+    }
+    #shutter {
+      width: 45px;
+      height: 45px;
+      bottom: var(--bottom);
+      border-width: 2px;
+    }
+    #shutter :global(svg) {
+      width: 21px;
+      height: 21px;
+    }
+    #reef-subject {
+      height: 28px;
+      font-size: 12px;
+      bottom: calc(var(--bottom) + 51px);
+    }
+    #track-fish {
+      font-size: 12px;
+      height: 34px;
+    }
+    .plates {
+      gap: 6px;
+    }
+    #album {
+      gap: 6px;
+      padding: 10px;
+      inset-block-start: calc(var(--top) + 81px);
+      max-height: calc(100% - var(--top) - 81px - var(--bottom));
+      border-radius: 16px;
+    }
+    .print {
+      aspect-ratio: 2.81;
+    }
+    .species {
+      padding-bottom: 5px;
+    }
+    .species strong {
+      margin: 3px 0 1px;
+      font-size: 11px;
+    }
+    .species span {
+      font-size: 9px;
+    }
+    .species strong,
+    .species span {
+      padding-inline: 5px;
+    }
+    .album-head span {
+      font-size: 11px;
+    }
+    .album-head h2 {
+      display: inline;
+      font-size: 17px;
+      margin-right: 10px;
+    }
+    #album-tally {
+      font-size: 13px;
+    }
+  }
+  @media (max-width: 720px) and (orientation: landscape) {
+    .area small,
+    #follow-arrow {
+      display: none;
+    }
+    #track-fish {
+      font-size: 11px;
+    }
+    .sounder {
+      width: 43px;
+      font-size: 12px;
+    }
+    .print em {
+      padding: 2px 4px;
+      left: 3px;
+      top: 3px;
+      font-size: 9px;
+    }
+    .album-head span {
+      display: none;
+    }
+    #shutter {
+      width: 42px;
+      height: 42px;
+    }
+  }
+</style>

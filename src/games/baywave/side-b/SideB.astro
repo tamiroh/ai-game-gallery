@@ -1,0 +1,596 @@
+---
+import Icon from "../Icon.astro";
+---
+
+<section id="side-b" hidden aria-label="Side B">
+  <div id="line-in" hidden>
+    <i></i>
+  </div>
+  <div class="walk">
+    <button id="b-pause" title="Pause (Esc)" aria-label="Pause Side B">
+      <Icon name="pause" />
+    </button>
+    <div id="b-left">
+      <i></i>
+    </div>
+    <button id="b-listen" title="Hold to listen (Space)" aria-label="Hold to listen">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
+        <path d="M4 16h2m3-5v10m4-15v20m5-17v14m5-10v6m4-3h1" />
+      </svg>
+    </button>
+    <button id="b-run" aria-label="Hold to run" title="Hold to run">
+      <Icon name="boost" />
+    </button>
+    <div class="prompt">
+      <button id="b-touch" hidden>
+        <kbd>F</kbd>
+        <span id="b-word"></span>
+      </button>
+    </div>
+    <div id="b-hint" role="status"></div>
+    <i id="b-flare"></i>
+  </div>
+  <div id="b-still" hidden>
+    <div class="recorder">
+      <div class="cassette">
+        <div class="label">
+          <span>B</span>
+          <div>
+            <b id="b-name"></b>
+            <small id="b-day"></small>
+          </div>
+          <div id="b-heads" aria-hidden="true">
+            {Array.from({ length: 6 }, () => (
+              <i></i>
+            ))}
+          </div>
+        </div>
+        <div class="slot">
+          <em></em>
+          <div>
+            <s></s>
+          </div>
+          <em></em>
+        </div>
+        <div class="marks">
+          <span id="b-elapsed"></span>
+          <span>H I B I K I &nbsp; ∙ &nbsp; 0 0 . 0</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="b-resume">Resume</button>
+        <button id="b-shore">Back to shore</button>
+        <button id="b-return">Wake up</button>
+      </div>
+      <div class="tools">
+        <button id="b-audio" aria-pressed="true">
+          <Icon name="sound" /> <span>Sound on</span>
+        </button>
+        <button id="b-motion" aria-pressed="true">
+          <Icon name="view" /> <span>Full motion</span>
+        </button>
+        <button id="b-photo">
+          <Icon name="photo" /> Save still
+        </button>
+      </div>
+      <p class="desktop">
+        WASD &nbsp;Walk and turn &nbsp; · &nbsp; Q E &nbsp;Sidestep &nbsp; · &nbsp; Drag to look
+        <br />
+        Shift &nbsp;Run &nbsp; · &nbsp; F &nbsp;Touch &nbsp; · &nbsp; Hold space to listen &nbsp; · &nbsp; P &nbsp;Save
+        still
+      </p>
+      <p class="handheld">
+        Use the stick to move. Drag to look around.
+        <br />
+        Hold the sound wave to listen.
+      </p>
+    </div>
+  </div>
+</section>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  #side-b {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    isolation: isolate;
+    font:
+      14px/1.3 ui-monospace,
+      "Courier New",
+      monospace;
+    color: #fff1d2;
+    letter-spacing: 0.02em;
+    --ink: #130e1a;
+    --paper: #f9edca;
+    --red: #e9503c;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  #side-b[hidden],
+  #side-b[data-paused="true"] .walk,
+  #side-b[data-connecting="true"] .walk,
+  #side-b[data-connecting="true"] #b-still {
+    display: none;
+  }
+  button {
+    pointer-events: auto;
+    appearance: none;
+    color: inherit;
+    border: 0;
+    font: inherit;
+    border-radius: 0;
+    cursor: pointer;
+    background: none;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.61em;
+    touch-action: none;
+    text-shadow: none;
+    letter-spacing: inherit;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--paper);
+    outline-offset: 5px;
+  }
+  button :global(svg) {
+    width: 1.36em;
+    height: 1.36em;
+  }
+  button:active {
+    transform: scale(0.94);
+  }
+  #line-in {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: auto;
+    background: #0a060e;
+    animation: shut 0.57s ease-out;
+  }
+  #line-in i {
+    height: 1px;
+    width: 37%;
+    background: var(--paper);
+    box-shadow:
+      0 0 6px #ff9171,
+      0 0 14px #ff8d6d;
+    animation: line 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes shut {
+    from {
+      opacity: 0.08;
+      clip-path: inset(50% 0);
+    }
+    to {
+      opacity: 1;
+      clip-path: inset(0);
+    }
+  }
+  @keyframes line {
+    from {
+      transform: scaleX(0.013);
+    }
+    to {
+      transform: scaleX(0.858);
+    }
+  }
+  .walk {
+    position: absolute;
+    inset: 0;
+  }
+  #b-pause,
+  #b-listen,
+  #b-run {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    right: var(--right);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #13091578;
+    border: 1px solid #ffedc574;
+    box-shadow: 0 2px 14px #02030e48;
+  }
+  #b-pause {
+    top: var(--top);
+    opacity: 0.53;
+  }
+  #b-pause:hover {
+    opacity: 1;
+  }
+  #b-run,
+  #b-left,
+  #b-listen,
+  .handheld {
+    display: none;
+  }
+  #b-hint,
+  .prompt {
+    position: absolute;
+    text-align: center;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 25px);
+    background: linear-gradient(90deg, #10071300, #100713ac 15%, #100713ac 85%, #10071300);
+    text-shadow:
+      0 1px 4px #0a0214,
+      0 1px 10px #0a0214;
+  }
+  #b-hint:empty {
+    display: none;
+  }
+  #b-hint {
+    bottom: calc(var(--bottom) + 11px);
+    width: max-content;
+    padding: 7px 32px;
+    font-size: 13px;
+    letter-spacing: 0.057em;
+  }
+  .prompt {
+    bottom: calc(var(--bottom) + 51px);
+  }
+  #b-touch {
+    font-weight: bold;
+    font-size: 15px;
+    padding: 12px 31px;
+    white-space: nowrap;
+  }
+  kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 21px;
+    height: 22px;
+    border: 1px solid;
+    border-radius: 3px;
+    font: inherit;
+  }
+  #b-flare {
+    position: absolute;
+    inset: 0;
+    background: #ffddbe;
+    opacity: 0;
+  }
+  #b-still {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(ellipse at center, #190e20a6, #08030be3);
+    backdrop-filter: blur(9px);
+    pointer-events: auto;
+  }
+  .recorder {
+    display: grid;
+    gap: 23px;
+    margin: auto;
+    text-align: center;
+    width: min(468px, calc(100% - 36px));
+    text-shadow: none;
+  }
+  .cassette {
+    width: 100%;
+    max-width: 403px;
+    padding: 16px 18px;
+    margin: auto;
+    border: 1px solid #846a59;
+    background: repeating-linear-gradient(#352733 0px, #281d25 2px, #2d222c 3px);
+    border-radius: 15px;
+    box-shadow:
+      0 8px 37px #04030773,
+      inset 0 0 0 5px #211520;
+    transform: rotate(-2deg);
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    background: var(--paper);
+    color: #2b1f22;
+    border-top: 6px solid #eca651;
+    border-radius: 5px 5px 0 0;
+    padding: 10px 11px;
+    border-bottom: 6px solid var(--red);
+  }
+  .label > span {
+    font-size: 26px;
+    color: var(--paper);
+    background: var(--ink);
+    font-weight: 800;
+    padding: 0 9px;
+    border-radius: 3px;
+  }
+  .label b {
+    display: block;
+    font:
+      italic 700 21px/1.05 Georgia,
+      serif;
+  }
+  .label small {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+  #b-heads {
+    margin-left: auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  #b-heads i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 1px solid #462e2a8a;
+  }
+  #b-heads i[data-heard="true"] {
+    background: var(--red);
+    border-color: #6e2c25;
+  }
+  .slot {
+    background: #150f17;
+    display: flex;
+    gap: 13px;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 6px;
+    border: 1px solid #644758;
+    border-radius: 25px;
+    width: 74%;
+    margin: 10px auto;
+  }
+  .slot em {
+    display: block;
+    width: 36px;
+    height: 36px;
+    border: 4px solid #e5d4ac;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, transparent 40%, #160c19 41% 47%, transparent 50%),
+      repeating-conic-gradient(#e5d4ac 0 18deg, #170a15 19deg 59deg);
+  }
+  .slot div {
+    flex: auto;
+    border: 2px solid #422b27;
+    height: 33px;
+    border-radius: 5px;
+    background:
+      radial-gradient(circle at -18% 34%, #352125 38%, transparent 39%),
+      radial-gradient(circle at 134% 37%, #352125 44%, transparent 45%), #826457;
+  }
+  .slot s {
+    display: block;
+    height: 45%;
+    margin-top: 6%;
+    background: repeating-linear-gradient(90deg, #ecd8b2aa 0px, #ecd8b2aa 1px, transparent 1px, transparent 8px);
+  }
+  .marks {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    letter-spacing: 0.07em;
+    color: #f9ddbd;
+  }
+  .controls,
+  .tools {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .controls {
+    gap: 12px;
+  }
+  .controls button {
+    border: 1px solid #f8e6bca8;
+    border-radius: 4px;
+    height: 41px;
+    padding-inline: 17px;
+    font-weight: 700;
+  }
+  .controls button:first-child {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .controls button:hover {
+    border-color: var(--red);
+    background: var(--red);
+    color: white;
+  }
+  .tools {
+    gap: 19px;
+  }
+  .tools button {
+    font-size: 13px;
+    min-height: 32px;
+  }
+  .tools button:hover {
+    color: #fab091;
+  }
+  p {
+    font-size: 12px;
+    line-height: 1.8;
+    color: #ecdbcea8;
+    margin: 0;
+  }
+  @media (max-width: 860px), (pointer: coarse) {
+    #b-run,
+    #b-listen,
+    #b-left,
+    .handheld {
+      display: grid;
+    }
+    .desktop,
+    kbd {
+      display: none;
+    }
+    #b-left {
+      position: absolute;
+      width: 101px;
+      height: 101px;
+      left: var(--left);
+      bottom: var(--bottom);
+      border-radius: 50%;
+      pointer-events: auto;
+      touch-action: none;
+      border: 1px solid #fff5db75;
+      place-items: center;
+      background: #180b1f3d;
+    }
+    #b-left i {
+      display: block;
+      width: 39px;
+      height: 39px;
+      border-radius: 50%;
+      background: #fff0cf95;
+      box-shadow: 0 1px 5px #11081749;
+    }
+    #b-listen {
+      bottom: var(--bottom);
+      width: 61px;
+      height: 61px;
+      background: #100d217c;
+      font-size: 20px;
+    }
+    #b-run {
+      bottom: calc(var(--bottom) + 71px);
+      width: 47px;
+      height: 47px;
+    }
+    #b-pause {
+      width: 38px;
+      height: 38px;
+    }
+    #b-listen.held,
+    #b-run.held {
+      background: #f8ebc2d6;
+      color: #230e13;
+    }
+    #b-hint {
+      top: var(--top);
+      bottom: auto;
+      font-size: 12px;
+      max-width: 76%;
+      padding: 7px 18px;
+    }
+    .prompt {
+      bottom: calc(var(--bottom) + 129px);
+      left: auto;
+      right: var(--right);
+      transform: none;
+    }
+    #b-touch {
+      gap: 0;
+      background: #1e0c1cd4;
+      border: 1px solid #ede5c79c;
+      padding: 11px 17px;
+      font-size: 14px;
+      border-radius: 5px;
+    }
+  }
+  @media (max-width: 492px) {
+    .controls {
+      gap: 7px;
+    }
+    .recorder {
+      gap: 17px;
+    }
+    .controls button {
+      font-size: 12px;
+      padding: 0 11px;
+      height: 42px;
+    }
+    .tools {
+      gap: 12px;
+    }
+    .tools button {
+      font-size: 11px;
+      gap: 0.3em;
+    }
+    .label b {
+      font-size: 18px;
+    }
+    #b-left {
+      width: 86px;
+      height: 86px;
+    }
+    .cassette {
+      padding: 13px;
+    }
+  }
+  @media (max-width: 351px) {
+    .controls button {
+      font-size: 11px;
+      padding: 0 7px;
+    }
+    .tools button {
+      font-size: 10px;
+    }
+    .slot em {
+      height: 28px;
+      width: 28px;
+    }
+    .slot {
+      gap: 6px;
+    }
+    .label b {
+      font-size: 16px;
+    }
+    .label > span {
+      padding-inline: 6px;
+    }
+  }
+  @media (max-height: 510px) {
+    .recorder {
+      gap: 11px;
+      width: min(434px, 83%);
+    }
+    .cassette {
+      max-width: 330px;
+      padding: 10px 13px;
+      transform: rotate(-1deg);
+    }
+    .slot {
+      margin: 5px auto;
+      padding: 3px 5px;
+    }
+    .slot em,
+    .slot div {
+      height: 26px;
+    }
+    .slot em {
+      width: 26px;
+    }
+    .marks {
+      font-size: 10px;
+    }
+    .label {
+      padding: 6px 9px;
+    }
+    .label b {
+      font-size: 17px;
+    }
+    p {
+      font-size: 11px;
+    }
+  }
+  @media (max-height: 322px) {
+    p,
+    .handheld {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #line-in,
+    #line-in i {
+      animation: none;
+    }
+  }
+</style>

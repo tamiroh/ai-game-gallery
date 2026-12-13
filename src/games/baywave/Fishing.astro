@@ -1,0 +1,429 @@
+---
+import { species } from "./fishing";
+const tint = (c: number) => "#" + c.toString(16).padStart(6, "0");
+---
+
+<section id="fishing-hud" class="glass">
+  <div class="readout">
+    <strong id="cast-title" aria-live="polite">
+      Hold to cast
+    </strong>
+    <span id="cast-hint">Release on blue to find a shoal</span>
+    <div id="catch-meter" hidden>
+      <i id="shoal-band"></i>
+      <b id="line-marker"></b>
+    </div>
+    <div id="line-left" hidden>
+      <div>
+        <i id="reel-progress"></i>
+      </div>
+      <small id="reel-distance"></small>
+    </div>
+  </div>
+  <button id="cast-line" aria-label="Cast the line, hook a fish or reel in (Space)">
+    <svg
+      viewBox="0 0 28 28"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.1"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 3 12 9M15 2l4 4M5 23l5-5" />
+      <g transform="rotate(40 13 14)">
+        <ellipse cx="13" cy="14" rx="5.8" ry="8.4" />
+        <path fill="currentColor" d="M7 13c0-10 12-10 12 0z" />
+      </g>
+      <path d="m2 26 5-1 5 1 5-1 6 1" />
+    </svg>
+    <span id="cast-action">Cast</span>
+    <kbd>Space</kbd>
+  </button>
+</section>
+<section id="landing-log" class="glass" hidden>
+  <header>
+    <h2>Catch log</h2>
+    <strong id="landed-total"></strong>
+  </header>
+  <div class="species">
+    {species.map((fish, i) => {
+      const h = fish.shape * 24;
+      return (
+        <div id={`catch-${i}`} data-locked="true" class="slot">
+          <svg viewBox="0 0 60 54" aria-hidden="true">
+            <g fill={tint(fish.fin)}>
+              <path d="m20 26 8 -16 14 16z M18 27 5 16 8 27 5 38z" />
+              <ellipse cx="34" cy="27" rx="21" ry={h} fill={tint(fish.color)} />
+              <path d={`M13 27Q34 ${27 - h * 2} 55 27Q34 ${27 - h} 13 27`} fill={tint(fish.top)} />
+              <path d="m38 27-13 7 2-7z" />
+              <circle cx="46" cy="25" r="2.8" fill="#15243d" />
+              <circle cx="47" cy="24" r="1.1" fill="#fff" />
+            </g>
+          </svg>
+          <b id={`fish-name-${i}`}>Unknown</b>
+          <span id={`fish-size-${i}`}>?</span>
+        </div>
+      );
+    })}
+  </div>
+  <p>Longest catches at Mariner Market</p>
+</section>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  .glass {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 1px solid #d4e6ff59;
+    background: linear-gradient(116deg, #203455ec, #121d38ea);
+    box-shadow: 0 6px 24px #0b153833;
+    backdrop-filter: blur(16px);
+    border-radius: 22px;
+  }
+  #fishing-hud {
+    bottom: var(--bottom);
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 12px 12px 12px 22px;
+  }
+  .readout {
+    width: 244px;
+    line-height: 1.34;
+  }
+  .readout strong {
+    font-weight: 850;
+    font-size: 20px;
+    letter-spacing: -0.034em;
+    display: block;
+    line-height: 1.2;
+  }
+  .readout span {
+    font-size: 13px;
+    color: #e6efff;
+    display: block;
+    margin-top: 4px;
+  }
+  #cast-line {
+    border: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 17px;
+    height: 60px;
+    min-width: 164px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 850;
+    white-space: nowrap;
+    background: var(--gold);
+    color: var(--ink);
+    cursor: pointer;
+    line-height: 1.15;
+    touch-action: none;
+    transition:
+      transform 0.09s,
+      background 0.12s;
+    pointer-events: auto;
+    border-radius: 15px;
+    box-shadow:
+      0 3px 0 #c98629,
+      inset 0 2px 1px #fff4bf84;
+    margin-bottom: 3px;
+  }
+  #cast-line:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
+  }
+  #cast-line svg {
+    width: 24px;
+    height: 24px;
+  }
+  #cast-line kbd {
+    font: inherit;
+    font-size: 12px;
+    background: var(--ink);
+    color: var(--gold);
+    border-radius: 6px;
+    padding: 4px 7px;
+  }
+  .pressed #cast-line,
+  #cast-line.held {
+    transform: translateY(3px);
+    background: #fff3c0;
+    box-shadow: 0 2px 5px #b6762033 inset;
+  }
+  [data-phase="cast"] #cast-line,
+  [data-phase="wait"] #cast-line {
+    background: #cedced;
+    box-shadow: 0 3px 0 #8199c2;
+  }
+  [data-phase="aim"] #cast-title {
+    color: #89dfff;
+  }
+  [data-phase="fight"] #cast-title {
+    color: var(--mint);
+  }
+  [data-phase="catch"] #cast-title {
+    color: #ffda58;
+  }
+  .urgent #cast-title {
+    color: #ff9471;
+  }
+  [data-phase="bite"] #cast-line {
+    background: #ff875c;
+    box-shadow: 0 3px 0 #be5230;
+    animation: strike 0.322s alternate infinite;
+  }
+  @keyframes strike {
+    to {
+      transform: scale(1.068);
+    }
+  }
+  #catch-meter {
+    position: relative;
+    height: 11px;
+    border-radius: 9px;
+    margin: 11px 4px 3px;
+    background: #536989;
+    box-shadow: inset 0 2px 3px #10213d75;
+  }
+  #shoal-band {
+    position: absolute;
+    inset-block: 0;
+    width: 25.8%;
+    background: #50c8ff;
+    border-radius: 3px;
+  }
+  #line-marker {
+    position: absolute;
+    top: -4px;
+    width: 5px;
+    margin-left: -2px;
+    height: 19px;
+    border-radius: 4px;
+    background: white;
+    box-shadow: 0 1px 3px #17254e;
+  }
+  [data-phase="fight"] #catch-meter {
+    background: linear-gradient(90deg, #ce804e, #d6b859 22%, #83b85b 79%, #cc573d 95%);
+  }
+  [data-phase="fight"] #shoal-band {
+    width: 58.4%;
+    background: var(--mint);
+  }
+  #line-left {
+    margin: 8px 4px 0;
+    display: flex;
+    gap: 9px;
+    align-items: center;
+  }
+  #line-left div {
+    border-radius: 4px;
+    overflow: hidden;
+    flex: 1;
+    height: 5px;
+    background: #536989;
+  }
+  #line-left i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--gold);
+    transform-origin: left;
+  }
+  #line-left small {
+    font-weight: 750;
+    font-size: 11px;
+    color: #ffda58;
+  }
+  #landing-log {
+    top: 49%;
+    transform: translate(-50%, -50%);
+    width: min(392px, 94vw);
+    padding: 19px;
+    background: linear-gradient(125deg, #203355fa, #131e39f7);
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0 0 13px;
+  }
+  h2 {
+    font-size: 24px;
+    font-weight: 850;
+    letter-spacing: -0.05em;
+    margin: 0;
+  }
+  header strong {
+    font-size: 13px;
+    color: var(--mint);
+  }
+  .species {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .slot {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    padding: 7px 3px;
+    gap: 1px;
+    background: #799cd826;
+    border-radius: 11px;
+    font-size: 13px;
+    letter-spacing: -0.032em;
+  }
+  .slot span {
+    color: #ffda58;
+    font-weight: 750;
+  }
+  .slot svg {
+    width: 63px;
+    height: 51px;
+  }
+  [data-locked="true"] svg {
+    filter: brightness(0);
+    opacity: 0.343;
+  }
+  [data-locked="true"],
+  [data-locked="true"] span {
+    color: #a8bbd5;
+  }
+  p {
+    text-align: center;
+    font-size: 12px;
+    margin: 12px 0 0;
+    color: #d2e1ff;
+  }
+  @media (pointer: coarse), (max-width: 908px) {
+    #cast-line kbd {
+      display: none;
+    }
+    #cast-line {
+      min-width: 92px;
+      padding-inline: 12px;
+    }
+  }
+  @media (max-width: 805px), (max-height: 510px) {
+    .readout {
+      width: 209px;
+    }
+    .readout strong {
+      font-size: 17px;
+    }
+    .readout span {
+      font-size: 11px;
+    }
+    #fishing-hud {
+      gap: 11px;
+      padding: 9px 10px 9px 16px;
+    }
+    #cast-line {
+      height: 54px;
+      font-size: 14px;
+    }
+  }
+  @media (max-width: 686px) {
+    #fishing-hud {
+      bottom: calc(var(--bottom) + 52px);
+      width: min(95vw, 372px);
+      justify-content: space-between;
+    }
+    .readout {
+      flex: 1;
+    }
+    #cast-line {
+      width: 92px;
+      height: 69px;
+      flex-direction: column;
+      gap: 1px;
+    }
+    #cast-line svg {
+      height: 27px;
+      width: 27px;
+    }
+  }
+  @media (max-height: 574px) {
+    #landing-log {
+      top: 47%;
+      padding: 9px 14px;
+      width: min(534px, 78vw);
+    }
+    header {
+      margin: 0 0 7px;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    .slot {
+      height: clamp(34px, 12vh, 65px);
+      display: grid;
+      align-items: center;
+      align-content: center;
+      justify-items: start;
+      grid-template-columns: auto 1fr;
+      column-gap: 6px;
+      font-size: 12px;
+    }
+    .slot svg {
+      grid-row: span 2;
+      width: 42px;
+      height: 34px;
+    }
+    p {
+      display: none;
+    }
+  }
+  @media (max-height: 414px) and (max-width: 686px) {
+    #fishing-hud {
+      bottom: var(--bottom);
+      left: 47%;
+      padding: 8px;
+      max-width: 55vw;
+      gap: 5px;
+    }
+    #cast-line {
+      min-width: 74px;
+      width: 74px;
+      height: 52px;
+    }
+    #cast-line svg {
+      display: none;
+    }
+    .slot {
+      font-size: 11px;
+    }
+    .slot svg {
+      width: 28px;
+    }
+  }
+  @media (max-width: 370px) {
+    .readout strong {
+      font-size: 15px;
+    }
+    .readout span {
+      font-size: 10.5px;
+    }
+    #cast-line {
+      min-width: 70px;
+      width: 76px;
+      padding-inline: 6px;
+    }
+    #landing-log {
+      padding: 11px;
+    }
+    .slot {
+      font-size: 11px;
+    }
+  }
+</style>

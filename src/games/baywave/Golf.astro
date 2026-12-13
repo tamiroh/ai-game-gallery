@@ -1,0 +1,566 @@
+---
+import { greens } from "./links";
+---
+
+<div id="greens">
+  <div class="scoreboard">
+    <div class="banner">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <ellipse cx="9" cy="19.4" rx="7.5" ry="2.6" fill="currentColor" />
+        <path d="M9 19V2L23 7 9 11" fill="currentColor" stroke="currentColor" stroke-width="1.6" />
+      </svg>
+      <span>Pearl Links</span>
+      <b id="green-number"></b>
+    </div>
+    <strong id="green-name"></strong>
+    <div class="numbers">
+      <span id="green-par"></span>
+      <span id="green-count"></span>
+      <b id="green-total"></b>
+    </div>
+    <div class="length">
+      <span id="green-pin"></span>
+      <span id="green-lie"></span>
+    </div>
+  </div>
+  <div class="instructions">
+    <div class="keys-row">
+      <span>
+        <kbd>A</kbd> <kbd>D</kbd> Aim
+      </span>
+      <span>
+        <kbd>W</kbd> Face flag
+      </span>
+      <span>
+        <kbd>Shift</kbd> Fine aim
+      </span>
+    </div>
+    <div class="swing">
+      <div class="power" id="putt-gauge">
+        <div class="track">
+          <i id="putt-force"></i>
+          <div id="putt-zone"></div>
+          <div id="putt-hand"></div>
+        </div>
+        <div class="tip">
+          <strong id="putt-tip"></strong>
+          <span id="putt-speed"></span>
+        </div>
+      </div>
+      <div class="buttons">
+        <button data-aim="-1" id="aim-left" type="button" aria-label="Aim left">
+          ‹
+        </button>
+        <button data-aim="1" id="aim-right" type="button" aria-label="Aim right">
+          ›
+        </button>
+        <button data-aim="flag" id="aim-flag" type="button" aria-label="Face the flag">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5.5 22V2L20 7 5.5 12" fill="currentColor" stroke="currentColor" stroke-width="1.7" />
+          </svg>
+        </button>
+        <button id="putt" type="button">
+          <kbd>Space</kbd>
+          <span id="putt-label"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div id="scorecard" role="status" hidden>
+    <small id="putt-round"></small>
+    <strong id="cup-label"></strong>
+    <div class="course">
+      {greens.map((g, i) => (
+        <div id={"green-" + i}>
+          <span>{i + 1}</span>
+          <b>{g.par}</b>
+        </div>
+      ))}
+    </div>
+    <div id="round-score"></div>
+  </div>
+</div>
+<style>
+  #greens {
+    --fair: #0b3832f2;
+    --putt: #c9fd82;
+    --paper: #fffae4;
+    font-family: Arial, sans-serif;
+    color: var(--paper);
+    font-weight: 700;
+    text-shadow: none;
+    pointer-events: none;
+    user-select: none;
+  }
+  #greens * {
+    box-sizing: border-box;
+  }
+  #greens [hidden] {
+    display: none;
+  }
+  .scoreboard,
+  #scorecard,
+  .power {
+    border-radius: 16px;
+    background: var(--fair);
+    box-shadow: 0 3px 12px #15173046;
+    border: 1px solid #fffbeb59;
+  }
+  .scoreboard {
+    position: absolute;
+    left: var(--left);
+    top: var(--top);
+    min-width: 202px;
+    overflow: hidden;
+  }
+  .banner,
+  .numbers,
+  .length,
+  .tip,
+  .keys-row,
+  .swing,
+  .instructions,
+  .buttons {
+    display: flex;
+    align-items: center;
+  }
+  .banner,
+  .numbers,
+  .length,
+  .tip {
+    justify-content: space-between;
+  }
+  .banner {
+    background: #106d4b;
+    font-size: 14px;
+    padding: 8px 14px;
+    gap: 7px;
+  }
+  .banner svg {
+    width: 19px;
+    height: 19px;
+    color: var(--putt);
+  }
+  .banner span {
+    font-size: 14px;
+    font-style: italic;
+    margin-right: auto;
+  }
+  .banner b {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .scoreboard strong {
+    display: block;
+    font-size: 20px;
+    letter-spacing: -0.4px;
+    padding: 11px 14px 4px;
+  }
+  .numbers {
+    gap: 14px;
+    font-size: 13px;
+    padding: 3px 14px 10px;
+  }
+  .numbers b {
+    margin-left: auto;
+    min-width: 24px;
+    text-align: center;
+    background: var(--putt);
+    color: var(--fair);
+    border-radius: 8px;
+    padding: 3px 5px;
+  }
+  .length {
+    font-size: 12px;
+    border-top: 1px solid #ffe8b733;
+    padding: 8px 14px;
+    color: var(--putt);
+  }
+  #green-lie {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.075em;
+    color: var(--paper);
+  }
+  .instructions {
+    position: absolute;
+    bottom: var(--bottom);
+    left: var(--left);
+    right: var(--right);
+    gap: 20px;
+    justify-content: space-between;
+  }
+  .keys-row {
+    color: white;
+    gap: 13px;
+    font-size: 12px;
+    text-shadow: 0 2px 5px #041d3a;
+  }
+  .keys-row span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  #greens kbd {
+    font: 800 11px Arial;
+    background: var(--paper);
+    color: var(--fair);
+    border-radius: 6px;
+    min-width: 20px;
+    text-shadow: none;
+    line-height: 21px;
+    text-align: center;
+    padding: 0 5px;
+  }
+  .swing,
+  .buttons {
+    gap: 10px;
+  }
+  .power {
+    padding: 12px 16px 9px;
+    width: min(34vw, 348px);
+  }
+  .track {
+    background: #06181d;
+    box-shadow: inset 0 0 0 1px #bad2c967;
+    width: 100%;
+    height: 13px;
+    border-radius: 12px;
+    position: relative;
+  }
+  #putt-force {
+    display: block;
+    background: linear-gradient(90deg, #19c997, #c0fb7a 72%, #ffcd47);
+    height: 100%;
+    border-radius: 12px;
+    transform-origin: left;
+  }
+  #putt-hand {
+    position: absolute;
+    top: -4px;
+    height: 21px;
+    width: 5px;
+    background: #fff;
+    border-radius: 5px;
+    transform: translateX(-50%);
+    box-shadow: 0 1px 3px #132a40;
+  }
+  #putt-zone {
+    position: absolute;
+    top: -4px;
+    height: 21px;
+    width: 6%;
+    background: #ffdb54a1;
+    border-radius: 4px;
+    border: 1.5px solid #ffe577;
+    transform: translateX(-50%);
+  }
+  .tip {
+    padding-top: 7px;
+    font-size: 12px;
+  }
+  #putt-speed {
+    color: var(--putt);
+  }
+  #greens button {
+    touch-action: none;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #fff7;
+    border-radius: 24px;
+    font: bold 25px/1 Arial;
+    color: white;
+    background: #132542ec;
+    box-shadow: 0 3px 0 #091a38a3;
+    height: 47px;
+    min-width: 51px;
+    padding: 0;
+    text-shadow: none;
+    cursor: pointer;
+  }
+  #greens button.held {
+    transform: translateY(2px);
+    box-shadow: none;
+    color: var(--putt);
+  }
+  #greens #putt {
+    font-size: 15px;
+    background: var(--putt);
+    color: var(--fair);
+    padding: 0 18px;
+    min-width: 149px;
+    gap: 9px;
+    box-shadow: 0 4px 0 #4e9b5a;
+    height: 52px;
+    border-radius: 26px;
+  }
+  #greens #putt.held {
+    background: #ffde56;
+    box-shadow: 0 2px 0 #e19335;
+  }
+  #greens #putt kbd {
+    color: white;
+    background: var(--fair);
+  }
+  #greens [data-aim] {
+    display: none;
+    font-size: 32px;
+  }
+  #greens [data-aim] svg {
+    width: 20px;
+    height: 20px;
+  }
+  #greens[data-lock="true"] :is(.power, .keys-row, .buttons [data-aim]) {
+    display: none;
+  }
+  #greens[data-lock="true"] .instructions {
+    justify-content: center;
+  }
+  #greens[data-roll="true"] .instructions {
+    display: none;
+  }
+  #scorecard {
+    position: absolute;
+    left: 50%;
+    top: 44.3%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    width: min(91vw, 379px);
+    padding: 21px;
+  }
+  #scorecard strong {
+    display: block;
+    font-size: 36px;
+    font-style: italic;
+    letter-spacing: -1.4px;
+    margin: 5px auto 14px;
+  }
+  #scorecard small {
+    font-weight: 800;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.126em;
+    color: var(--putt);
+  }
+  .course {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 4px;
+    border-block: 1px solid #fff3;
+    padding-block: 9px;
+  }
+  .course span {
+    display: block;
+    font-size: 10px;
+    color: #9acaab;
+    padding-bottom: 6px;
+  }
+  .course b {
+    font-size: 16px;
+    display: block;
+    line-height: 1.89;
+    background: #1b5549;
+    color: #9fc5b8;
+    border-radius: 7px;
+  }
+  .course [data-score="par"] b {
+    color: var(--fair);
+    background: var(--paper);
+  }
+  .course [data-score="under"] b {
+    color: var(--fair);
+    background: var(--putt);
+  }
+  .course [data-score="over"] b {
+    color: #422211;
+    background: #ffb186;
+  }
+  #round-score {
+    font-size: 14px;
+    padding-top: 14px;
+  }
+  @media (max-width: 1040px), (pointer: coarse) {
+    #greens .keys-row,
+    #greens kbd {
+      display: none;
+    }
+    #greens [data-aim] {
+      display: flex;
+    }
+    .scoreboard {
+      min-width: 139px;
+      border-radius: 12px;
+    }
+    .banner {
+      padding: 6px 9px;
+      gap: 5px;
+    }
+    .banner svg {
+      width: 14px;
+      height: 14px;
+    }
+    .banner span {
+      font-size: 11px;
+    }
+    .banner b {
+      font-size: 10px;
+    }
+    .scoreboard strong {
+      font-size: 14px;
+      padding: 7px 9px 4px;
+    }
+    .numbers {
+      font-size: 10px;
+      gap: 8px;
+      padding: 1px 9px 5px;
+    }
+    .numbers b {
+      padding: 2px 4px;
+      min-width: 19px;
+    }
+    .length {
+      padding: 6px 9px;
+      font-size: 10px;
+    }
+    #green-lie {
+      font-size: 8px;
+    }
+    .swing {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .buttons {
+      gap: 7px;
+    }
+    #greens #putt {
+      font-size: 14px;
+      min-width: 110px;
+      padding-inline: 11px;
+      height: 48px;
+    }
+    #greens[data-lock="true"] .swing {
+      justify-content: center;
+    }
+    #greens[data-lock="true"] #putt {
+      min-width: 164px;
+    }
+    .power {
+      width: min(41vw, 287px);
+      padding: 10px 12px 8px;
+    }
+    .tip {
+      font-size: 11px;
+    }
+  }
+  @media (max-width: 655px) and (min-height: 501px) {
+    .swing {
+      flex-direction: column;
+    }
+    .buttons,
+    .power {
+      width: min(100%, 379px);
+    }
+    .buttons {
+      justify-content: flex-start;
+    }
+    #greens #putt {
+      margin-left: auto;
+      height: 52px;
+    }
+    #greens[data-lock="true"] .buttons {
+      justify-content: center;
+    }
+    #greens[data-lock="true"] #putt {
+      margin: 0;
+    }
+    .scoreboard {
+      min-width: 125px;
+    }
+    .scoreboard strong {
+      font-size: 13px;
+    }
+    #scorecard {
+      padding: 17px;
+    }
+    #scorecard strong {
+      font-size: 29px;
+    }
+  }
+  @media (max-height: 500px) {
+    .scoreboard {
+      min-width: 128px;
+    }
+    .banner,
+    .length {
+      padding-block: 4px;
+    }
+    .numbers {
+      padding-bottom: 4px;
+    }
+    .power {
+      width: clamp(161px, 40vw, 277px);
+      padding: 9px 11px 6px;
+    }
+    .tip {
+      font-size: 10px;
+    }
+    #greens button {
+      height: 42px;
+      min-width: 43px;
+    }
+    #greens #putt {
+      font-size: 13px;
+      min-width: 93px;
+      height: 43px;
+    }
+    #scorecard {
+      max-width: 300px;
+      padding: 12px 16px;
+    }
+    #scorecard strong {
+      font-size: 25px;
+      margin-bottom: 7px;
+    }
+    #scorecard small {
+      font-size: 10px;
+    }
+    #round-score {
+      font-size: 12px;
+      padding-top: 9px;
+    }
+    .course {
+      padding-block: 6px;
+    }
+    .course b {
+      font-size: 13px;
+    }
+  }
+  @media (max-width: 356px), (max-height: 420px) and (max-width: 578px) {
+    #greens button {
+      min-width: 42px;
+    }
+    #greens #putt {
+      min-width: 86px;
+    }
+    .scoreboard {
+      min-width: 112px;
+    }
+    .numbers,
+    .banner,
+    .length {
+      gap: 6px;
+      padding-inline: 7px;
+    }
+    .banner span {
+      font-size: 10px;
+    }
+    .scoreboard strong {
+      font-size: 12px;
+    }
+    .tip {
+      font-size: 10px;
+    }
+  }
+</style>

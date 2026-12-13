@@ -1,0 +1,444 @@
+---
+import Icon from "./Icon.astro";
+
+const keys = ["A", "W", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K"];
+const names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B", "C"];
+const tones = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6, 7];
+const drums = ["Kick", "Snare", "Hi-hat", "Open hat", "Clap", "Tom", "Rim", "Crash"];
+---
+
+<section id="jam" aria-labelledby="instrument" hidden>
+  <div class="room">
+    <div>
+      <small id="studio-name"></small>
+      <h2 id="instrument"></h2>
+    </div>
+    <div class="room-actions">
+      <button class="round" id="jam-sound" aria-label="Sound" aria-pressed="true" title="Sound (V)">
+        <Icon name="sound" class="unmuted" />
+        <Icon name="mute" class="muted" />
+      </button>
+      <button class="round" id="leave-jam" aria-label="Leave instrument" title="Leave instrument (Esc)">
+        <Icon name="close" />
+      </button>
+    </div>
+  </div>
+  <div class="desk">
+    <div class="buttons">
+      <div class="lights">
+        <b id="tempo"></b>
+        <div class="steps">
+          {Array.from({ length: 32 }, () => (
+            <i></i>
+          ))}
+        </div>
+      </div>
+      <button id="loop" aria-pressed="false" title="Record notes (Space)">
+        <i></i>
+        <span>Record</span>
+      </button>
+      <button id="erase" aria-label="Clear the loop" title="Clear the loop">
+        <Icon name="reset" />
+        <span>Clear</span>
+      </button>
+      <button id="jam-radio" title="Next station (R)">
+        <Icon name="radio" />
+        <span></span>
+      </button>
+    </div>
+    <div class="keyboard" id="piano" aria-label="Keyboard">
+      {keys.map((key, i) => (
+        <button
+          data-key={i}
+          class:list={{ sharp: names[i].includes("♯") }}
+          aria-label={names[i] + (i === 12 ? "5" : "4")}
+          style={{ "--n": tones[i] }}
+        >
+          <span>{key}</span>
+        </button>
+      ))}
+    </div>
+    <div class="pads" id="pads" aria-label="Drum pads" hidden>
+      {drums.map((name, i) => (
+        <button data-key={i}>
+          <span>{"ASDFGHJK"[i]}</span>
+          {name}
+        </button>
+      ))}
+    </div>
+    <p id="jam-tip" role="status">
+      Play along or record a two-bar loop. Visit the other shops to layer instruments.
+    </p>
+  </div>
+</section>
+
+<style>
+  [hidden] {
+    display: none !important;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  #jam {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(#1217368c, transparent 29%, transparent 53%, #131a35bf);
+    padding: var(--top) var(--right) var(--bottom) var(--left);
+    touch-action: none;
+  }
+  .room,
+  .buttons,
+  .lights,
+  .steps,
+  button {
+    display: flex;
+    align-items: center;
+  }
+  .room-actions {
+    display: flex;
+    gap: 9px;
+  }
+  .room-actions :global(svg) {
+    height: 21px;
+    width: 21px;
+  }
+  .room {
+    width: 100%;
+    justify-content: space-between;
+    color: #fff6e8;
+    text-shadow: 0 2px 14px #10102d;
+  }
+  small {
+    color: var(--gold);
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-weight: 800;
+    font-size: 12px;
+  }
+  h2 {
+    font-size: clamp(23px, 3vw, 43px);
+    font-weight: 950;
+    letter-spacing: -0.04em;
+    line-height: 1.06;
+    margin: 4px 0 0;
+    font-style: italic;
+  }
+  button {
+    font: inherit;
+    font-weight: 800;
+    color: inherit;
+    min-height: 37px;
+    white-space: nowrap;
+    background: #304564;
+    gap: 8px;
+    padding: 0 16px;
+    justify-content: center;
+    border: 1px solid #91a7c333;
+    border-radius: 19px;
+    cursor: pointer;
+    touch-action: none;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 3px;
+  }
+  .round {
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border-radius: 50%;
+    background: #0e173585;
+    border-color: #ffffff73;
+  }
+  .desk {
+    background: linear-gradient(165deg, #2d4568f2, #101a35f7);
+    width: min(903px, 100%);
+    border-radius: 24px;
+    border: 1px solid #8dafc77c;
+    box-shadow:
+      inset 0 1px 1px #96e4fc4a,
+      0 6px 0 #091025,
+      0 14px 35px #1315368f;
+    padding: clamp(11px, 1.7vw, 19px) clamp(12px, 2.5vw, 25px) 13px;
+  }
+  .buttons {
+    gap: 8px;
+    margin-bottom: 15px;
+    font-size: 14px;
+  }
+  .buttons :global(svg) {
+    width: 18px;
+    height: 18px;
+  }
+  #loop i {
+    height: 10px;
+    width: 10px;
+    border-radius: 50%;
+    background: #ff6a70;
+  }
+  #loop[aria-pressed="true"] {
+    background: #d84352;
+    color: white;
+  }
+  #loop[aria-pressed="true"] i {
+    background: #fff;
+    border-radius: 2px;
+  }
+  #erase:disabled {
+    opacity: 0.47;
+    cursor: default;
+  }
+  #jam-radio {
+    width: 145px;
+  }
+  .lights {
+    padding: 0 16px;
+    gap: 14px;
+    flex: 1;
+    height: 40px;
+    background: #091732;
+    border-radius: 10px;
+  }
+  #tempo {
+    font-size: 11px;
+    letter-spacing: 0.07em;
+    color: var(--mint);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .steps {
+    flex: 1;
+    gap: 3px;
+  }
+  .steps i {
+    flex: 1;
+    background: #354562;
+    height: 12px;
+    border-radius: 2px;
+  }
+  .steps i:nth-child(4n + 1) {
+    height: 18px;
+    background: #5a7092;
+  }
+  .steps i:nth-child(16) {
+    margin-right: 6px;
+  }
+  .steps i.logged {
+    background: var(--mint);
+  }
+  .steps i.now {
+    background: var(--gold);
+    box-shadow: 0 0 8px #ffbe4fcc;
+  }
+  .keyboard,
+  .pads {
+    height: clamp(111px, 23vh, 206px);
+  }
+  .keyboard {
+    position: relative;
+    isolation: isolate;
+    background: #0d1530;
+    border-radius: 8px;
+  }
+  .keyboard button {
+    position: absolute;
+    width: calc(12.5% - 3px);
+    left: calc(var(--n) * 12.5% + 1.5px);
+    border: 0;
+    padding: 0 0 11px;
+    top: 0;
+    background: linear-gradient(#c6c8cd, #fffff3 24%, #efe8d7);
+    color: #5a6071;
+    font-size: 15px;
+    height: calc(100% - 8px);
+    align-items: flex-end;
+    border-radius: 3px 3px 8px 8px;
+    box-shadow: 0 7px #b4a99c;
+  }
+  .keyboard .sharp {
+    z-index: 1;
+    width: 7.65%;
+    left: calc(var(--n) * 12.5% - 3.825%);
+    height: 54%;
+    color: #dae0ed;
+    background: linear-gradient(#101528, #283351 93%, #3c4967);
+    box-shadow:
+      0 8px #0a1123,
+      2px 9px 6px #11122a5c;
+  }
+  .pads {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: 1fr 1fr;
+    gap: 12px;
+  }
+  .pads button {
+    color: #fff7e8;
+    --accent: var(--mint);
+    height: calc(100% - 5px);
+    background: #182847;
+    border: 2px solid var(--accent);
+    border-radius: 11px;
+    box-shadow:
+      0 5px #101532,
+      inset 0 -1px 12px #59b0fa27;
+  }
+  .pads button span {
+    color: var(--accent);
+  }
+  .pads button:nth-child(3n + 1) {
+    --accent: #ff7475;
+  }
+  .pads button:nth-child(3n + 2) {
+    --accent: #ffcf62;
+  }
+  .keyboard button.active,
+  .pads button.active {
+    transform: translateY(4px);
+    background: var(--gold);
+    color: #172543;
+    box-shadow: 0 3px #d08539;
+  }
+  .pads button.active span {
+    color: #172543;
+  }
+  .keyboard button.sharp.active {
+    background: var(--mint);
+    box-shadow: 0 4px #39868b;
+  }
+  p {
+    margin: 14px 0 0;
+    text-align: center;
+    font-size: 13px;
+    color: #c7d5e7;
+    line-height: 1.32;
+  }
+  @media (max-width: 745px) {
+    .buttons {
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .buttons button {
+      padding: 0 9px;
+      font-size: 13px;
+      min-height: 34px;
+      flex: 1;
+    }
+    .lights {
+      flex-basis: 100%;
+      height: 30px;
+      padding: 0 9px;
+    }
+    .steps {
+      gap: 2px;
+    }
+    .steps i {
+      height: 10px;
+    }
+    .steps i:nth-child(4n + 1) {
+      height: 14px;
+    }
+    .desk {
+      border-radius: 17px;
+    }
+    .pads {
+      gap: 7px;
+    }
+    .pads button {
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 0;
+    }
+    p {
+      margin-top: 10px;
+      font-size: 12px;
+    }
+  }
+  @media (max-height: 530px) {
+    #jam {
+      padding-top: 9px;
+      padding-bottom: 12px;
+    }
+    .desk {
+      padding: 8px 12px;
+      width: min(100%, 741px);
+      border-radius: 15px;
+    }
+    .buttons {
+      gap: 5px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      flex-wrap: nowrap;
+    }
+    .buttons button {
+      font-size: 12px;
+      min-height: 28px;
+      padding: 0 8px;
+      gap: 5px;
+      flex: none;
+    }
+    #jam-radio {
+      width: 119px;
+    }
+    .lights {
+      flex: 1;
+      height: 28px;
+      padding: 0 9px;
+      gap: 8px;
+    }
+    #tempo {
+      font-size: 10px;
+    }
+    .steps {
+      gap: 2px;
+    }
+    .steps i:nth-child(4n + 1) {
+      height: 14px;
+    }
+    #erase span {
+      display: none;
+    }
+    .keyboard,
+    .pads {
+      height: 27vh;
+    }
+    .keyboard button {
+      font-size: 12px;
+      padding: 0 0 4px;
+    }
+    .pads button {
+      gap: 5px;
+      font-size: 12px;
+      flex-direction: row;
+      min-height: 26px;
+    }
+    p {
+      font-size: 11px;
+      margin-top: 7px;
+    }
+    h2 {
+      font-size: 21px;
+    }
+    small {
+      font-size: 10px;
+    }
+  }
+  @media (max-width: 382px) {
+    #erase :global(svg) {
+      display: none;
+    }
+    .buttons button {
+      font-size: 12px;
+      gap: 4px;
+      padding: 0 5px;
+    }
+  }
+</style>

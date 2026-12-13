@@ -1,0 +1,103 @@
+<div id="cab">
+  <div class="sign">
+    <span>
+      Hibiki <i></i> Taxi
+    </span>
+    <b id="stop-name"></b>
+    <div class="road">
+      <svg id="cab-car" viewBox="0 0 186 90" fill="none" aria-hidden="true">
+        <path d="M1 73h178" stroke="#060e2e" stroke-width="7" stroke-linecap="round" />
+        <path d="M77 17l3-9h24l3 9" fill="#ffd745" stroke="#fff3a8" stroke-width="3" />
+        <path
+          d="M8 61V42l25-3 25-22h61l20 23 31 4 5 18-9 4H13z"
+          fill="#ffbd26"
+          stroke="#ffdb67"
+          stroke-width="3"
+          stroke-linejoin="round"
+        />
+        <path d="M42 39l19-18h54l17 18z" fill="#196082" />
+        <path d="M54 37l16-16h13L67 37zm45 0 15-16h-9L90 37" fill="#87e4e2" />
+        <path d="M84 21v18" stroke="#ffcf3d" stroke-width="5" />
+        <path d="M10 44h13v9H10" fill="#f65832" />
+        <path d="M174 47h-13v8h14" fill="#fff7c3" />
+        <path d="M29 44h130v8H29" fill="#f7edcf" />
+        {Array.from({ length: 16 }, (_, i) => (
+          <path d={`M${30 + i * 8} 44h4v4h4v4h-4v-4h-4z`} fill="#15233d" />
+        ))}
+        <path d="M3 62h177" stroke="#ffeeae" stroke-width="5" stroke-linecap="round" />
+        {[41, 141].map((cx) => (
+          <g>
+            <circle cx={cx} cy="64" r="14" fill="#161931" stroke="#e0842d" stroke-width="3" />
+            <circle cx={cx} cy="64" r="7" fill="#fbffed" />
+            <circle cx={cx} cy="64" r="3" fill="#284661" />
+          </g>
+        ))}
+      </svg>
+    </div>
+  </div>
+</div>
+
+<style>
+  #cab {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    background: linear-gradient(154deg, #18223e, #124270);
+  }
+  .sign {
+    width: min(88vw, 400px);
+    text-align: center;
+  }
+  span {
+    font:
+      bold 13px/1 Arial,
+      sans-serif;
+    color: #ffd143;
+    letter-spacing: 0.27em;
+    text-transform: uppercase;
+  }
+  i {
+    display: inline-block;
+    width: 33px;
+    height: 11px;
+    margin: 0 0.37em;
+    vertical-align: middle;
+    background: conic-gradient(#ffcf52 25%, transparent 0 50%, #ffcf52 0 75%, transparent 0) repeat 0 0 /11px 11px;
+  }
+  b {
+    display: block;
+    font:
+      italic 900 clamp(24px, 6vw, 43px)/1.21 Arial,
+      sans-serif;
+    letter-spacing: -0.04em;
+    margin: 0.27em 0 0.56em;
+    color: #fff3db;
+  }
+  .road {
+    position: relative;
+    height: 68px;
+    overflow: hidden;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  }
+  .road::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 12px;
+    width: 100%;
+    height: 2px;
+    background: #bfefee;
+  }
+  svg {
+    position: relative;
+    height: 100%;
+    width: 147px;
+    display: block;
+    margin: auto;
+  }
+</style>

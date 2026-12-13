@@ -1,0 +1,142 @@
+---
+import Icon from "./Icon.astro";
+import wide from "./assets/opening.mp4?url";
+import tall from "./assets/opening-tall.mp4?url";
+---
+
+<dialog id="opening" aria-label="Baywave opening film">
+  <video
+    playsinline
+    preload="none"
+    disablepictureinpicture
+    data-wide={wide}
+    data-tall={tall}
+    aria-label="A ride from sunrise on Hibiki Bay to the city lights and fireworks over the water"
+  ></video>
+  <button class="skip" aria-label="Skip opening" title="Skip opening (Esc)">
+    Skip
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M2 2.2c0-.9.66-1.21 1.44-.67L11 7.16c.62.46.62 1.22 0 1.68l-7.56 5.63c-.78.54-1.44.23-1.44-.67Z" />
+      <rect x="12.5" y="1.4" width="2.2" height="13.2" rx="1.1" />
+    </svg>
+  </button>
+  <button class="volume" aria-label="Opening sound" aria-pressed="false">
+    <Icon name="mute" class="silent" />
+    <Icon name="sound" class="audible" />
+    <span>Sound on</span>
+  </button>
+  <div class="progress" aria-hidden="true"></div>
+</dialog>
+<style>
+  dialog {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: #111428;
+    color: #fff8ea;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  dialog::backdrop {
+    background: #111428;
+  }
+  video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  button {
+    position: absolute;
+    bottom: var(--bottom);
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: inherit;
+    background: #0e183b80;
+    border: 1px solid #fff8e580;
+    box-shadow: 0 3px 15px #0f173324;
+    backdrop-filter: blur(12px);
+    font:
+      700 14px/1 "Avenir Next",
+      Arial,
+      sans-serif;
+    border-radius: 30px;
+    cursor: pointer;
+    transition:
+      background 0.17s,
+      opacity 0.32s;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 4px;
+  }
+  @media (hover: hover) {
+    button:hover {
+      background: #192544dd;
+    }
+  }
+  .skip {
+    right: var(--right);
+    padding: 0 18px 0 21px;
+  }
+  .volume {
+    left: var(--left);
+    padding: 0 17px 0 14px;
+  }
+  .volume :global(svg) {
+    width: 20px;
+    height: 20px;
+  }
+  .volume[aria-pressed="true"] {
+    width: 44px;
+    padding: 0;
+  }
+  .volume[aria-pressed="true"] :global(.silent),
+  .volume[aria-pressed="true"] span,
+  .volume[aria-pressed="false"] :global(.audible) {
+    display: none;
+  }
+  .volume[aria-pressed="false"] :global(.silent) {
+    color: var(--gold);
+  }
+  .progress {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: linear-gradient(90deg, #ff8559, #ffdb72);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.26s linear;
+  }
+  @media (max-aspect-ratio: 11/10) {
+    video[data-format="wide"] {
+      object-fit: contain;
+    }
+  }
+  @media (min-aspect-ratio: 9/10) {
+    video[data-format="tall"] {
+      object-fit: contain;
+    }
+  }
+  @media (min-aspect-ratio: 22/9) {
+    video {
+      object-fit: contain;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button,
+    .progress {
+      transition: none;
+    }
+  }
+</style>
