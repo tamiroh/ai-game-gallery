@@ -1,3 +1,4 @@
+import { reverseEntry } from "./side-b/memory";
 export class Opening {
   private readonly screen: HTMLDialogElement;
   private readonly video: HTMLVideoElement;
@@ -91,7 +92,7 @@ export class Opening {
       { signal },
     );
     signal.addEventListener("abort", () => this.close(), { once: true });
-    const direct = /^#(side-b|tape-\d+)$/.test(location.hash);
+    const direct = !!reverseEntry(location.hash) || /^#tape-\d+$/.test(location.hash);
     if (!direct && !this.reduce.matches) this.play(false);
     root.removeAttribute("data-curtain");
   }

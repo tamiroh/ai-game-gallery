@@ -4,6 +4,7 @@ import type { Listener } from "./stage";
 type Actions = {
   pause: () => void;
   go: () => void;
+  album: () => void;
   touch: () => void;
   photo: () => void;
   rewind: () => void;
@@ -39,6 +40,11 @@ export class Hands {
       (e) => {
         if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
         const code = e.code;
+        if (code === "KeyM" && !e.repeat) {
+          e.preventDefault();
+          actions.album();
+          return;
+        }
         if (actions.paused()) {
           if (!e.repeat && code === "Escape") {
             e.preventDefault();

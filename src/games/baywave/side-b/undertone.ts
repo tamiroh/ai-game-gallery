@@ -7,6 +7,22 @@ import { speed, foley, texture } from "./timbre";
 
 const { sin, cos, min, max } = Math;
 const tune: Record<Reel, [number, number, number[], Emitter["voice"]]> = {
+  lowtide: [41, 1.683, [12, 16, 19, 14, 12, 7, 4, 9, 7, 0, 7, 11, 12, 7, 2, -5, 0], "swell"],
+  darkroom: [43, 1.721, [7, 2, 0, -5, 12, 7, 11, 12, 0, 7, 2, 7, 14, 12, -5], "reed"],
+  market: [46, 1.118, [0, 7, 12, 15, 17, 7, 10, 12, 5, 7, 14, 19, 17, 10, 5, -2], "hum"],
+  post: [45, 1.78, [7, 0, 4, 12, 11, 7, 14, 4, 7, 3, 0], "hum"],
+  estate: [42, 1.37, [0, 2, 7, 9, 12, 14, 7, 8, 3, 2, -5], "swell"],
+  kettle: [54, 1.946, [12, 7, 0, 12, 11, 9, 4, 0, -1, 11, 7], "reed"],
+  tide: [38, 2.621, [7, 0, 2, 12, 14, 10, -2, 7, 0], "swell"],
+  sounder: [38, 2.185, [0, 7, 12, 19, 14, 12, 7, 10, 2, -5, 0], "breath"],
+  shop: [48, 0.956, [0, 4, 7, 12, 11, 12, 2, 4, 7, 14, 13, 0, 6], "motor"],
+  globe: [55, 1.273, [0, 4, 7, 9, 7, 12, 14, 12, 9, 7, 4, 2, -5, -1], "bell"],
+  solstice: [48, 1.871, [12, 7, 4, 0, 2, 7, 14, 4, -1, 2, 0], "hiss"],
+  press: [41, 0.812, [0, -2, 7, 0, 1, 8, 2, 3, 14, 11, 7, 5, -5], "pulse"],
+  flight: [53, 1.63, [0, 12, 19, 14, 12, 9, 7, 5, 9, 12, 14, 7], "swell"],
+  sender: [45, 2.27, [0], "reed"],
+  corridor: [39, 3.169, [0, 1, 0, 1, 0, 6, -1, 0, 1, 6, -1], "motor"],
+  pendulum: [50, 1.94, [4, 11, 7, 14, 4, 11, 7, 19, 17, 14, 12, 11, 9, 7, 4, 0, -1], "swell"],
   line: [47, 2.042, [0, 7, 8, -5, 0, -1, 3, 8], "hum"],
   shore: [43, 1.927, [0, 12, 7, 2, 3, 8, 3, 2, 7, -5], "swell"],
   platform: [45, 1.438, [0, 7, 11, 12, -2, 7, 10, 0], "motor"],
@@ -30,7 +46,6 @@ type Line = {
   gain: GainNode;
   pan: StereoPannerNode;
   filter: BiquadFilterNode;
-  emitter?: Emitter;
   key: number;
   level: number;
 };
@@ -49,6 +64,7 @@ export class Undertone {
   private clips = new Set<Clip>();
   private samples = new Map<string, AudioBuffer>();
   private lines: Line[] = [];
+  private local = new Map<Emitter, Line>();
   private stage?: Stage;
   private reversed?: { id: number; src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode };
   private next = 0;
@@ -115,51 +131,59 @@ export class Undertone {
     }
     return clip;
   }
-  private pad(voice: Emitter["voice"], key: number, level: number, pan: number, emitter?: Emitter): Line {
+  private ambient(voice: Emitter["voice"]) {
+    return this.get("pad:" + voice, () => texture(this.c, voice));
+  }
+  private pad(voice: Emitter["voice"], key: number, level: number, pan: number, local = false): Line {
     const c = this.c,
       src = c.createBufferSource(),
       gain = c.createGain(),
       stereo = c.createStereoPanner(),
       filter = c.createBiquadFilter();
-    src.buffer = this.get("pad:" + voice, () => texture(c, voice));
+    src.buffer = this.ambient(voice);
     src.loop = true;
     src.playbackRate.value = speed(key);
     gain.gain.value = 0;
-    filter.frequency.value = emitter ? 1704 : 2305;
+    filter.frequency.value = local ? 1704 : 2305;
     filter.Q.value = 0.53;
     stereo.pan.value = pan;
     src
       .connect(filter)
       .connect(gain)
       .connect(stereo)
-      .connect(emitter || voice === "swell" || voice === "hiss" ? this.effects : this.music);
+      .connect(local || voice === "swell" || voice === "hiss" ? this.effects : this.music);
     src.start(0, this.rng() * 5.982);
-    const line = { src, gain, pan: stereo, filter, key, level, emitter };
-    this.lines.push(line);
-    return line;
+    return { src, gain, pan: stereo, filter, key, level };
+  }
+  private fadeOut(l: Line, now: number) {
+    set(l.gain.gain, 0, now, 0.21);
+    l.src.onended = () => {
+      l.src.disconnect();
+      l.filter.disconnect();
+      l.gain.disconnect();
+      l.pan.disconnect();
+    };
+    l.src.stop(now + 1.46);
   }
   private stopLines() {
     this.stopTape();
     const t = this.c.currentTime;
-    for (const l of this.lines) {
-      set(l.gain.gain, 0, t, 0.21);
-      l.src.stop(t + 1.46);
-      l.src.onended = () => {
-        l.src.disconnect();
-        l.pan.disconnect();
-      };
-    }
-    this.lines = [];
+    for (const l of this.lines) this.fadeOut(l, t);
+    for (const l of this.local.values()) this.fadeOut(l, t);
+    this.lines.length = 0;
+    this.local.clear();
   }
   use(stage: Stage) {
     this.stopLines();
     this.stage = stage;
     const [root, tempo, , bed] = tune[stage.reel];
-    this.pad("hum", root - 3, 0.223, -0.051);
-    this.pad("reed", root + 7, 0.126, -0.621);
-    this.pad(bed, bed === "hiss" || bed === "swell" ? 54 : root + 2, 0.361, 0.433);
-    this.pad("breath", root + 14, 0.117, 0.668);
-    for (const m of stage.emitters) this.pad(m.voice, m.key, 0.443, 0, m);
+    this.lines.push(
+      this.pad("hum", root - 3, 0.223, -0.051),
+      this.pad("reed", root + 7, 0.126, -0.621),
+      this.pad(bed, bed === "hiss" || bed === "swell" ? 54 : root + 2, 0.361, 0.433),
+      this.pad("breath", root + 14, 0.117, 0.668),
+    );
+    for (const m of stage.emitters) this.ambient(m.voice);
     const t = this.c.currentTime;
     this.next = t + tempo * 0.721;
     this.beat = 0;
@@ -180,8 +204,11 @@ export class Undertone {
     }
     this.play(which, ratio, volume * 0.581, pan, this.effects);
   }
-  private play(kind: Sfx, rate: number, level: number, side: number, bus: AudioNode, delay = 0) {
-    if (this.off || this.clips.size > 61) return;
+  chime(rate: number) {
+    if (!this.settings.muted) this.play("box", rate, 1.77, 0, this.effects, 0, true);
+  }
+  private play(kind: Sfx, rate: number, level: number, side: number, bus: AudioNode, delay = 0, preview = false) {
+    if ((this.off && !preview) || this.clips.size > 61) return;
     const c = this.c,
       src = c.createBufferSource(),
       gain = c.createGain(),
@@ -271,6 +298,11 @@ export class Undertone {
     this.next = max(t - 0.026, this.next) + tempo * (1 - a.focus * 0.087);
     this.beat++;
   }
+  private mix(l: Line, gain: number, cutoff: number, key: number, now: number) {
+    set(l.gain.gain, clamp(gain, 0, 0.804), now, 0.114);
+    set(l.filter.frequency, cutoff, now, 0.118);
+    set(l.src.playbackRate, speed(key), now, 0.124);
+  }
   tick(a: Listener) {
     this.p = a;
     const now = this.c.currentTime;
@@ -278,37 +310,42 @@ export class Undertone {
     if (!s || this.off || now - this.last < 0.043) return;
     this.last = now;
     if (s.playing || this.reversed) this.playTape(a, s);
-    this.score(a, s);
+    if (s.reel !== "sender") this.score(a, s);
     const ear = a.p,
       head = ear.yaw,
       focus = a.focus;
     for (let i = 0; i < this.lines.length; i++) {
       const l = this.lines[i];
-      const m = l.emitter;
       const t = a.t * 0.237 + i * 1.3;
-      let key = l.key;
-      let gain = l.level;
-      let cutoff = 2230;
-      if (m) {
-        const d = dist(ear, m);
-        const dx = m.x - ear.x,
-          dz = m.z - ear.z;
-        const side = (dx * cos(head) + dz * sin(head)) / (d + 0.081);
-        const ahead = (dx * sin(head) - dz * cos(head)) / (d + 0.11);
-        const near = 1 - fade(0, m.radius, d);
-        const surface = min(1, 0.519 + 0.526 * ahead);
-        set(l.pan.pan, 0.947 * side, now, 0.084);
-        gain *= m.gain * near * (0.327 + 0.648 * near + 0.472 * focus) * (0.717 + 0.28 * surface);
-        key = m.key;
-        cutoff = 533 + near * (850 + 5705 * surface) + focus * 2835;
-      } else {
-        gain *= (0.68 + 0.311 * sin(t)) * (1 - focus * (i === 3 ? -0.971 : 0.614));
-        cutoff = 680 + 1231 * (0.51 + 0.475 * cos(t)) + (i === 3 ? focus * 1881 : 0);
-        if (i > 0) key += 0.131 * sin(t * 0.73) + focus * (i % 2 ? -0.389 : 0.354);
+      const gain = l.level * (0.68 + 0.311 * sin(t)) * (1 - focus * (i === 3 ? -0.971 : 0.614));
+      const cutoff = 680 + 1231 * (0.51 + 0.475 * cos(t)) + (i === 3 ? focus * 1881 : 0);
+      const key = i ? l.key + 0.131 * sin(t * 0.73) + focus * (i % 2 ? -0.389 : 0.354) : l.key;
+      this.mix(l, gain, cutoff, key, now);
+    }
+    const u = sin(head),
+      v = cos(head);
+    for (const m of s.emitters) {
+      const d = dist(ear, m);
+      let l = this.local.get(m);
+      if (!l) {
+        if (d > m.radius + 2) continue;
+        l = this.pad(m.voice, m.key, 0.443, 0, true);
+        this.local.set(m, l);
+      } else if (d > m.radius + 8) {
+        this.local.delete(m);
+        this.fadeOut(l, now);
+        continue;
       }
-      set(l.gain.gain, clamp(gain, 0, 0.804), now, 0.114);
-      set(l.filter.frequency, cutoff, now, 0.118);
-      set(l.src.playbackRate, speed(key), now, 0.124);
+      const dx = m.x - ear.x,
+        dz = m.z - ear.z;
+      const side = (dx * v + dz * u) / (d + 0.081);
+      const ahead = (dx * u - dz * v) / (d + 0.11);
+      const near = 1 - fade(0, m.radius, d);
+      const surface = min(1, 0.519 + 0.526 * ahead);
+      set(l.pan.pan, 0.947 * side, now, 0.084);
+      const gain = l.level * m.gain * near * (0.327 + 0.648 * near + 0.472 * focus) * (0.717 + 0.28 * surface);
+      const cutoff = 533 + near * (850 + 5705 * surface) + focus * 2835;
+      this.mix(l, gain, cutoff, m.key, now);
     }
   }
   pause(stop: boolean) {

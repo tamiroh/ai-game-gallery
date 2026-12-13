@@ -19,6 +19,10 @@ export class Ensemble {
     this.parts.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.parts.count = 0;
   }
+  noShadow() {
+    this.parts.layers.set(1);
+    return this;
+  }
   put(x: number, y: number, z: number, w = 1, h = w, d = w, yaw = 0, pitch = 0, roll = 0) {
     this.at.set(x, y, z);
     this.size.set(w, h, d);

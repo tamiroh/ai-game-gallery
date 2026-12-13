@@ -1,3 +1,4 @@
+import { mailbox } from "./mailbox";
 import type { Mesh } from "three";
 import { Fx, type Kit, type V } from "../kit";
 import { clamp, TAU } from "../map";
@@ -446,6 +447,9 @@ function halls(s: Stage) {
 }
 const mint = 0x8dffbb;
 export function theatre(s: Stage) {
+  mailbox(s, 3.566, 33.974, -1.892, "flight", 3, pit(3.566, 33.974));
+  s.arrival("flight", 1.32, 32.317, -0.042, -0.053);
+
   s.air = weather({
     zenith: 0x1b101e,
     horizon: 0xcb3145,

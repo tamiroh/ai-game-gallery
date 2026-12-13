@@ -1,0 +1,256 @@
+---
+import Icon from "../Icon.astro";
+import { mail } from "./postage";
+---
+
+<section id="b-book" hidden aria-label="Night Post postcard">
+  <div class="card">
+    <canvas id="b-airmail" width="1600" height="940" aria-label="A Night Post postcard from Hibiki"></canvas>
+    <div id="b-stamps" role="group" aria-label="Choose a stamp">
+      {mail.map((item) => (
+        <button aria-label={item.title} aria-pressed="false"></button>
+      ))}
+    </div>
+  </div>
+  <div class="details">
+    <div class="address">
+      <div aria-live="polite">
+        <div id="b-address"></div>
+        <p id="b-message"></p>
+      </div>
+      <button id="b-visit" hidden>
+        <span></span>
+        <Icon name="right" />
+      </button>
+    </div>
+    <div class="actions">
+      <button id="b-close">Back</button>
+      <button id="b-office">Post office</button>
+      <button id="b-save-card">
+        <Icon name="photo" />
+        Save card
+      </button>
+    </div>
+  </div>
+</section>
+
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  #b-book {
+    margin: auto;
+    width: min(656px, calc(100% - 44px), calc((100dvh - 208px) * 1.702));
+    color: var(--paper);
+    text-align: left;
+    text-shadow: none;
+    display: grid;
+    gap: 22px;
+  }
+  .card {
+    width: 100%;
+    position: relative;
+    box-shadow: 0 9px 37px #06031384;
+    transform: rotate(-1.25deg);
+    user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  button {
+    appearance: none;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    color: inherit;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    font-weight: 700;
+    text-shadow: none;
+    border-radius: 3px;
+    letter-spacing: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    gap: 8px;
+    touch-action: manipulation;
+  }
+  button :global(svg) {
+    width: 18px;
+    height: 18px;
+  }
+  button:active {
+    transform: scale(0.965);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--paper);
+    outline-offset: 4px;
+  }
+  #b-stamps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: absolute;
+    inset: 51.6% 3% 5.299%;
+    gap: 0;
+  }
+  #b-stamps button {
+    position: relative;
+    width: 95%;
+    margin-inline: auto;
+    outline-offset: -3px;
+    outline-color: #2a3452;
+  }
+  #b-stamps button[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 22%;
+    right: 22%;
+    height: 3px;
+    background: #cd3727;
+  }
+  @media (hover: hover) {
+    #b-stamps button:hover {
+      background-color: #85132912;
+    }
+  }
+  .details {
+    display: grid;
+    gap: 17px;
+  }
+  .address {
+    display: flex;
+    gap: 14px;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 57px;
+    padding-inline: 6px;
+  }
+  #b-address {
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.103em;
+    color: #ffac70;
+    font-weight: 700;
+  }
+  p {
+    margin: 5px 0 0;
+    font:
+      italic 20px/1.22 Georgia,
+      serif;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-top: 1px solid #e8cdb65e;
+    padding-top: 14px;
+    gap: 12px;
+  }
+  .actions button,
+  #b-visit {
+    min-height: 43px;
+    padding-inline: 18px;
+    border: 1px solid #f8e6bca8;
+  }
+  #b-visit,
+  .actions button:first-child {
+    background: var(--paper);
+    color: var(--ink);
+    border-color: var(--paper);
+  }
+  .actions button:hover,
+  #b-visit:hover {
+    background: var(--red);
+    color: white;
+    border-color: var(--red);
+  }
+  @media (max-width: 520px), (max-height: 562px) {
+    #b-book {
+      font-size: 12px;
+      gap: 14px;
+      width: min(510px, calc(100% - 32px), calc((100dvh - 181px) * 1.703));
+    }
+    .address {
+      min-height: 68px;
+      gap: 6px;
+      padding: 0;
+    }
+    .actions {
+      gap: 6px;
+      padding-top: 10px;
+    }
+    .actions button,
+    #b-visit {
+      min-height: 42px;
+      padding-inline: 10px;
+      gap: 4px;
+    }
+    #b-address {
+      font-size: 11px;
+      letter-spacing: 0.067em;
+    }
+    .details {
+      gap: 11px;
+    }
+    p {
+      font-size: 17px;
+    }
+    button :global(svg) {
+      width: 15px;
+      height: 15px;
+    }
+  }
+  @media (max-height: 488px) and (min-aspect-ratio: 3/2) {
+    #b-book {
+      width: min(874px, calc(100% - 62px));
+      grid-template-columns: minmax(0, 1fr) minmax(206px, 31%);
+      gap: 22px;
+      align-items: center;
+    }
+    .card {
+      max-width: calc((100dvh - 62px) * 1.703);
+      margin: auto;
+    }
+    .details {
+      gap: 12px;
+    }
+    .address {
+      display: grid;
+      gap: 12px;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 2fr 3fr;
+      gap: 7px;
+      padding-top: 10px;
+    }
+    #b-save-card {
+      grid-column: 1 / -1;
+    }
+    .actions button,
+    #b-visit {
+      padding-inline: 8px;
+    }
+    #b-visit {
+      justify-self: start;
+    }
+  }
+  @media (max-width: 360px) {
+    .actions button,
+    #b-visit {
+      font-size: 11px;
+      padding-inline: 7px;
+    }
+    button :global(svg) {
+      display: none;
+    }
+  }
+</style>

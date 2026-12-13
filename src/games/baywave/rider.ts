@@ -174,7 +174,7 @@ export function head(k: Kit, helmet: boolean) {
     }
   }
 }
-function body(k: Kit) {
+export function body(k: Kit) {
   k.oval(0, 0.018, 0, 0.378, 0.244, 0.298, denim, Fx.paint, 16, 10, 0, 0, 0, 0.723);
   k.oval(0, 0.256, 0, 0.435, 0.518, 0.36, orange, Fx.paint, 17, 12, 0, 0, 0, 0.713);
   k.oval(0, 0.075, 0.007, 0.433, 0.13, 0.36, 0xe23a23, Fx.paint, 16, 9, 0, 0, 0, 0.72);
@@ -184,7 +184,7 @@ function body(k: Kit) {
   k.oval(-0.101, 0.345, -0.163, 0.066, 0.071, 0.048, canvas);
   bag(k);
 }
-function arm(k: Kit, side: number, ride: boolean) {
+export function arm(k: Kit, side: number, ride: boolean) {
   const elbow: V = [side * 0.061, -0.244, ride ? -0.106 : 0.012];
   const wrist: V = ride ? [side * 0.114, -0.165, -0.382] : [side * 0.038, -0.498, -0.07];
   k.oval(0, 0, 0, 0.181, 0.193, 0.191, orange, Fx.paint, 13, 9);
@@ -214,6 +214,17 @@ function shoe(k: Kit, side: number) {
   k.box(0, 0.091, 0.092, 0.093, 0.044, 0.023, orange);
   k.box(side * 0.081, 0.059, -0.057, 0.011, 0.022, 0.104, orange, Fx.paint, 0.26);
 }
+export function upperLeg(k: Kit) {
+  k.rod([0, 0.012, 0], [0, -0.413, 0], 0.111, denim, Fx.paint, 12, 0.083);
+  k.oval(0, -0.417, 0, 0.157, 0.155, 0.156, denim);
+}
+
+export function lowerLeg(k: Kit, side: number) {
+  k.rod([0, 0, 0], [0, -0.349, 0], 0.084, denim, Fx.paint, 12, 0.069);
+  k.rod([0, -0.305, 0], [0, -0.352, 0], 0.077, 0x5b6885, Fx.paint, 12);
+  k.local(0, -0.405, 0, 0, () => shoe(k, side));
+}
+
 function legs(k: Kit, side: number) {
   const hip: V = [0.112 * side, 0.913, 0.08],
     knee: V = [0.194 * side, 0.704, -0.253];
@@ -336,12 +347,9 @@ export class Rider {
           this.shins.push(shin);
           thigh.position.set(0.107 * side, 0.866, 0);
           shin.position.set(0, -0.414, 0);
-          k.rod([0, 0.012, 0], [0, -0.413, 0], 0.111, denim, Fx.paint, 12, 0.083);
-          k.oval(0, -0.417, 0, 0.157, 0.155, 0.156, denim);
+          upperLeg(k);
           attach(k, thigh);
-          k.rod([0, 0, 0], [0, -0.349, 0], 0.084, denim, Fx.paint, 12, 0.069);
-          k.rod([0, -0.305, 0], [0, -0.352, 0], 0.077, 0x5b6885, Fx.paint, 12);
-          k.local(0, -0.405, 0, 0, () => shoe(k, side));
+          lowerLeg(k, side);
           attach(k, shin);
         }
       }

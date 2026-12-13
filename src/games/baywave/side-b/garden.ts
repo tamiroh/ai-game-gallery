@@ -2,7 +2,7 @@ import { type Kit, Fx, type V, tone } from "../kit";
 import { TAU, clamp } from "../map";
 import { type Listener, Stage, Ink, weather, pose, fade, blend } from "./stage";
 import { Ensemble } from "./ensemble";
-import { heard, voices } from "./memory";
+import { heard } from "./memory";
 import { ink, ivory, butter, placard } from "./relics";
 
 const { cos, sin, PI, min, max, abs, pow, sqrt, hypot } = Math;
@@ -235,17 +235,15 @@ function roost(s: Stage) {
     ring.rotation.y = atan2(a.p.x, a.p.z);
     chime.key = 44.281 + 3 * a.focus;
   });
-  if (voices(s.memory) === 6) {
-    s.note(
-      0,
-      0,
-      5.384,
-      "Call the pier",
-      (a) => a.cut("shore", "garden"),
-      () => !s.flying,
-    );
-    s.hum(0, 0, 18, 69, "bell", 0.747);
-  }
+  s.note(
+    0,
+    0,
+    5.384,
+    "Call the pier",
+    (a) => a.cut("shore", "garden"),
+    () => !s.flying,
+  );
+  s.hum(0, 0, 18, 69, "bell", 0.747);
 }
 const atan2 = Math.atan2;
 function lanterns(s: Stage) {

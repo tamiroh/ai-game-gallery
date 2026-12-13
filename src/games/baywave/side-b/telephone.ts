@@ -1,9 +1,12 @@
 import { Kit, Fx, type V } from "../kit";
+import { airletter, pillar, plume, flap } from "./pillar";
+import { wrap } from "../map";
 import type { Scenery } from "../scenery";
 import type { Simulation } from "../simulation";
 
 const { sin, cos, PI } = Math;
 export const telephone = { x: 8.617, z: 176.211, yaw: -1.0472 };
+export const blueBox = { x: telephone.x + 1.43, z: telephone.z + 2.485 };
 const red = 0xd52e36,
   scarlet = 0xfe4a38,
   ink = 0x142336,
@@ -122,11 +125,41 @@ export function phoneBooth(k: Kit, frayed = false) {
   k.post(0, 2.932, 0, 0.244, 0.129, ink, Fx.chrome, 10);
   k.oval(0, 3.165, 0, 0.398, 0.398, 0.398, scarlet, Fx.glass, 9, 5);
 }
+function streetPost(s: Scenery) {
+  const { x, z } = blueBox;
+  const finish = { shine: Fx.chrome, lacquer: Fx.lacquer, black: Fx.rubber, luminous: Fx.lamp, neon: Fx.lamp };
+  s.kit.local(x, 0.027, z, telephone.yaw, () => pillar(s.kit, finish, 0x82cbe4));
+  s.city.solid(x, z, 0.814, 0.814, 1.964);
+  const k = new Kit();
+  airletter(k, { ...finish, luminous: Fx.paint });
+  const bird = s.view.mesh(k);
+  bird.rotation.y = telephone.yaw;
+  bird.scale.setScalar(0.839);
+  bird.visible = false;
+  const wings = [-1, 1].map((d) => {
+    const part = new Kit();
+    plume(part, d, Fx.paint);
+    const wing = s.view.mesh(part, bird);
+    wing.position.set(d * 0.419, 0.053, 0);
+    return wing;
+  });
+  return (sim: Simulation) => {
+    bird.visible = sim.reverse.returned > 0 && Math.abs(sim.p.z - z) < 72 && Math.abs(sim.p.x - x) < 72;
+    if (!bird.visible) return;
+    const t = sim.seconds;
+    bird.position.set(x + 0.137 * sin(t * 0.879), 2.639 + 0.161 * sin(t * 2.17), z + 0.127 * cos(t * 1.41));
+    const target = Math.atan2(sim.p.x - x, sim.p.z - z);
+    bird.rotation.y += wrap(target - bird.rotation.y) * 0.173;
+    bird.rotation.z = 0.164 * sin(t * 1.267);
+    wings.forEach((wing, i) => flap(wing.rotation, i * 2 - 1, t, 0));
+  };
+}
 export function publicPhone(s: Scenery) {
   const { x, z, yaw } = telephone;
   s.kit.local(x, 0.026, z, yaw, () => phoneBooth(s.kit));
   s.city.solid(x, z, 2.097, 2.11, 2.982);
   s.view.lamps.lamp(x - 1, z + 1, 7.29, 0xffca89, 0.689);
+  const post = streetPost(s);
   s.flush(354);
   const k = new Kit();
   k.oval(0, 0, 0, 0.466, 0.492, 0.466, 0xff2f20, Fx.neon, 10, 6, 0, 0, 0, 0.69);
@@ -134,6 +167,7 @@ export function publicPhone(s: Scenery) {
   light.position.set(x, 3.216, z);
   light.layers.disable(1);
   return (s: Simulation) => {
+    post(s);
     const d = s.phoneRange;
     light.visible = d < 45 && (s.phoneTime % 5.6 < 0.392 || (s.phoneTime % 5.6 > 0.634 && s.phoneTime % 5.6 < 1.087));
   };

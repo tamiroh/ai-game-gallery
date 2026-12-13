@@ -1,6 +1,6 @@
 import { sample } from "../studio";
 import { clamp, dice, TAU } from "../map";
-import { telephoneBell } from "./ring";
+import { musicBox, telephoneBell } from "./ring";
 import type { Emitter, Sfx } from "./stage";
 
 const { sin, cos, exp, floor, pow, min } = Math;
@@ -23,6 +23,21 @@ const lengths: Record<Exclude<Sfx, "bell">, number> = {
   vowel: 1.308,
   chorus: 1.802,
   chord: 3.583,
+  stamp: 1.125,
+  paper: 1.441,
+  coo: 2.116,
+  horn: 7.39,
+  box: 4.105,
+  wire: 0.672,
+  spark: 3.148,
+  scanner: 0.418,
+  knock: 1.212,
+  hinge: 2.944,
+  lure: 4.319,
+  cat: 1.721,
+  toll: 5.916,
+  whistle: 3.91,
+  shutter: 1.078,
 };
 const modal = [
   [1, 1, 1],
@@ -56,6 +71,132 @@ export function foley(c: AudioContext, kind: Sfx) {
       hiss = high - mid;
     const f = TAU * t;
     const env = sin(u * Math.PI);
+    if (kind === "shutter") {
+      const eye = (x: number) =>
+        x < 0 ? 0 : (1.396 * hiss + 0.279 * sin(8041 * x) + 0.129 * sin(1016 * x)) * exp(-79 * x);
+      const lever = clamp(11 * (t - 0.183)) * clamp((0.914 - t) * 7);
+      const sprockets = pow(0.5 + 0.5 * cos(f * 23.21 + 13.772 * t * t), 9);
+      const roll = (0.209 * mid + 0.136 * sin(f * (108 + 63 * t)) + 0.029 * sin(f * 416)) * lever;
+      return (
+        eye(t) +
+        0.83 * eye(t - 0.046) +
+        0.612 * eye(t - 0.197) +
+        0.66 * eye(t - 0.903) +
+        roll +
+        lever * sprockets * (0.452 * hiss + 0.118 * sin(f * 711))
+      );
+    }
+    if (kind === "cat") {
+      const len = clamp(t * 0.938);
+      const pitch = f * (397 + 169 * len - 199 * len * len) + 0.48 * sin(f * 6.8) + 0.355 * sin(f * 14.2);
+      const voice = 0.417 * sin(pitch) + 0.273 * sin(2 * pitch) + 0.142 * sin(3 * pitch) + 0.053 * sin(4 * pitch);
+      const throat = sin(pitch * 0.5) * 0.063 + 0.044 * low + 0.026 * noise;
+      const open = clamp(4.368 * (t - 0.083)) * clamp(3.341 * (1.06 - t));
+      return (
+        (voice * open + 0.14 * sin(pitch) + throat) * clamp(t * 9) * clamp((1.259 - t) * 3.7) +
+        0.059 * low * sin(t * 163) * env
+      );
+    }
+    if (kind === "toll") {
+      const a = f * 466.164;
+      const strike = 0.27 * sin(4.139 * a) + 0.088 * sin(5.328 * a) + 0.7 * high;
+      const body = 0.273 * sin(a) + 0.171 * sin(1.004 * a) + 0.224 * sin(2.023 * a) + 0.086 * sin(2.972 * a);
+      return (
+        (0.11 * sin(a * 0.502) * exp(-0.738 * t) + body * exp(-1.367 * t) + strike * exp(-31.3 * t)) * min(1, t * 216)
+      );
+    }
+    if (kind === "whistle") {
+      const pipe = (t: number) => {
+        const u = clamp(t * 9) * clamp((1.094 - t) * 2.3);
+        const phase = t * TAU * 311.127 + 1.247 * exp(-Math.max(0, t) * 6.731) + 0.074 * sin(32 * t);
+        return (
+          u *
+          (0.269 * sin(phase) +
+            0.189 * sin(1.498 * phase) +
+            0.13 * sin(phase * 2.028) +
+            0.116 * sin(phase * 2.511) +
+            0.187 * hiss)
+        );
+      };
+      return pipe(t) * exp(-4.17 * t) + pipe(t - 0.439) * 0.773 + 0.319 * pipe(t - 1.163) + 0.119 * pipe(t - 1.841);
+    }
+    if (kind === "knock") {
+      const thump = sin(f * 117 + 0.617 * exp(-87 * t)) + 0.6 * sin(f * 188) + 0.28 * sin(f * 371);
+      const box = thump * 0.417 * exp(-15.7 * t) + sin(f * 61.6) * 0.241 * exp(-8 * t);
+      const ping = (0.314 * sin(f * 731) + 0.871 * high + body) * exp(-t * 66);
+      const rattle = 0.162 * sin(f * 321 + 41 * body) * exp(-424 * (t - 0.057) ** 2);
+      return box + ping + rattle + low * 1.41 * exp(-4 * t);
+    }
+    if (kind === "hinge") {
+      const rub = sin(f * 106 + 33 * sin(t * 3.01) + 0.55 * sin(t * 181));
+      const resonance = sin(f * 357 + 51 * sin(3.17 * t) + 0.541 * sin(t * 53));
+      const grain = (0.91 * low + 0.239 * noise) * (1 + 0.56 * cos(f * (29 - 3 * t)));
+      return env ** 1.84 * (0.49 * rub + 0.212 * resonance + grain) * (0.66 + 0.29 * cos(13 * t + 31 * low));
+    }
+    if (kind === "lure") {
+      const bend = 0.327 * sin(3.667 * t) + 0.093 * sin(f * 3.43);
+      const tap = Math.max(0, t - 0.372);
+      const bell = sin(f * 293.665 + bend) + 0.549 * sin(f * 440.431 - 0.52 * bend) + 0.268 * sin(f * 739.989 + bend);
+      const high = sin(TAU * tap * 880 + 0.42 * sin(4.112 * tap)) + 0.48 * sin(TAU * tap * 1318.51);
+      return (
+        0.41 * bell * min(1, t * 12) * exp(-t * 1.89) +
+        0.26 * high * min(1, tap * 6.9) * exp(-tap * 1.224) +
+        env * low * 0.391
+      );
+    }
+    if (kind === "stamp") {
+      const v = Math.max(0, t - 0.126);
+      const strike = (sin(f * (86 + 81 * exp(-t * 66))) + 0.34 * sin(f * 186) + 1.6 * mid) * exp(-t * 17);
+      const slap = (0.573 * hiss + 1.322 * body + 0.383 * sin(5088 * t)) * exp(-t * 91);
+      const spring = (sin(1231 * v) + 0.35 * sin(7339 * v) + 1.15 * high) * exp(-v * 39) * min(1, v * 1430);
+      return 0.62 * strike + 0.74 * slap + 0.356 * spring + (0.522 * low + 0.194 * body) * exp(-4 * t);
+    }
+    if (kind === "paper") {
+      const sweep = env ** 3 * (0.558 + 0.363 * cos(f * 2.2)) + 0.24 * exp(-312 * (t - 0.2) ** 2);
+      const fold =
+        (0.531 * hiss + 0.561 * mid + 0.15 * noise) * (0.556 + 0.341 * sin(187 * t + sin(104 * t))) * exp(-9 * t);
+      return (
+        fold +
+        sweep * (1.678 * body + 0.814 * hiss + 0.134 * (noise - high)) * (0.924 + 0.576 * sin(277 * t + cos(f * 4.2)))
+      );
+    }
+    if (kind === "coo") {
+      const phase = 174 * f + 31 * sin(t * 4.16) + 0.29 * sin(f * 15) + 7 * sin(t * 8.119);
+      const throat = 0.581 * sin(phase) + 0.137 * sin(phase * 2.007) + 0.064 * sin(phase * 3) + 0.183 * mid;
+      return (
+        throat *
+        min(1, t * 9) *
+        (exp(-44 * (t - 0.24) ** 2) + 0.94 * exp(-6.37 * (t - 0.884) ** 2) + 0.441 * exp(-34 * (t - 1.58) ** 2))
+      );
+    }
+    if (kind === "horn") {
+      const phase = f * 73.41 + 57 * sin(1.61 * t + 1.114) + 19 * sin(3.197 * t) + 0.81 * sin(17 * t);
+      const tide = 0.744 - 0.231 * cos(t * 3.69);
+      const call = 0.48 * sin(phase) + 0.33 * sin(phase * 2.001) + 0.221 * sin(phase * 3.007 + 0.6 * sin(5 * t));
+      const reply = 0.31 * sin(phase * 2.518 + 3.441 * sin(1.1 * t)) + 0.23 * sin(phase * 2.504);
+      return env ** 2 * tide * (0.933 * call + u * reply + low * 0.584 + 0.197 * body);
+    }
+    if (kind === "box") return musicBox(t, high);
+    if (kind === "spark") {
+      const bang = (1.67 * mid + 3.18 * low + 0.439 * sin(f * (51 + 31 * exp(-19 * t)))) * exp(-4.881 * t);
+      const glow = low * 1.613 * min(1, t * 21) * exp(-1.4 * t);
+      const fizz = (body + 0.722 * hiss) * (0.511 + 0.413 * sin(112 * t + cos(t * 61))) * env * exp(-0.672 * t);
+      let pop = 0;
+      for (const a of clicks) {
+        const v = t - 0.128 - 8.841 * a.delay;
+        if (v > 0 && v < 0.111) pop += a.level * exp(-43 * v) * (body + high * 0.831 + low);
+      }
+      return bang + glow + 0.56 * fizz + 0.87 * pop;
+    }
+    if (kind === "wire") {
+      return (0.391 * sin(f * 440) + 0.063 * sin(f * 881) + 0.032 * body) * min(1, t * 141, exp(-37 * (t - 0.478)));
+    }
+    if (kind === "scanner") {
+      return (
+        0.314 * (sin(f * 1266) + 0.16 * sin(f * 2532)) * min(1, t * 418, exp(-49 * (t - 0.094))) +
+        0.46 * high * exp(-t * 48)
+      );
+    }
     if (kind === "step" || kind === "clack" || kind === "bump") {
       const sock = kind === "step",
         muffled = kind === "bump";

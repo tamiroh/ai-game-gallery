@@ -1,3 +1,4 @@
+import { mailbox } from "./mailbox";
 import { Kit, type V } from "../kit";
 import { dist, wrap } from "../map";
 import { Ink, Stage, blend, fade, pose, weather } from "./stage";
@@ -20,6 +21,7 @@ export function line(s: Stage) {
   s.steps = "clack";
   s.fence(-11, -69, 11, 22);
   k.flat(0, 0, 0, 856, 856, 0x685876, Ink.asphalt);
+  mailbox(s, 2.171, 0.375, -0.418);
   const kit = new Kit();
   phoneBooth(kit);
   const geo = kit.build();

@@ -1,10 +1,13 @@
 import type { Mesh } from "three";
+import { photomat } from "./booth";
 import { Kit, Fx, type V } from "../kit";
 import { TAU, dice } from "../map";
 import { Stage, Ink, cable, pose, weather } from "./stage";
 import { watch, ivory, red, ink, butter, placard, label } from "./relics";
 import { phoneBooth } from "./telephone";
-import { heard, voices } from "./memory";
+import { alley } from "./catwalk";
+import { mailbox } from "./mailbox";
+import { heard } from "./memory";
 
 const { sin, cos, PI, abs, floor } = Math;
 const wood = 0x916964,
@@ -349,7 +352,7 @@ function strip(s: Stage) {
     const col = base[(i + 9) % 6],
       lit = neon[(i + 8) % 6],
       height = h * 3.057 + 5.937;
-    const name = shop[i + 7] ?? shop[1];
+    const name = i === -1 ? "HOUR  13" : (shop[i + 7] ?? shop[1]);
     const tape = label(s, name, "", lit, ink, 4.97, true);
     s.wall(x - 1, z, 2.229, 20.64);
     k.local(x, 0.093, z, PI / 2, () => {
@@ -411,8 +414,7 @@ function strip(s: Stage) {
 }
 function quay(s: Stage) {
   const k = s.k;
-  const open = voices(s.memory) === 6;
-  const end = open ? 113 : 42;
+  const end = 113;
   k.flat((11.78 + end) * 0.5, 0.127, -17, end - 11.772, 8.512, 0x97816f, Fx.deck);
   for (const d of [-1, 1]) {
     const z = -17 + 4.126 * d;
@@ -445,21 +447,19 @@ function quay(s: Stage) {
   placard(s, 37.92, 4.744, -18.61, 4.097, 1.193, angle, "POOL", "N O   W A T E R", blue, ink);
   s.light(36.611, 2.124, -18.61, 10, blue, 4.579);
   s.hum(35, -18.49, 31, 55, "swell", 1.132);
-  s.door(38, -18.61, 1.83, "pool", undefined, (a) => !open || a.p.z < -17.671);
+  s.door(38, -18.61, 1.83, "pool", undefined, (a) => a.p.z < -17.671);
   s.arrival("pool", 33.31, -18.61, -PI / 2);
-  if (open) {
-    s.arrival("garden", 32.73, -15.34, PI / 2, 0.06);
-    s.arrival("relay", 86.316, -15.241, -PI / 2, 0.04);
-    for (let i = 0; i < 15; i++) {
-      const u = 39.26 + i * 3.412;
-      k.flat(u, 0.139, -15.66, 1.537, 0.18, butter, Ink.luminous);
-      if (i % 3 === 0) s.light(u, 1.977, -15.66, 11, butter, 2.642);
-    }
-    s.draw(93, 0.093, -17, (k) => phoneBooth(k), -PI / 2);
-    s.door(93, -17, 2.517, "relay");
-    s.light(87, 4.191, -17, 23, ivory, 13.91);
-    s.hum(93, -17, 58, 54, "bell", 1.14);
+  s.arrival("garden", 32.73, -15.34, PI / 2, 0.06);
+  s.arrival("relay", 86.316, -15.241, -PI / 2, 0.04);
+  for (let i = 0; i < 15; i++) {
+    const u = 39.26 + i * 3.412;
+    k.flat(u, 0.139, -15.66, 1.537, 0.18, butter, Ink.luminous);
+    if (i % 3 === 0) s.light(u, 1.977, -15.66, 11, butter, 2.642);
   }
+  s.draw(93, 0.093, -17, (k) => phoneBooth(k), -PI / 2);
+  s.door(93, -17, 2.517, "relay");
+  s.light(87, 4.191, -17, 23, ivory, 13.91);
+  s.hum(93, -17, 58, 54, "bell", 1.14);
 }
 function avenues(s: Stage) {
   const k = s.k;
@@ -546,9 +546,13 @@ export function shore(s: Stage) {
   coast(s);
   twin(s);
   strip(s);
+  alley(s);
+  photomat(s, 5.716, 9.813, -1.376);
   quay(s);
   wheel(s);
   avenues(s);
+  mailbox(s, 2.742, 21.173, -0.716, "post", -1, 0.053);
+  s.arrival("post", 0.164, 19.41, -0.213, 0.062);
   const x = 8.617,
     z = -6.789;
   k.local(x, 0.111, z, -1.0472, () => phoneBooth(k, true));

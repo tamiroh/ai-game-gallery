@@ -1,6 +1,7 @@
 import { sample } from "../studio";
-import { telephone } from "./telephone";
-import { clamp, TAU, smooth } from "../map";
+import { mail } from "./postage";
+import { telephone, blueBox } from "./telephone";
+import { clamp, TAU, smooth, dist } from "../map";
 import type { Simulation } from "../simulation";
 const { exp, sin, cos, PI } = Math;
 
@@ -20,15 +21,29 @@ export function telephoneBell(ctx: BaseAudioContext) {
   });
 }
 
+export function musicBox(t: number, noise = 0) {
+  const x = TAU * t * 523.251;
+  const tine = sin(x) + 0.398 * sin(2.01 * x) + 0.168 * sin(4.091 * x) * exp(-3.6 * t) + 0.247 * sin(1.0021 * x);
+  return (
+    (0.46 * tine * exp(-t * 2.234) + 0.144 * sin(x * 0.5) * exp(-t * 1.72) + 0.71 * noise * exp(-t * 84)) *
+    Math.min(1, t * 511)
+  );
+}
+
 export class Call {
+  private box?: AudioBuffer;
+  private chime = 0;
   private strike = -1;
   private sample?: AudioBuffer;
   private gain?: GainNode;
   private pan?: StereoPannerNode;
   update(c: AudioContext, output: AudioNode, s: Simulation, yaw: number, on: boolean) {
-    const d = s.phoneRange;
+    const active = s.canPost;
+    const source = active ? blueBox : telephone;
+    const d = active ? dist(s.p, source) : s.phoneRange;
     if (!on || d >= 38) {
       this.strike = -1;
+      this.chime = 0;
       this.gain?.gain.setTargetAtTime(0, c.currentTime, 0.086);
       return;
     }
@@ -40,11 +55,26 @@ export class Call {
       this.sample = telephoneBell(c);
     }
     const a = s.phoneTime % 5.6;
-    const level = 0.457 * (1 - smooth(2, 38, d)) + 0.033;
-    const side = ((telephone.x - s.p.x) * cos(yaw) + (telephone.z - s.p.z) * sin(yaw)) / (1.7 + d);
+    const level = active ? 0.179 : 0.457 * (1 - smooth(2, 38, d)) + 0.033;
+    const side = ((source.x - s.p.x) * cos(yaw) + (source.z - s.p.z) * sin(yaw)) / (1.7 + d);
     const now = c.currentTime;
     this.gain!.gain.setTargetAtTime(level, now, 0.093);
     this.pan!.pan.setTargetAtTime(clamp(side, -0.86, 0.86), now, 0.061);
+    if (active) {
+      if (now >= this.chime) {
+        this.box ??= sample(c, 2.512, (t) => musicBox(t));
+        this.chime = now + 14;
+        const notes = s.reverse.postmarks.length ? s.reverse.postmarks : [0, 1, 2, 3];
+        notes.forEach((id, i) => {
+          const key = c.createBufferSource();
+          key.buffer = this.box!;
+          key.playbackRate.value = 2 ** (mail[id].note / 12);
+          key.connect(this.pan!);
+          key.start(now + 0.142 + 0.274 * i);
+        });
+      }
+      return;
+    }
     const strike = Math.floor(s.phoneTime / 5.6) * 2 + Number(a >= 0.634);
     if (this.strike !== strike && (a < 0.296 || (a > 0.634 && a < 0.902))) {
       this.strike = strike;

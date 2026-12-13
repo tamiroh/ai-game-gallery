@@ -78,7 +78,9 @@ import portrait from "./assets/morning-tall.webp?url";
         <h1 id="brand">
           <Brand />
         </h1>
-        <div class="city-name">Hibiki City</div>
+        <div class="city-name" id="city-name">
+          Hibiki City
+        </div>
         <div class="actions">
           <label class="loading glass">
             <Icon name="tape" />
@@ -294,10 +296,33 @@ import portrait from "./assets/morning-tall.webp?url";
           <small>Baywave</small>
           <h2 id="guide-title">How to play</h2>
           <p>
-            Find {places.length} glowing tapes around Hibiki. Pick one on the map to set a route or call a taxi. Fast
-            travel to any tape you’ve collected.
+            <span class="day-guide">
+              Find {places.length} glowing tapes around Hibiki. Pick one on the map to set a route or call a taxi. Fast
+              travel to any tape you’ve collected.
+            </span>
+            <span class="dream-guide">
+              Wander as long as you like. Walk through a doorway or step into a photograph to drift into another dream.
+            </span>
           </p>
-          <dl class="desktop-guide">
+          <dl class="desktop-guide dream-guide">
+            <dt>Walk and turn</dt>
+            <dd>WASD or arrows</dd>
+            <dt>Sidestep</dt>
+            <dd>Q / E</dd>
+            <dt>Look around</dt>
+            <dd>Drag or IJKL</dd>
+            <dt>Run</dt>
+            <dd>Hold Shift</dd>
+            <dt>Listen</dt>
+            <dd>Hold Space</dd>
+            <dt>Interact</dt>
+            <dd>F</dd>
+            <dt>Photo / postcard</dt>
+            <dd>P / M</dd>
+            <dt>Mute / pause</dt>
+            <dd>V / Esc</dd>
+          </dl>
+          <dl class="desktop-guide day-guide">
             <dt>Ride or walk</dt>
             <dd>WASD or arrows</dd>
             <dt>Look around</dt>
@@ -318,12 +343,23 @@ import portrait from "./assets/morning-tall.webp?url";
             <dd>T / Esc</dd>
           </dl>
           <p class="mobile-guide">
-            Use the left stick to move and steer. Drag the view to look around. Hold the lightning bolt to boost. Tap
-            the walker or scooter to switch.
+            <span class="day-guide">
+              Use the left stick to move and steer. Drag the view to look around. Hold the lightning bolt to boost. Tap
+              the walker or scooter to switch.
+            </span>
+            <span class="dream-guide">
+              Move with the left stick and drag to look around. Hold the lightning bolt to run or the sound wave to
+              listen.
+            </span>
           </p>
           <p>
-            Open Rides for trains, boats and heliports, Transit for bus and rail lines, or Shops to record a loop. Fly
-            with Q / E or − / + and land with F or the landing button. Progress saves on this device.
+            <span class="day-guide">
+              Open Rides for trains, boats and heliports, Transit for bus and rail lines, or Shops to record a loop. Fly
+              with Q / E or − / + and land with F or the landing button. Progress saves on this device.
+            </span>
+            <span class="dream-guide">
+              Pause to visit the Darkroom, where every photo leads somewhere. Choose Wake up to return to Hibiki.
+            </span>
           </p>
           <button class="gold wide" id="guide-done">
             Got it
@@ -379,7 +415,14 @@ import portrait from "./assets/morning-tall.webp?url";
         <div class="sheet">
           <small>Hibiki City</small>
           <h2 id="reset-title">New ride?</h2>
-          <p>Return to Sunset Strip and start your tape collection over. This clears your saved ride on this device.</p>
+          <p>
+            Return to Sunset Strip and start your tape collection over. This clears your saved ride
+            <span id="reset-film" hidden>
+              {" "}
+              and Darkroom photos
+            </span>{" "}
+            on this device.
+          </p>
           <button class="gold wide" id="confirm-reset">
             Start fresh
           </button>
@@ -1878,6 +1921,8 @@ import portrait from "./assets/morning-tall.webp?url";
       0 13%
     );
   }
+  #guide-page[data-night] .day-guide,
+  #guide-page:not([data-night]) .dream-guide,
   [hidden],
   [data-mode]:not([data-mode="menu"]) .front,
   [data-mode]:not([data-mode="play"]) .hud,

@@ -889,6 +889,7 @@ export class Hud {
     const nearby = s.nearestTour();
     this.el("trip").hidden = !tour || s.sailing || s.floating || s.trip === "flock";
     this.el("interact").hidden =
+      !s.canPost &&
       !s.canAnswer &&
       nearby < 0 &&
       !tour &&
@@ -901,7 +902,8 @@ export class Hud {
       "return",
       (s.afloat && nearby < 0) || (s.flying && nearestPad(s.p).distance > 88),
     );
-    if (s.canAnswer) this.text("action", "Answer");
+    if (s.canPost) this.text("action", "Night Post");
+    else if (s.canAnswer) this.text("action", "Answer");
     else if (s.paddling) this.text("action", "Return to the pier");
     else if (s.trip === "falls") {
       this.text("trip-name", s.viewpoints![s.seat]);

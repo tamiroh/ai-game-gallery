@@ -1,3 +1,4 @@
+import { mailbox } from "./mailbox";
 import { Fx, type Kit, type V } from "../kit";
 import { TAU, dist } from "../map";
 import { Stage, Ink, weather, pose, fade, blend } from "./stage";
@@ -459,6 +460,9 @@ export function laundry(s: Stage) {
     motes: 0.421,
   });
   s.steps = "clack";
+  mailbox(s, 3.661, 15.747, -0.627, "globe", 2);
+  s.arrival("globe", 2.071, 13.031, -0.271, 0.081);
+
   s.spawn = { x: -0.121, z: 16.513, yaw: 0.019, pitch: 0.054 };
   const washers: Machine[] = [];
   premises(s);

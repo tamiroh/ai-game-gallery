@@ -389,7 +389,7 @@ function firstCall(s: Stage, h: Dawn) {
   s.wall(booth.x, booth.z, 1.964, 1.896);
   s.hum(0, booth.z, 42, 60, "tube", 0.654);
   s.hum(0, 38, 36, 48, "swell", 0.984);
-  s.note(
+  const call = s.note(
     0,
     booth.z,
     5.716,
@@ -402,6 +402,7 @@ function firstCall(s: Stage, h: Dawn) {
     },
     () => !h.end,
   );
+  s.approach(call, 1.718);
   s.note(
     0,
     booth.z,

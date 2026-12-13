@@ -7,5 +7,5 @@ export default {
     "Explore Hibiki by road, rail, sea and air. Follow the coast to the city lights and the mountains beyond. Collect 54 sounds along the way.",
   thumbnail,
   model: "GPT 6.3 Astra (persistent)",
-  creationMinutes: 1214.3,
+  creationMinutes: 1529.2,
 } satisfies GameDefinition;

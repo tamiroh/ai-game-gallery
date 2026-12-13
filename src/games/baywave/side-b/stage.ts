@@ -6,6 +6,7 @@ import { type Memory, type Reel, spins } from "./memory";
 const { cos, sin, min, max, sqrt, abs } = Math;
 
 export enum Ink {
+  echo = 254,
   shine = 305,
   luminous,
   strip,
@@ -72,10 +73,30 @@ export enum Ink {
   bars,
   moth,
   mothTail,
+  rain,
+  ringlet,
+  snow,
+  frost,
+  cetacean,
+  pleats,
+  barnacles,
+  spot,
+  damask,
+  runner,
+  misted,
+  lantern,
+  tassel,
+  stalls,
+  foil,
+  gilt,
+  passenger,
+  planet,
+  arcade,
   photo = 512,
   cutout = 576,
   billboard = 640,
   negative = 704,
+  goods = 768,
 }
 
 export interface Air {
@@ -102,6 +123,7 @@ export interface Air {
   style: number;
   motes: number;
   channel: number;
+  drift: number;
 }
 export function weather(options: Partial<Air> = {}): Air {
   return {
@@ -127,6 +149,7 @@ export function weather(options: Partial<Air> = {}): Air {
     style: 0,
     motes: 0.77,
     channel: 0,
+    drift: 0,
     ...options,
   };
 }
@@ -145,6 +168,10 @@ export type Listener = {
   cut: (to: Reel, via?: string) => void;
   sound: (kind: Sfx, x?: number, z?: number, pitch?: number, level?: number) => void;
   hear: (id: number) => void;
+  mark: (id: number) => void;
+  save: () => void;
+  send: () => void;
+  whisper: (text: string, length?: number) => void;
   wake: () => void;
   complete: () => void;
 };
@@ -166,7 +193,22 @@ export type Sfx =
   | "train"
   | "vowel"
   | "chorus"
-  | "chord";
+  | "chord"
+  | "paper"
+  | "stamp"
+  | "coo"
+  | "horn"
+  | "box"
+  | "spark"
+  | "wire"
+  | "scanner"
+  | "knock"
+  | "hinge"
+  | "lure"
+  | "cat"
+  | "toll"
+  | "whistle"
+  | "shutter";
 export interface Door extends Point {
   radius: number;
   to: Reel;
@@ -190,7 +232,7 @@ type Solid = Point & { w: number; d: number; c: number; s: number; active?: () =
 export type Survey = (x: number, z: number, previous: number) => number;
 type Draw = (k: Kit) => void;
 type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
-type Page = "photo" | "cutout" | "billboard" | "negative";
+type Page = "photo" | "cutout" | "billboard" | "negative" | "goods";
 const atlasRow = 8,
   atlasCol = 8,
   edge = 2048;
@@ -210,9 +252,15 @@ export class Signs {
     if (old !== undefined) return old + Ink[style];
     const id = this.keys.size;
     if (id >= atlasCol * atlasRow) throw Error("No more space on this roll");
+    this.keys.set(key, id);
+    this.retouch(key, paint);
+    return id + Ink[style];
+  }
+  retouch(key: string, paint: Paint) {
+    const id = this.keys.get(key);
+    if (id === undefined) return;
     const w = edge / atlasCol,
       h = edge / atlasRow;
-    this.keys.set(key, id);
     const c = this.ctx;
     c.save();
     c.translate((id % atlasCol) * w, Math.floor(id / atlasCol) * h);
@@ -222,9 +270,9 @@ export class Signs {
     paint(c, w, h);
     c.restore();
     this.texture.needsUpdate = true;
-    return id + Ink[style];
   }
   dispose() {
+    this.keys.clear();
     this.texture.dispose();
     this.canvas.width = this.canvas.height = 1;
   }
@@ -241,6 +289,12 @@ export class Stage {
   emitters: Emitter[] = [];
   actions: ((a: Listener) => void)[] = [];
   marks: Point[] = [];
+  readonly waves = Array.from({ length: 8 }, () => new T.Vector4(0, 0, -100, 0));
+  private nextWave = 0;
+  ripple(x: number, z: number, t: number, strength = 1) {
+    this.waves[this.nextWave].set(x, z, t, strength);
+    this.nextWave = (this.nextWave + 1) % this.waves.length;
+  }
   tapes: ReadonlySet<number> = new Set();
   playing?: Point & { id: number };
   rng: () => number;
@@ -249,12 +303,16 @@ export class Stage {
   floor: Survey = () => 0;
   steps: "step" | "splash" | "clack" | "hush" | "plop" = "step";
   stride = 1;
+  aspect = 1;
   flying = false;
+  seated = false;
+  portrait = false;
   feed?: { camera: T.PerspectiveCamera; cast: T.Object3D; mix: number };
   visit: number;
   private startPoints = new Map<string, Pose>();
   private geometries = new Set<T.BufferGeometry>();
   private groups = new Set<T.InstancedMesh>();
+  private effects = new Set<T.Material>();
   constructor(
     readonly reel: Reel,
     readonly from: string,
@@ -276,6 +334,14 @@ export class Stage {
     const o = new T.Mesh(geo, this.material);
     parent.add(o);
     return o;
+  }
+  effect<G extends T.BufferGeometry, M extends T.Material>(geo: G, material: M, parent: T.Object3D = this.scene) {
+    this.geometries.add(geo);
+    this.effects.add(material);
+    const mesh = new T.Mesh(geo, material);
+    mesh.layers.set(1);
+    parent.add(mesh);
+    return mesh;
   }
   flush() {
     if (this.k.count) return this.add(this.k.build());
@@ -331,6 +397,20 @@ export class Stage {
     const note = { x, z, radius, title, use, ready };
     this.notes.push(note);
     return note;
+  }
+  approach(note: Note, radius: number) {
+    let nearby = false;
+    const interact = note.use;
+    note.use = (a) => {
+      nearby = true;
+      interact(a);
+    };
+    this.each((a) => {
+      const d = dist(note, a.p);
+      if (d > radius + 1.5) nearby = false;
+      if (nearby || d >= radius || a.age < 0.96 || this.seated || this.flying) return;
+      if (!note.ready || note.ready(a)) note.use(a);
+    });
   }
   wall(x: number, z: number, w: number, d: number, yaw = 0, active?: () => boolean) {
     const it = { x, z, w: w * 0.5, d: d * 0.5, c: cos(yaw), s: sin(yaw), active, radius: 0 };
@@ -407,10 +487,16 @@ export class Stage {
   }
   dispose() {
     this.groups.forEach((g) => g.dispose());
+    this.effects.forEach((m) => m.dispose());
     this.geometries.forEach((g) => g.dispose());
     this.signs.dispose();
     this.scene.clear();
   }
+}
+
+export function wash(a: number, b: number, t: number) {
+  const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t);
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
 
 export function pose(x: number, y: number, z: number, yaw = 0, scale = 1) {

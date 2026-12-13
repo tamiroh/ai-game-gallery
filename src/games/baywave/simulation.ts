@@ -1,5 +1,5 @@
 import { type Memory, memory } from "./side-b/memory";
-import { telephone } from "./side-b/telephone";
+import { blueBox, telephone } from "./side-b/telephone";
 import { Putting, greenViews, type GolfSave } from "./putt";
 import { atelierViews, galleryView, chimes, chimeZ, rosa } from "./rosa";
 import { Flock, farmViews } from "./grazing";
@@ -397,13 +397,14 @@ export class Simulation {
   reverse = memory();
   phoneTime = 0;
   get phoneRange() {
-    return this.trip === "none" &&
-      !this.afloat &&
-      !this.flying &&
-      this.collected.has(0) &&
-      Math.abs(this.p.z - telephone.z) < 48
+    return this.trip === "none" && !this.afloat && !this.flying && Math.abs(this.p.z - telephone.z) < 48
       ? dist(this.p, telephone)
       : Infinity;
+  }
+  get canPost() {
+    if (this.trip !== "none" || this.afloat || this.flying) return false;
+    const d = dist(this.p, blueBox);
+    return d < 5.862 && d < this.phoneRange;
   }
   get canAnswer() {
     return this.phoneRange < 11.58;

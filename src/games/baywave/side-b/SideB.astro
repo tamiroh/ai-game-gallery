@@ -1,4 +1,6 @@
 ---
+import Album from "./Album.astro";
+import { mail } from "./postage";
 import Icon from "../Icon.astro";
 ---
 
@@ -9,6 +11,9 @@ import Icon from "../Icon.astro";
   <div class="walk">
     <button id="b-pause" title="Pause (Esc)" aria-label="Pause Side B">
       <Icon name="pause" />
+    </button>
+    <button id="b-portrait" hidden title="Save portrait (P)">
+      <Icon name="photo" /> Save portrait
     </button>
     <div id="b-left">
       <i></i>
@@ -31,7 +36,7 @@ import Icon from "../Icon.astro";
     <i id="b-flare"></i>
   </div>
   <div id="b-still" hidden>
-    <div class="recorder">
+    <div id="b-recorder" class="recorder">
       <div class="cassette">
         <div class="label">
           <span>B</span>
@@ -39,17 +44,21 @@ import Icon from "../Icon.astro";
             <b id="b-name"></b>
             <small id="b-day"></small>
           </div>
-          <div id="b-heads" aria-hidden="true">
-            {Array.from({ length: 6 }, () => (
-              <i></i>
-            ))}
-          </div>
+          <div class="bars" aria-hidden="true"></div>
         </div>
         <div class="slot">
           <em></em>
           <div>
             <s></s>
           </div>
+          <span id="b-film" hidden>
+            <button id="b-print" title="Replace this photo in the Darkroom">
+              Keep frame
+            </button>
+            <button id="b-darkroom" title="Enter the Darkroom">
+              Darkroom <Icon name="right" />
+            </button>
+          </span>
           <em></em>
         </div>
         <div class="marks">
@@ -57,6 +66,16 @@ import Icon from "../Icon.astro";
           <span>H I B I K I &nbsp; ∙ &nbsp; 0 0 . 0</span>
         </div>
       </div>
+      <button id="b-album" aria-label="Open postcard" title="Night Post postcard (M)">
+        <b>Night Post</b>
+        <span id="b-mini">
+          {mail.map(() => (
+            <canvas width="88" height="88"></canvas>
+          ))}
+        </span>
+        <kbd>M</kbd>
+        <Icon name="right" />
+      </button>
       <div class="controls">
         <button id="b-resume">Resume</button>
         <button id="b-shore">Back to shore</button>
@@ -69,15 +88,20 @@ import Icon from "../Icon.astro";
         <button id="b-motion" aria-pressed="true">
           <Icon name="view" /> <span>Full motion</span>
         </button>
+        <button id="b-lamp" hidden aria-pressed="true" aria-label="Guide light" title="Guide light while listening">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8">
+            <path d="M3 12a9 9 0 0 1 18 0Q12 16 3 12ZM6 16q2 2 0 4m5-3q-2 2 0 5m5-5q2 2 0 4m3-6 1 3M9 9v1m6-1v1" />
+          </svg>
+          <span>Light on</span>
+        </button>
         <button id="b-photo">
           <Icon name="photo" /> Save still
         </button>
       </div>
       <p class="desktop">
-        WASD &nbsp;Walk and turn &nbsp; · &nbsp; Q E &nbsp;Sidestep &nbsp; · &nbsp; Drag to look
+        WASD Walk and turn &nbsp; · &nbsp; Q E Sidestep &nbsp; · &nbsp; Drag to look
         <br />
-        Shift &nbsp;Run &nbsp; · &nbsp; F &nbsp;Touch &nbsp; · &nbsp; Hold space to listen &nbsp; · &nbsp; P &nbsp;Save
-        still
+        Shift Run &nbsp; · &nbsp; F Touch &nbsp; · &nbsp; Hold Space to listen &nbsp; · &nbsp; P Photo
       </p>
       <p class="handheld">
         Use the stick to move. Drag to look around.
@@ -85,6 +109,7 @@ import Icon from "../Icon.astro";
         Hold the sound wave to listen.
       </p>
     </div>
+    <Album />
   </div>
 </section>
 <style>
@@ -202,6 +227,17 @@ import Icon from "../Icon.astro";
     top: var(--top);
     opacity: 0.53;
   }
+  #b-portrait {
+    position: absolute;
+    left: var(--left);
+    top: var(--top);
+    background: #27101eda;
+    border: 1px solid #fff1d294;
+    border-radius: 4px;
+    height: 43px;
+    font-size: 13px;
+    padding-inline: 12px;
+  }
   #b-pause:hover {
     opacity: 1;
   }
@@ -266,6 +302,53 @@ import Icon from "../Icon.astro";
     backdrop-filter: blur(9px);
     pointer-events: auto;
   }
+  #b-album {
+    width: min(373px, 96%);
+    height: 56px;
+    margin: auto;
+    padding-inline: 18px;
+    color: #2d2433;
+    background:
+      linear-gradient(var(--paper) 0 0) center / 100% calc(100% - 8px) no-repeat,
+      repeating-linear-gradient(
+        120deg,
+        #ad3032 0 15px,
+        var(--paper) 15px 25px,
+        #254569 25px 40px,
+        var(--paper) 40px 50px
+      );
+    justify-content: space-between;
+    box-shadow: 0 4px 14px #09031257;
+    transform: rotate(1deg);
+  }
+  #b-album:hover {
+    transform: rotate(0deg) translateY(-2px);
+  }
+  #b-album kbd {
+    font:
+      12px/1 ui-monospace,
+      monospace;
+    min-width: 18px;
+    height: 20px;
+  }
+  #b-album b {
+    font:
+      italic bold 20px Georgia,
+      serif;
+  }
+  #b-mini {
+    display: flex;
+    gap: 3px;
+  }
+  #b-mini canvas {
+    display: block;
+    width: 32px;
+    height: 32px;
+  }
+  #b-still {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
   .recorder {
     display: grid;
     gap: 23px;
@@ -318,21 +401,11 @@ import Icon from "../Icon.astro";
     text-transform: uppercase;
     letter-spacing: 0.12em;
   }
-  #b-heads {
+  .bars {
     margin-left: auto;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-  }
-  #b-heads i {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    border: 1px solid #462e2a8a;
-  }
-  #b-heads i[data-heard="true"] {
-    background: var(--red);
-    border-color: #6e2c25;
+    width: 34px;
+    height: 20px;
+    background: repeating-linear-gradient(-65deg, var(--red) 0 3px, transparent 3px 6px);
   }
   .slot {
     background: #150f17;
@@ -364,6 +437,39 @@ import Icon from "../Icon.astro";
     background:
       radial-gradient(circle at -18% 34%, #352125 38%, transparent 39%),
       radial-gradient(circle at 134% 37%, #352125 44%, transparent 45%), #826457;
+  }
+  .slot:has(#b-film:not([hidden])) {
+    width: 100%;
+    gap: 6px;
+    padding-inline: 7px;
+  }
+  .slot:has(#b-film:not([hidden])) div {
+    display: none;
+  }
+  #b-film {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    font-size: 12px;
+    font-weight: bold;
+    gap: 4px;
+  }
+  #b-film button {
+    gap: 2px;
+    height: 35px;
+    flex: 1;
+    white-space: nowrap;
+    background: #382931;
+    border-radius: 4px;
+  }
+  #b-film button:last-child {
+    color: #331627;
+    background: #fca565;
+  }
+  #b-film button:hover {
+    color: var(--ink);
+    background: var(--paper);
   }
   .slot s {
     display: block;
@@ -411,6 +517,28 @@ import Icon from "../Icon.astro";
     font-size: 13px;
     min-height: 32px;
   }
+  #b-lamp[aria-pressed="true"] {
+    color: #88f3d9;
+  }
+  #b-lamp[aria-pressed="false"] {
+    opacity: 0.72;
+  }
+  @media (max-width: 571px), (max-height: 510px) {
+    #b-lamp span {
+      display: none;
+    }
+    .tools:has(#b-lamp:not([hidden])) {
+      gap: 9px;
+    }
+    #b-lamp {
+      min-width: 32px;
+    }
+  }
+  @media (max-width: 371px) {
+    .tools:has(#b-lamp:not([hidden])) {
+      gap: 3px;
+    }
+  }
   .tools button:hover {
     color: #fab091;
   }
@@ -421,6 +549,10 @@ import Icon from "../Icon.astro";
     margin: 0;
   }
   @media (max-width: 860px), (pointer: coarse) {
+    #b-portrait {
+      top: calc(var(--top) + 55px);
+      font-size: 12px;
+    }
     #b-run,
     #b-listen,
     #b-left,
@@ -525,6 +657,21 @@ import Icon from "../Icon.astro";
       padding: 13px;
     }
   }
+  @media (max-width: 432px), (max-height: 539px) {
+    #b-album {
+      width: min(317px, 100%);
+      padding-inline: 11px;
+      height: 48px;
+      gap: 4px;
+    }
+    #b-album b {
+      font-size: 18px;
+    }
+    #b-mini canvas {
+      width: 25px;
+      height: 25px;
+    }
+  }
   @media (max-width: 351px) {
     .controls button {
       font-size: 11px;
@@ -532,6 +679,9 @@ import Icon from "../Icon.astro";
     }
     .tools button {
       font-size: 10px;
+    }
+    #b-film {
+      font-size: 11px;
     }
     .slot em {
       height: 28px;
@@ -548,6 +698,9 @@ import Icon from "../Icon.astro";
     }
   }
   @media (max-height: 510px) {
+    #b-album kbd {
+      display: none;
+    }
     .recorder {
       gap: 11px;
       width: min(434px, 83%);
@@ -579,6 +732,27 @@ import Icon from "../Icon.astro";
     }
     p {
       font-size: 11px;
+    }
+  }
+  @media (max-height: 438px) {
+    .recorder:has(#b-album:not([hidden])) :is(.slot:has(#b-film[hidden]), .marks) {
+      display: none;
+    }
+  }
+  @media (max-height: 396px) {
+    .recorder:has(#b-film:not([hidden])) {
+      gap: 8px;
+    }
+    #b-film button {
+      height: 29px;
+    }
+    .recorder:has(#b-film:not([hidden])) p {
+      display: none;
+    }
+  }
+  @media (max-height: 363px) {
+    .recorder:has(#b-album:not([hidden])) p {
+      display: none;
     }
   }
   @media (max-height: 322px) {

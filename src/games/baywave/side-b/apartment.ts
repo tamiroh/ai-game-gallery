@@ -1,3 +1,4 @@
+import { mailbox } from "./mailbox";
 import * as T from "three";
 import { type Kit, type V, Fx } from "../kit";
 import { clamp, dist, TAU } from "../map";
@@ -428,6 +429,9 @@ export function apartment(s: Stage) {
   });
   s.steps = "hush";
   s.spawn = { x: 0.787, z: 16.557, yaw: -0.067, pitch: 0.121 };
+  mailbox(s, -5.412, 10.846, 0.521, "kettle", 0);
+  s.arrival("kettle", -3.56, 12.288, 0.317, 0.121);
+
   parlor(s);
   sill(s);
   cathode(s);

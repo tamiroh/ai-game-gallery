@@ -1,3 +1,5 @@
+import { type Entry, entryNames, reverseEntry } from "./side-b/memory";
+import { clearFilm } from "./side-b/film";
 import type { Dream } from "./side-b/dream";
 import { printCanvas } from "./postcards";
 import { animals, type Dive } from "./reef";
@@ -83,7 +85,14 @@ class BaywaveCity extends HTMLElement {
     const { signal } = this.controller;
     const link = () => {
       this.linkedTape = Number(location.hash.match(/^#tape-(\d+)$/)?.[1] ?? 0) - 1;
-      if (this.mode === "map" || this.mode === "play" || this.mode === "pause") this.showLinkedTape();
+      if (!this.hud) return;
+      const entry = reverseEntry(location.hash);
+      if (this.mode === "menu" || (this.mode === "guide" && this.previous === "menu")) this.refreshTitle();
+      else if (entry && this.mode === "dream") this.dream?.jump(entry);
+      else if (this.mode === "map" || this.mode === "play" || this.mode === "pause") {
+        if (entry) void this.answer(entry);
+        else this.showLinkedTape();
+      }
     };
     link();
     window.addEventListener("hashchange", link, { signal });
@@ -302,7 +311,11 @@ class BaywaveCity extends HTMLElement {
       );
       this.button("resume").focus({ preventScroll: true });
     }
-    if (mode === "guide") this.button("guide-done").focus({ preventScroll: true });
+    if (mode === "menu") this.refreshTitle();
+    if (mode === "guide") {
+      if (this.previous !== "menu") this.hud.el("guide-page").removeAttribute("data-night");
+      this.button("guide-done").focus({ preventScroll: true });
+    }
     if (mode === "map") this.button("map-close").focus({ preventScroll: true });
     if (mode === "photo") {
       this.hud.el("hide-rider").hidden =
@@ -314,7 +327,16 @@ class BaywaveCity extends HTMLElement {
       this.button("hide-rider").setAttribute("aria-pressed", "true");
     }
     if (mode === "finished") this.button("replay").focus({ preventScroll: true });
-    if (mode === "reset") this.button("cancel-reset").focus({ preventScroll: true });
+    if (mode === "reset") {
+      this.hud.el("reset-film").hidden = !this.game.sim.reverse.nights;
+      this.button("cancel-reset").focus({ preventScroll: true });
+    }
+  }
+  private refreshTitle() {
+    const entry = reverseEntry(location.hash);
+    this.hud.text("city-name", entry ? entryNames[entry] : "Hibiki City");
+    this.hud.text("launch", entry ? "Enter Side B" : this.state ? "Continue" : "Start ride");
+    this.hud.el("guide-page").toggleAttribute("data-night", !!entry);
   }
   private menu() {
     this.played = false;
@@ -322,13 +344,13 @@ class BaywaveCity extends HTMLElement {
     this.game.sim.start();
     this.finishAt = -1;
     this.hud.clear();
-    this.hud.text("launch", this.state ? "Continue" : "Start ride");
     this.button("start").disabled = false;
     this.setMode("menu");
   }
   private begin(restart = false) {
     const playIntro = this.mode === "menu" && (restart || !this.state);
     this.previewPaused = false;
+    if (restart) clearFilm();
     this.game.sim.start(restart ? undefined : this.state);
     if (!this.game.sim.reverse.finished && this.settings.station === sideBStation) {
       this.settings.station = 0;
@@ -345,7 +367,8 @@ class BaywaveCity extends HTMLElement {
     this.audio()?.configure(this.settings);
     this.sound?.effect("start");
     this.persist();
-    if (!restart && location.hash === "#side-b") void this.answer();
+    const entry = reverseEntry(location.hash);
+    if (!restart && entry) void this.answer(entry);
     else if (!restart) this.showLinkedTape();
     else this.linkedTape = -1;
   }
@@ -394,7 +417,7 @@ class BaywaveCity extends HTMLElement {
     this.settings.muted = false;
     this.change();
   }
-  private async answer() {
+  private async answer(first: Entry = "line") {
     const signal = this.controller.signal;
     const section = this.hud.el("side-b");
     const line = this.hud.el("line-in");
@@ -405,6 +428,7 @@ class BaywaveCity extends HTMLElement {
     section.hidden = line.hidden = false;
     section.dataset.connecting = "true";
     const previous = this.game.sim.reverse.finished;
+    const letters = this.game.sim.reverse.returned;
     const wake = () => {
       this.dream?.dispose();
       this.dream = undefined;
@@ -412,6 +436,10 @@ class BaywaveCity extends HTMLElement {
       const s = this.game.sim;
       const morning = s.reverse.finished > previous;
       if (morning && !this.settings.time) s.hour = 6.671;
+      if (s.reverse.returned > letters) {
+        if (!this.settings.time) s.hour = 4.067;
+        this.hud.toast("Night Post", "Returned to sender", 4.3);
+      }
       this.game.resetCamera();
       this.setMode("play");
       if (morning) {
@@ -432,6 +460,7 @@ class BaywaveCity extends HTMLElement {
       ]);
       if (signal.aborted) return;
       this.dream = new Dream({
+        first,
         root: section,
         canvas: this.canvas,
         renderer: this.game.view.renderer,
@@ -455,8 +484,8 @@ class BaywaveCity extends HTMLElement {
     }
   }
   private interact() {
-    if (this.game.sim.canAnswer) {
-      void this.answer();
+    if (this.game.sim.canAnswer || this.game.sim.canPost) {
+      void this.answer(this.game.sim.canPost ? "post" : "line");
       return;
     }
     const w = this.game,

@@ -195,7 +195,7 @@ export function pearl(s: Stage, x: number, y: number, z: number, id: number, act
     const above = !active || active(a);
     if (d > 5 || !above) tapped = false;
     const near = d < 5.4 && !collected && above;
-    if (near && (tapped || a.focus > 0.57)) filled = min(1, filled + a.dt * 1.065);
+    if (near && (tapped || a.focus > 0.57 || d < 3.97)) filled = min(1, filled + a.dt * 1.836);
     else if (!collected) filled = max(0, filled - a.dt * 0.56);
     if (filled >= 1 && !collected) {
       a.hear(id);

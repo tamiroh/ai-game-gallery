@@ -1,0 +1,103 @@
+import { TAU } from "../map";
+import { wash } from "./stage";
+import { hex, insignia } from "./postage";
+import type { Reel } from "./memory";
+const { sin, cos } = Math;
+type Destination = Exclude<Reel, "darkroom">;
+const symbols: Record<Destination, string | number> = {
+  shore:
+    "M24 80L50 41L76 80M16 80H84M33 58H67M50 15A26 26 0 1 0 50 67A26 26 0 1 0 50 15M36 41H64M50 27V55M20 41H27M73 41H80M50 11V18",
+  platform: "M50 17A33 33 0 1 1 49.9 17M50 24V31M76 50H69M24 50H31M50 76V69M37 37L50 50L66 39",
+  coach:
+    "M21 57V33Q21 22 34 22H66Q79 22 79 33V57Q79 67 69 67H31Q21 67 21 57ZM23 48H77M50 23V47M33 56H37M63 56H67M36 68L22 83M64 68L78 83M30 76H70",
+  orchard:
+    "M46 41Q16 29 20 63Q26 87 43 81Q50 78 57 81Q74 87 80 63Q84 29 54 41M49 42Q55 24 43 14M55 34Q56 14 77 17Q76 32 55 34ZM34 56Q50 39 66 56Q50 73 34 56M50 55V57",
+  laundry: "M22 17H78V83H22ZM24 33H76M33 25H43M65 25H66M50 41A17 17 0 1 1 49.9 41M32 58Q40 49 50 58T68 58",
+  apartment: "M15 47L50 17L85 47M26 42V80H74V42M43 79V60H57V79M39 43Q50 31 61 43Q50 56 39 43M50 43V44",
+  signal: "M17 32H83V74H17ZM34 13L50 31L69 11M34 81H66M26 41V65M35 41V65M44 41V65M53 41V65M65 44H73M65 57H73",
+  crossing:
+    "M28 80L46 56L66 68L70 82M45 57L55 34L67 48L80 47M54 34L36 39L25 55M58 14A8 8 0 1 0 58 30A8 8 0 1 0 58 14M16 83H84",
+  atrium:
+    "M15 53Q19 22 50 22Q81 22 85 53Q74 45 63 53Q50 45 37 53Q26 45 15 53M37 53Q37 32 50 22Q63 32 63 53M50 52V73C50 86 35 86 35 73M50 14V22",
+  pool: "M14 62Q23 54 32 62T50 62T68 62T86 62M14 76Q23 68 32 76T50 76T68 76T86 76M31 59V29Q31 14 45 20M60 55V29Q60 14 74 20M33 35H59M33 47H59",
+  shoal: "M15 51Q40 16 70 44L87 29V70L70 56Q40 84 15 51M36 47H37M49 36Q58 48 49 65M24 26L27 23",
+  theatre: "M18 23H82V78H18ZM18 69Q33 53 35 27M82 69Q67 53 65 27M46 43L58 51L46 59ZM34 85H66M24 15H76",
+  garden:
+    "M49 32C75 2 89 37 66 48C98 66 68 94 53 69C35 100 2 73 32 54C-2 41 20 11 42 36ZM39 51Q50 37 61 51Q50 64 39 51M50 50V52",
+  relay: "M40 27H74Q86 27 86 39V46H62V40H38V46H14V39Q14 27 26 27ZM30 47L19 77H81L70 47M50 47A11 11 0 1 1 49.9 47",
+  archive:
+    "M14 26H86V74H14ZM25 74L30 62H70L75 74M33 38A7 7 0 1 0 33 52A7 7 0 1 0 33 38M67 38A7 7 0 1 0 67 52A7 7 0 1 0 67 38M40 45H60",
+  morning:
+    "M14 64H86M25 73H75M36 82H64M29 64A21 21 0 1 1 71 64M50 17V33M21 27L31 39M79 27L69 39M11 47L19 51M89 47L81 51",
+  line: "M25 24L50 13L75 24V82H25ZM26 33H74M42 33V82M58 33V82M26 48H74M26 65H74",
+  post: 4,
+  estate: 0,
+  tide: 1,
+  solstice: 2,
+  flight: 3,
+  kettle:
+    "M19 44H70V56Q70 75 56 75H33Q19 75 19 56ZM70 48H78C92 48 85 66 70 66M16 81H79M35 33Q29 28 36 20M49 33C38 24 57 20 48 13",
+  sounder:
+    "M14 58Q8 36 34 36Q51 36 58 56Q68 69 75 48Q60 42 62 32Q78 30 79 40Q83 30 91 32Q93 45 81 48Q80 77 53 77Q19 75 14 58M26 53H27M36 27Q34 13 23 18M37 27Q39 14 50 15",
+  shop: "M21 48V78H79V48M17 36L25 21H75L83 36V41Q77 53 67 41Q59 53 50 41Q41 53 33 41Q26 53 17 41ZM35 78V58H48V78M59 58H69V67H59Z",
+  globe:
+    "M29 68A31 31 0 1 1 71 68M28 69H72L78 79H22ZM36 52Q36 38 50 38Q64 38 64 52M30 54H70M50 28V31M33 34L35 36M67 34L65 36",
+  press: "M25 62H15V35H85V62H75M29 35V18H71V35M28 50H72V81H28ZM38 62H62M38 70H58M24 43H25",
+  sender: "M20 80H80M26 79V19H74V79M31 21L60 34V79M50 54H51M64 43L71 49L64 55",
+  corridor:
+    "M21 40H79Q83 40 83 44V78H17V44Q17 40 21 40M37 40V32Q37 24 43 24H57Q63 24 63 32V40M30 41V77M70 41V77M38 58Q50 44 62 58Q50 72 38 58ZM50 58V59",
+  pendulum:
+    "M20 49A30 30 0 1 1 80 49Q69 59 60 49Q50 59 40 49Q31 59 20 49M32 61C35 68 26 71 30 76M44 62C50 70 39 75 46 84M56 62C53 69 66 75 59 81M68 61C66 68 76 69 72 74M41 39V41M59 39V41",
+  lowtide:
+    "M18 41A32 32 0 1 1 82 41A32 32 0 1 1 18 41M19 41H81M50 9V60M28 19L72 63M72 19L28 63M33 81L50 41L67 81M10 82Q20 76 30 82T50 82T70 82T90 82",
+  market:
+    "M19 49L21 18L39 32Q50 28 61 32L79 18L81 49Q83 79 50 79Q17 79 19 49M36 46V50M64 46V50M44 60Q47 65 50 61Q53 65 56 60M14 56L28 59M86 56L72 59",
+};
+
+export function contact(c: CanvasRenderingContext2D, room: Destination, id: number, shade: number, seen: boolean) {
+  const tint = hex(seen ? shade : wash(0xce222d, shade, 0.48));
+  const dusk = c.createLinearGradient(0, 0, 0, 224);
+  dusk.addColorStop(0, "#1d0a20");
+  dusk.addColorStop(0.72, tint);
+  dusk.addColorStop(1, "#180c24");
+  c.fillStyle = dusk;
+  c.fillRect(9, 11, 238, 196);
+  const light = seen ? "#ffe6a4" : hex(wash(0xffb158, shade, 0.43));
+  c.save();
+  c.translate(128, 97);
+  c.scale(0.853, 1.216);
+  for (let i = 0; i < 32; i++) {
+    c.rotate(TAU / 32);
+    c.fillStyle = i % 2 ? "#ffe4942c" : "#ffe49412";
+    c.fillRect(-1.6, 0, 3.2, 147);
+  }
+  for (const [r, color] of [
+    [59, light],
+    [57, "#3c101f"],
+    [54, light],
+  ] as const) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(0, 0, r, 0, TAU);
+    c.fill();
+  }
+  const mark = symbols[room];
+  if (typeof mark === "number") insignia(c, mark, 0, 0, 87, "#451529", light);
+  else {
+    c.translate(-50, -50);
+    c.strokeStyle = "#401122";
+    c.lineWidth = 5.3;
+    c.lineJoin = c.lineCap = "round";
+    c.stroke(new Path2D(mark));
+  }
+  c.restore();
+  for (let i = 0; i < 19; i++) {
+    const h = 164 + cos(i * 3.25 + id * 3.31) * 6 + sin(id + i * 1.012) * 10;
+    c.fillStyle = "#280d21";
+    c.fillRect(i * 14, h, 15, 78);
+    for (let j = 0; j < 3; j++) {
+      c.fillStyle = j % 2 ? "#ea6943" : "#7b1827";
+      c.fillRect(i * 14 + 2 + j * 4, h + 6, 2, 5);
+    }
+  }
+}

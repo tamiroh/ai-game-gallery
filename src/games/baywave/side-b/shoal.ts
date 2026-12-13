@@ -1,6 +1,7 @@
 import { type Kit, Fx, type V, tone } from "../kit";
 import { TAU, dist, clamp } from "../map";
 import { Stage, Ink, weather, pose, blend, fade } from "./stage";
+import { mailbox } from "./mailbox";
 import { Ensemble } from "./ensemble";
 import { pearl, placard, ink, butter, ivory, iris } from "./relics";
 import { heard } from "./memory";
@@ -21,7 +22,7 @@ const z1 = -25.613;
 const sand = (x: number, z: number) =>
   0.184 * sin(0.153 * x + 0.117 * z) + 0.141 * cos(x * 0.264 - z * 0.171) + 0.204 * sin(x * 0.282 + 0.067 * z);
 
-function comet(k: Kit, color: number, pale: number, large: boolean, dye = 2) {
+export function comet(k: Kit, color: number, pale: number, large: boolean, dye = 2) {
   const body = (u: number, v: number): V => {
     const theta = TAU * v;
     const edge = max(0, sin(PI * u)) ** 0.611;
@@ -492,6 +493,9 @@ export function shoal(s: Stage) {
   s.steps = "plop";
   s.stride = 0.891;
   s.spawn = { x: -0.431, z: 43.481, yaw: 0.013, pitch: 0.16 };
+  mailbox(s, -6.634, 31.443, 0.47, "sounder", 1, sand(-6.634, 31.443));
+  s.arrival("sounder", -4.943, 28.612, 0.17, 0.054);
+
   submerged(s);
   ribs(s);
   ferries(s);

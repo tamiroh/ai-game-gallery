@@ -40,6 +40,7 @@ const params = [
   "current",
   "style",
   "channel",
+  "drift",
 ] as const;
 export class Viewfinder {
   readonly camera = new T.PerspectiveCamera(69, 1, 0.062, 930);
@@ -75,6 +76,7 @@ export class Viewfinder {
     current: make(0),
     style: make(0),
     channel: make(0),
+    drift: make(0),
     t: make(0),
     focus: make(0),
     palm: make(0),
@@ -86,6 +88,7 @@ export class Viewfinder {
     tuning: make(0),
     atlas: { value: null as T.Texture | null },
     reflections: { value: null as T.Texture | null },
+    waves: { value: [] as T.Vector4[] },
     shadows: { value: this.shade.depthTexture },
     shadowVP: { value: new T.Matrix4() },
     lights: { value: list() },
@@ -146,6 +149,7 @@ export class Viewfinder {
   private stage?: Stage;
   constructor(readonly renderer: T.WebGLRenderer) {
     this.sky.frustumCulled = false;
+    this.camera.layers.enable(1);
     this.sky.renderOrder = 900;
     this.rect.frustumCulled = false;
     this.screen.add(this.rect);
@@ -157,6 +161,7 @@ export class Viewfinder {
     stage.scene.add(this.sky);
     this.cpuLamps = stage.lights.slice();
     this.uni.atlas.value = stage.signs.texture;
+    this.uni.waves.value = stage.waves;
     this.uni.station.value = null;
     this.uni.tuning.value = 0;
     this.count = 0;
@@ -221,6 +226,7 @@ export class Viewfinder {
       feed = stage.feed;
     if (!feed) return;
     u.tuning.value = feed.mix;
+    if (feed.mix <= 0) return;
     if (this.count % 3 === 0 || !u.station.value) {
       feed.cast.visible = true;
       u.station.value = null;
