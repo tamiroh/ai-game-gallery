@@ -5,7 +5,16 @@ import { cream, iron, wood } from "./scenery";
 const bronze = 0x776659,
   charcoal = 0x333343,
   steel = 0x9297a1;
+export function flyer(k: Kit, x: number, y: number, z: number, w: number, h: number, edition: number) {
+  const u = 0.321;
+  const start = ((edition % 3) + 0.5) / 3;
+  k.front(x, y, z, w, h, 0xffffff, Fx.decal, u, 1, (start - 0.011) / 0.978 - u * 0.5, 64 + Math.floor(edition / 3));
+}
 export function notice(k: Kit, x: number, y: number, z: number, w: number, h: number, id: number) {
+  if (h > w && id >= 9 && id <= 23) {
+    flyer(k, x, y, z, w, h, id === 9 ? 23 : id - 10);
+    return;
+  }
   k.front(x, y, z, w, h, 0xffffff, Fx.decal, 1, 1, 0, id);
 }
 export function pot(k: Kit, x: number, y: number, z: number, h: number, seed: number, flowers = false) {
@@ -37,6 +46,7 @@ export function pot(k: Kit, x: number, y: number, z: number, h: number, seed: nu
     }
   });
 }
+const windowPrints = [0, 12, 2, 22, 23, 13, 20, 4, 6, 10, 10, 14, 5, 11, 3, 1, 7, 15, 17, 8, 9, 17, 19, 13];
 export function shopFrame(k: Kit, width: number, n: number, sign: number, seed: number, awning: boolean) {
   const r = dice(seed + 417541);
   const metal = pick(r, [charcoal, iron, bronze, 0x483138, 0x3f505f]);
@@ -74,26 +84,17 @@ export function shopFrame(k: Kit, width: number, n: number, sign: number, seed: 
       k.box((half - 0.218) * side, 2.282, 0.199, 0.205, 0.403, 0.173, glow, Fx.lamp);
     }
   }
-  const id =
-    sign === 4 || sign === 16
-      ? 11
-      : sign === 0
-        ? 10
-        : sign === 2
-          ? 12
-          : sign === 17
-            ? 21
-            : sign === 15 || sign === 19
-              ? 18
-              : sign === 20
-                ? 19
-                : 13;
+  const id = windowPrints[sign] ?? Math.abs(seed) % 24;
   notice(k, 0.548, 1.716, 0.161, 0.539, 0.311, 0);
   notice(k, -0.211, 1.69, 0.145, 0.188, 0.124, 1);
   for (let j = 0; j < 3; j++)
     k.front(0.563 + j * 0.134, 1.493, 0.115, 0.112, 0.077, [0x477ced, 0xfba950, 0xe05554][j], Fx.lamp);
-  notice(k, -half * 0.694, 1.848, 0.045, 0.518, 0.727, id);
-  if (r() > 0.38) notice(k, -half * 0.694 + 0.554, 1.866, 0.047, 0.499, 0.709, sign === 2 ? 6 : food ? 7 : 19);
+  flyer(k, -half * 0.694, 1.848, 0.045, 0.492, 0.727, id);
+  if (r() > 0.38) {
+    const x = -half * 0.694 + 0.554;
+    if (food) notice(k, x, 1.813, 0.047, 0.51, 0.376, sign === 2 ? 6 : 7);
+    else flyer(k, x, 1.866, 0.047, 0.477, 0.709, (id + 1 + (Math.abs(seed) % 23)) % 24);
+  }
   for (let j = 0; j < n; j++) {
     const x = ((j + 0.5) * width) / n - half;
     k.box(x, 3.29, 0.277, width / n - 0.163, 0.151, 0.346, metal);
@@ -202,40 +203,4 @@ export function drainPipe(k: Kit, x: number, h: number) {
   for (let a = 0.421; a < h; a += 3.276) k.post(x, a, 0.177, 0.083, 0.092, iron);
   k.rod([x, 0.063, 0.347], [x, 0.307, 0.177], 0.076, steel);
   k.box(x, 0.067, 0.361, 0.284, 0.14, 0.453, charcoal);
-}
-
-export function rear(k: Kit, width: number, seed: number, brand: number) {
-  const r = dice(seed ^ 1331);
-  const door = -width * 0.28;
-  k.box(door, 1.227, 0.059, 1.382, 2.488, 0.158, iron);
-  k.front(door, 1.186, 0.139, 1.237, 2.339, 0x787c86, Fx.panel);
-  k.front(door, 1.884, 0.154, 0.789, 0.533, 0x414958, Fx.glass);
-  notice(k, door, 1.353, 0.157, 0.513, 0.223, 4);
-  k.box(door + 0.433, 1.115, 0.178, 0.224, 0.04, 0.076, cream, Fx.chrome);
-  k.box(door, 2.643, 0.266, 1.912, 0.146, 0.846, iron);
-  k.box(door, 2.74, 0.501, 0.913, 0.134, 0.146, cream, Fx.lamp);
-  const bx = width * 0.398;
-  k.box(bx, 1.546, 0.097, 0.678, 1.257, 0.226, steel, Fx.panel);
-  for (const dx of [bx - 0.154, bx + 0.154]) {
-    k.post(dx, 0.04, 0.117, 0.055, 0.928, iron, Fx.paint, 6);
-    k.box(dx, 1.806, 0.244, 0.154, 0.18, 0.151, charcoal);
-    k.front(dx, 1.809, 0.327, 0.128, 0.124, 0xd9e1d3, Fx.glass);
-  }
-  for (let i = 0; i < 5; i++) k.box(bx, 1.271 + i * 0.062, 0.224, 0.456, 0.026, 0.062, iron);
-  k.box(bx, 2.973, 0.204, 1.342, 0.787, 0.569, cream);
-  k.front(bx, 2.983, 0.511, 1.248, 0.711, 0xffffff, Fx.poster + 2);
-  if (seed % 5 !== 0) {
-    const x = width * 0.084;
-    k.box(x, 1.832, 0.044, width * 0.374, 2.011, 0.126, pick(r, [iron, wood, steel]));
-    const art = brand === 4 ? 9 : brand === 19 ? 18 : brand === 2 ? 12 : pick(r, [10, 11, 13, 14, 15, 16, 17]);
-    notice(k, x, 1.831, 0.12, width * 0.369, 1.937, art);
-    k.box(x, 2.914, 0.159, width * 0.381, 0.154, 0.418, charcoal);
-    k.box(x, 2.856, 0.279, width * 0.321, 0.077, 0.073, 0xffe6bd, Fx.lamp);
-  } else {
-    for (let i = 0; i < 3; i++) {
-      const x = i * 1.782 - 1.54;
-      k.box(x, 2.127, 0.021, 1.374, 0.938, 0.114, iron);
-      for (let j = 0; j < 8; j++) k.box(x, 1.743 + j * 0.108, 0.107, 1.265, 0.067, 0.127, steel, Fx.paint, 0.27);
-    }
-  }
 }

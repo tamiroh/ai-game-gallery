@@ -1,3 +1,4 @@
+import { BridgeCables } from "./bridge-cables";
 import { Fx, type V } from "./kit";
 import { height, redBridge } from "./map";
 import { cream, iron, type Scenery } from "./scenery";
@@ -8,6 +9,7 @@ const scarlet = 0xbe3127,
   amber = 0xff9863;
 export function vermilion(s: Scenery) {
   const k = s.kit;
+  const cables = new BridgeCables(s);
   const { x, start, end } = redBridge;
   const at = (z: number, u: number, h: number): V => [x + u, height(x, z) + h, z];
   for (const z of [743, 942]) {
@@ -68,7 +70,7 @@ export function vermilion(s: Scenery) {
       k.rod(arch(i, h), arch(i + 1, 4.733 - h), 0.416, red, Fx.paint, 4);
       const [px, py, z] = arch(i, 0);
       if (i > 0) {
-        k.rod(at(z, side * 9.309, 0.072), arch(i, 0), 0.119, cream, Fx.chrome, 7);
+        cables.add(at(z, side * 9.309, 0.072), arch(i, 0), 0.119, cream);
         k.box(px, height(x, z) + 0.563, z, 0.666, 1.149, 0.768, red);
       }
       if (i > 1 && i < 23) {
@@ -94,5 +96,6 @@ export function vermilion(s: Scenery) {
       }
     }
   }
+  cables.finish();
   s.flush(1054);
 }

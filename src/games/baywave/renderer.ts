@@ -1,3 +1,8 @@
+import { foundry } from "./machine";
+import { inComet } from "./coast-walk";
+import { MeshStorage } from "./mesh-storage";
+import { controlDeck } from "./control-deck";
+import { inCoastLift } from "./coast-route";
 import { bluePool } from "./pearl-rise";
 import { basin } from "./sunrise";
 import { reefLight } from "./reef";
@@ -7,11 +12,29 @@ import { jazzOrigin } from "./bluehour";
 import { crownTower, tropics, opera, stageCenter } from "./visits";
 import { gait } from "./gait";
 import { leafPattern, fronds } from "./leaves";
+import { mirrorLayer } from "./sightlines";
+import { SurfaceQuery } from "./surface-query";
 import { Contacts } from "./shade";
+import { lanternPond } from "./lantern-pond";
 import * as T from "three";
 import { StreetLighting, lighting, sea, setDaylight, skyDome, surfaces } from "./light";
-import { lake, lagoon, clamp, height, sheltered, canalBridges } from "./map";
-import { Kit } from "./kit";
+import {
+  lake,
+  splashCourt,
+  domePools,
+  rookery,
+  yachtPond,
+  lagoon,
+  clamp,
+  height,
+  sheltered,
+  signalHeight,
+  canalBridges,
+  footbridgeDistance,
+  tower,
+  dist,
+} from "./map";
+import { Kit, primaryLayer } from "./kit";
 
 const screen = `
 varying vec2 tc;
@@ -169,6 +192,7 @@ const makeBuffer = (w: number, h: number, depth: boolean) => {
   return buffer;
 };
 export class View {
+  storage?: MeshStorage = new MeshStorage();
   diving = false;
   reefDepth?: T.ShaderMaterial;
   concert = false;
@@ -278,9 +302,8 @@ export class View {
   private lastSurface = new T.Vector3(0, 500, 0);
   private surfaceGaze = new T.Quaternion();
   private lastReflect = new T.Vector3(0, 500, 0);
-  private waterSamples?: WebGLQuery;
-  private sampling = false;
-  private openWater = true;
+  private nearSea: SurfaceQuery;
+  private farSea: SurfaceQuery;
   private lastGaze = new T.Quaternion();
   low = false;
   set focusDepth(value: number) {
@@ -295,19 +318,8 @@ export class View {
     });
     this.renderer.info.autoReset = false;
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    this.ocean.onBeforeRender = (_r, _s, cam) => {
-      if (cam !== this.camera || this.waterSamples || this.frame % 2 !== 0) return;
-      const query = gl.createQuery();
-      if (query) {
-        this.waterSamples = query;
-        gl.beginQuery(gl.ANY_SAMPLES_PASSED, query);
-      }
-    };
-    this.ocean.onAfterRender = (_r, _s, cam) => {
-      if (cam !== this.camera || this.sampling || !this.waterSamples) return;
-      gl.endQuery(gl.ANY_SAMPLES_PASSED);
-      this.sampling = true;
-    };
+    this.nearSea = new SurfaceQuery(gl, this.ocean, this.camera);
+    this.farSea = new SurfaceQuery(gl, this.ocean.distant, this.camera);
     this.scene.matrixWorldAutoUpdate = false;
     this.scene.add(this.sky, this.ocean);
     this.sunView.layers.set(1);
@@ -320,6 +332,7 @@ export class View {
     }
     this.panorama.coordinateSystem = T.WebGLCoordinateSystem;
     this.panorama.updateCoordinateSystem();
+    this.panorama.layers.enable(mirrorLayer);
     this.light.shadowImage.value = this.shadows.depthTexture;
     this.light.farShadow.value = this.farShadows.depthTexture;
     this.light.oceanImage.value = this.reflected.texture;
@@ -383,6 +396,7 @@ export class View {
   }
   mesh(k: Kit, parent: T.Object3D = this.scene) {
     const m = k.mesh(this.material);
+    this.storage?.defer(m.geometry);
     parent.add(m);
     return m;
   }
@@ -393,10 +407,12 @@ export class View {
     const above = position.y - height(position.x, position.z);
     const overview = clamp((above - 17) / 104);
     const delta = position.distanceTo(this.lastShadow);
+    const gap = clamp((above - 47) / 96);
+    const cadence = (this.low ? 5 : 3) + Math.round(gap * 4);
     if (
       !this.low &&
       (this.frame % 21 === 5 ||
-        this.farPosition.distanceToSquared(position) > 64 ||
+        this.farPosition.distanceToSquared(position) > (8 + gap * 15) ** 2 ||
         this.farSun.distanceToSquared(sun) > 0.000121)
     ) {
       this.farPosition.copy(position);
@@ -412,7 +428,7 @@ export class View {
         0.137 + 0.36 * overview,
       );
     }
-    if (this.frame % (this.low ? 5 : 3) !== 0 && delta < 1.81 && this.lastSun.distanceTo(sun) < 0.015) return;
+    if (this.frame % cadence !== 0 && delta < 1.81 + gap * 5.9 && this.lastSun.distanceTo(sun) < 0.015) return;
     this.lastShadow.copy(position);
     this.lastSun.copy(sun);
     const extent = (this.low ? 84 : 47) + overview * ((this.low ? 151 : 82) + 0.695 * Math.max(0, above));
@@ -485,6 +501,7 @@ export class View {
     const water = this.waterView,
       cam = this.camera;
     water.copy(cam);
+    water.layers.enable(mirrorLayer);
     water.position.y = 2 * plane - cam.position.y;
     const ray = cam.getWorldDirection(new T.Vector3());
     ray.y = -ray.y;
@@ -532,15 +549,8 @@ export class View {
     const cam = this.camera,
       u = this.light,
       pos = cam.position;
-    if (this.sampling && this.waterSamples) {
-      const gl = this.renderer.getContext() as WebGL2RenderingContext;
-      if (gl.getQueryParameter(this.waterSamples, gl.QUERY_RESULT_AVAILABLE)) {
-        this.openWater = !!gl.getQueryParameter(this.waterSamples, gl.QUERY_RESULT);
-        gl.deleteQuery(this.waterSamples);
-        this.waterSamples = undefined;
-        this.sampling = false;
-      }
-    }
+    const water = this.nearSea.read(this.frame % 2 === 0);
+    const horizon = this.farSea.read(this.frame % 4 === 1);
     const lakeView = pos.z < -989 && Math.abs(pos.x - lake.x) < 880 && pos.y > lake.level - 0.2;
     const inGarden = Math.abs(pos.x - tropics.x) < 96 && Math.abs(pos.z - tropics.z) < 111 && pos.y < 49;
     const skipOcean = inGarden || (lakeView && Math.abs(pos.x - lake.x) < 492 && pos.y < 72);
@@ -554,8 +564,10 @@ export class View {
     const changed = this.lastGaze.angleTo(cam.quaternion);
     if (
       !skipOcean &&
-      (this.openWater || move >= 99 || changed >= 0.245) &&
-      (this.frame % (this.low ? 4 : 2) === 1 || move >= 2 || changed >= 0.027) &&
+      (water || horizon || move >= 99 || changed >= 0.245) &&
+      (water
+        ? this.frame % (this.low ? 4 : 2) === 1 || move >= 2 || changed >= 0.027
+        : this.frame % (this.low ? 18 : 12) === 11 || move >= 9 || changed >= 0.049) &&
       (nearWater || move >= 169 || changed >= 0.16)
     ) {
       this.lastReflect.copy(pos);
@@ -564,6 +576,11 @@ export class View {
       this.mirror(this.ocean.position.y, this.reflected, u.oceanVP.value);
     }
     const pool =
+      dist(pos, splashCourt) < 55 ||
+      dist(pos, rookery) < 57 ||
+      (pos.z > 970 && pos.z < 1142 && domePools.some((point) => dist(point, pos) < 52)) ||
+      dist(pos, yachtPond) < 48 ||
+      dist(pos, lanternPond) < 54 ||
       (Math.abs(pos.x - 2764) < 109 && Math.abs(pos.z - 1296) < 86) ||
       (Math.abs(pos.x - 1832) < 184 && Math.abs(pos.z + 1227) < 71) ||
       (Math.abs(pos.x - 1509) < 88 && Math.abs(pos.z + 70) < 91) ||
@@ -627,6 +644,7 @@ export class View {
     const dy = bottom ? 0.5 * (0.23 * h + 97) : 0;
     c.setViewOffset(w, h, dx * this.deckShift, dy * this.deckShift, w, h);
   }
+  inCabin = false;
   draw(time: number, hour: number, vehicle?: T.Group, yaw = 0) {
     const u = this.light;
     setDaylight(u, hour, time);
@@ -635,8 +653,17 @@ export class View {
     const tangent = 1 / this.camera.projectionMatrix.elements[5];
     this.final.uniforms.lens.value.set(tangent * this.camera.aspect, tangent);
     const under =
-      (sheltered(eye) && eye.y < height(eye.x, eye.z) + 6.64) ||
-      (eye.x > 12 && eye.x < 62 && eye.y < 1.85 && canalBridges.some((z) => Math.abs(eye.z - z) < 9));
+      this.inCabin ||
+      inCoastLift(eye, eye.y) ||
+      (eye.y > controlDeck.level && eye.y < controlDeck.level + 5.13 && dist(controlDeck, eye) < 6.51) ||
+      (eye.y > 105.52 && eye.y < 110.11 && dist(tower, eye) < 10.39) ||
+      (sheltered(eye) && eye.y < height(eye.x, eye.z) + signalHeight(eye.x, eye.z) + 6.64) ||
+      (eye.y < 12.89 && inComet(eye)) ||
+      (eye.y < 23.712 && Math.abs(eye.x - foundry.x) < foundry.span && Math.abs(eye.z - foundry.z) < foundry.length) ||
+      (eye.x > 12 &&
+        eye.x < 62 &&
+        eye.y < 1.85 &&
+        (footbridgeDistance(eye.z) < 4 || canalBridges.some((z) => Math.abs(eye.z - z) < 9)));
     this.final.uniforms.wet.value = u.wet.value * (under ? 0.106 : 1);
     this.camera.updateMatrixWorld();
     this.scene.updateMatrixWorld();
@@ -660,6 +687,7 @@ export class View {
       this.lightMap();
       this.reflection();
       this.surroundings();
+      this.camera.layers.enable(primaryLayer);
     }
     const r = this.renderer;
     if (vehicle && (!this.rearActive || this.frame % (this.low ? 4 : 2) === 0)) {
@@ -694,10 +722,8 @@ export class View {
     this.frame++;
   }
   dispose() {
-    if (this.waterSamples) {
-      (this.renderer.getContext() as WebGL2RenderingContext).deleteQuery(this.waterSamples);
-      this.waterSamples = undefined;
-    }
+    this.nearSea.dispose();
+    this.farSea.dispose();
     const materials = new Set<T.Material>([this.material, this.depthMaterial, this.blur, this.final]);
     this.scene.traverse((o) => {
       if (o instanceof T.Mesh || o instanceof T.Points) {

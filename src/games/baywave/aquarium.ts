@@ -1,3 +1,4 @@
+import { domeFountains } from "./dome-fountains";
 import * as T from "three";
 import { Fx, Kit, pick, tone, type V } from "./kit";
 import { dice, TAU, type Point } from "./map";
@@ -416,7 +417,9 @@ export function oceanarium(s: Scenery) {
             s.city.solid(122 + side * x, 1054 + side * 45.412, 2.68, 0.87, 1.244);
             const tx = 122 + side * (x + dir * 4.478),
               tz = 1054 + side * 49.117;
-            palm(k, side * (x + dir * 4.478), side * 49.117, 8.6 + i * 2, 283 + i * 117);
+            palm(k, x + dir * 4.478, 49.117, 8.6 + i * 2, 283 + i * 117 + 311 * side + dir, 0);
+            k.post(x + dir * 4.478, 0.013, 49.117, 1.032, 0.084, blue, Fx.azulejo, 18);
+            k.post(x + dir * 4.478, 0.097, 49.117, 0.826, 0.011, 0x66533e, Fx.stone, 18);
             s.city.solid(tx, tz, 0.593, 0.593, 7.313);
             s.view.lamps.lamp(tx, tz, 16.34, 0x16edff, 0.835);
           }
@@ -442,17 +445,6 @@ export function oceanarium(s: Scenery) {
       });
     }
     for (const side of [-1, 1]) {
-      for (const z of [-31, 0, 31]) {
-        k.local(75 * side, 0, z, Math.PI * 0.5 * side, () => {
-          k.box(0, 0.331, 0, 17.225, 0.687, 20.548, blue, Fx.brick);
-          k.box(0, 0.639, 0, 17.482, 0.183, 20.781, ice);
-          k.flat(0, 0.739, 0, 16.962, 20.311, 0x0dbec8, Fx.prism);
-          for (let i = -2; i < 3; i++)
-            k.post(0, 0.73, i * 3.724, 0.256, 2.456 + 2.192 * Math.cos(i * 1.44), ice, Fx.prism, 9, 0.074);
-          for (let i = -1; i <= 1; i++) bench(k, i * 4.371, 0.028, 12.151);
-        });
-        s.city.solid(122 + 75 * side, 1054 + z, 20.91, 17.545, 1.037);
-      }
       for (let i = -3; i <= 3; i++) {
         k.local(side * 99.166, 0, i * 14.91, 0, () => {
           k.box(0, 0.328, 0, 9.5, 0.651, 9.621, ice);
@@ -468,7 +460,12 @@ export function oceanarium(s: Scenery) {
   k.local(122, 0, 1054, 0, () => gallery(s, k));
   s.flush(163);
   s.detail(122, 1054, 149, (k) => k.local(122, 0, 1054, 0, () => reef(k)));
-  return shoals(s);
+  const fish = shoals(s),
+    jets = domeFountains(s);
+  return (t: number, p: Point) => {
+    fish(t, p);
+    jets(t);
+  };
 }
 
 function bubbles(s: Scenery, host: T.Group) {

@@ -1,6 +1,7 @@
 import { mountainInn } from "./sunrise";
 import type { BufferGeometry } from "three";
 import { approach, clamp, height, mix, smooth, wrap, type City, type Point } from "./map";
+import type { Flight as Airliner } from "./airport";
 import type { Control } from "./simulation";
 
 const helipad = (name: string, px: number, pz: number, heading: number) => {
@@ -65,7 +66,7 @@ const col = (x: number) => Math.round((x - x0) / cell);
 const row = (z: number) => Math.round((z - z0) / cell);
 export class Airspace {
   private ceiling = new Float32Array(cols * rows);
-  aircraft?: Point & { y: number };
+  aircraft?: Airliner;
   reserve(px: number, pz: number, top: number) {
     const x = col(px),
       z = row(pz);
@@ -75,11 +76,14 @@ export class Airspace {
   }
   add(geometry: BufferGeometry) {
     const p = geometry.attributes.position.array;
+    let top = 8;
     for (let i = 0; i < p.length; i += 3) {
       const y = p[i + 1];
       if (y < 8) continue;
       this.reserve(p[i], p[i + 2], y);
+      if (y > top) top = y;
     }
+    return top;
   }
   prepare(city: City) {
     const data = this.ceiling;

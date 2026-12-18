@@ -1,7 +1,8 @@
 import { notice, pot } from "./architecture";
 import { Fx, Kit, pick } from "./kit";
+import { loadingBay } from "./workshops";
 import { busStops } from "./cityloop";
-import { dice, dist, district, height, places, type Point } from "./map";
+import { dice, dist, district, festivalEntrance, height, places, venueApproach, type Point } from "./map";
 import { cream, iron, railColor, type Scenery } from "./scenery";
 
 const yellow = 0xffba41,
@@ -116,6 +117,7 @@ function line(s: Scenery, a: Point, b: Point, width: number, major: boolean, cor
         y = height(x, z);
       const sw = dx ? w : d,
         sd = dx ? d : w;
+      if (festivalEntrance(x, z, sw, sd) || (core && (loadingBay(x, z, sw, sd) || venueApproach(x, z, sw, sd)))) return;
       if ((Math.abs(x + 152) < 19.332 && Math.abs(z + 584) < 19.332) || (x > -2 && x < 5 && z > 218 && z < 265)) return;
       if (Math.abs(height(x + dx * w * 0.5, z + dz * w * 0.5) - height(x - dx * w * 0.5, z - dz * w * 0.5)) > 0.128)
         return;

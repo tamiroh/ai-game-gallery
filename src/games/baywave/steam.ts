@@ -27,7 +27,7 @@ export class Vapour {
           id=instanceMatrix[2][2];
           float period=fract(time*instanceMatrix[1][1]+id);
           float scale=instanceMatrix[0][0];
-          vec3 source=instanceMatrix[3].xyz;
+          vec3 source=(modelMatrix*instanceMatrix[3]).xyz;
           float w=scale*(.647+period*1.55);
           vec3 offset=vec3(sin(id*30.+time*.786)+.63*period,period*2.11,cos(id*143.+time*.723));
           offset.xz*=period*.646;
@@ -61,5 +61,6 @@ export class Vapour {
     instances.computeBoundingSphere();
     instances.boundingSphere!.radius += 7;
     s.view.scene.add(instances);
+    return instances;
   }
 }

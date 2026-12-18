@@ -7,21 +7,24 @@ const { width, depth, north, west } = grid;
 const turf = 128;
 const index = (x: number, z: number) => (Math.floor(z) - north) * width + Math.floor(x) - west;
 const material: Record<number, Surface> = {
+  [Fx.rubber]: "stone",
   [Fx.cobble]: "stone",
   [Fx.fairway]: "grass",
   [Fx.track]: "road",
   [Fx.acrylic]: "stone",
   [Fx.road]: "road",
   [Fx.deck]: "wood",
+  [Fx.rink]: "wood",
   [Fx.grass]: "grass",
   [Fx.sand]: "sand",
   [Fx.tile]: "stone",
+  [Fx.marble]: "stone",
   [Fx.stone]: "stone",
   [Fx.concrete]: "stone",
   [Fx.pond]: "stone",
   [Fx.pool]: "stone",
 };
-const walkable = new Uint8Array(Fx.jib + 1);
+const walkable = new Uint8Array(Fx.rink + 1);
 for (const key of Object.keys(material)) walkable[Number(key)] = 1;
 export class Ground {
   private cells = new Uint8Array(width * depth);
@@ -58,11 +61,13 @@ export class Ground {
           ? Fx.grass
           : id === Fx.grass && colors[j * 4] > 92
             ? turf + 64 + clamp(Math.round(160 * rise), -64, 63)
-            : id === Fx.track
-              ? Fx.road
-              : id >= turf
-                ? Fx.tile
-                : id;
+            : id === Fx.rink
+              ? Fx.deck
+              : id === Fx.track
+                ? Fx.road
+                : id >= turf
+                  ? Fx.tile
+                  : id;
       const xa = p[a] - west - 0.5,
         xb = p[b] - west - 0.5,
         xc = p[c] - west - 0.5;

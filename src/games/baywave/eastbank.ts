@@ -57,6 +57,9 @@ export function eastDistrict(x: number, z: number) {
     return Math.abs(z - 321) < 14 ? "Swan Bridge" : Math.abs(z - 1124) < 15 ? "Aurora Bridge" : "Hibiki Sound";
   }
   if (z < river.north || z > river.south) return "Sapphire Sea";
+  if (x > 2865 && x < 2925 && z > 398 && z < 438) return "Pawprint Park";
+  if (x > 3423 && x < 3489 && z > 408 && z < 458) return "Otter Point";
+  if (x > 3354 && x < 3397.49 && z > 331 && z < 381.19) return "Firefly Camp";
   if (x > 3000 && x < 3085 && Math.abs(z + 775) < 38) return "Sunrise Point";
   if (x >= 2984 && x < 3133 && z < -915 && z > -1009) return "Cloud Temple";
   if (x > 2863 && x < 3001 && z > -922 && z < -824) return "Mizu Falls";
@@ -79,7 +82,7 @@ export function eastDistrict(x: number, z: number) {
   if (x < 2128) {
     if (z < -862) return x < 1652 ? "Castle Quay" : "Castle Park";
     if (z < -394) return x < 1538 ? "North Pier" : x < 1760 ? "The Foundry" : "Bricktown";
-    if (z < 195) return x < 1677 ? "Sailfront" : x < 1958 ? "Crown Center" : "Riverside";
+    if (z < 195) return x < 1648 ? "Sailfront" : x < 1958 ? "Crown Center" : "Riverside";
     if (z < 750) return x < 1699 ? "Swan Landing" : x < 1993 ? "Chinatown" : "Jade Gate";
     if (z < 1077) return x < 1699 ? "Docklands" : "Little Jazz";
     return "Golden Coast";

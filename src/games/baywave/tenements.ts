@@ -1,11 +1,17 @@
 import { Fx, Kit, pick, tone } from "./kit";
 import { dice, type Point } from "./map";
-import { bench, cream, iron, railColor, vending, wood, type Scenery } from "./scenery";
+import { bench, cream, iron, railColor, wood, type Scenery } from "./scenery";
 import { badge, storefrontColor } from "./signs";
 import { drainPipe, notice, pot, shopFrame, windows } from "./architecture";
 import { gable, rooftop } from "./roofs";
 import { tower, type Tower } from "./skyscrapers";
 import { person } from "./citizens";
+import { courtPassage } from "./court-passages";
+import { drying } from "./cloth";
+import { patioLights, rear } from "./alley-wall";
+import { cottageRear } from "./residence";
+import { backStreet } from "./street-level";
+import type { Parcel } from "./facades";
 import { bicycle } from "./streetlife";
 
 type Style = "masonry" | "houses" | "cafe" | "row" | "garden" | "wharf" | "theatre" | "modern";
@@ -38,9 +44,20 @@ export interface Front extends Point {
   floors: number;
   shop: number;
   high: boolean;
+  entranceSide?: number;
 }
 type Design = Front &
-  Tower & { roof: number; gabled: boolean; awning: boolean; balconies: boolean; studio: boolean; bays: number };
+  Tower & {
+    court: Parcel;
+    home: boolean;
+    service: boolean;
+    roof: number;
+    gabled: boolean;
+    awning: boolean;
+    balconies: boolean;
+    studio: boolean;
+    bays: number;
+  };
 const base = 4.538;
 const dark = 0x313248;
 function design(p: Front): Design {
@@ -64,9 +81,33 @@ function design(p: Front): Design {
   const roof = pick(r, [0x494864, 0x3a6164, 0x454659, 0x9d493e, 0x6a4542, 0x3e5364]);
   const awning = (!studio && r() > 0.23) || r() > 0.846;
   const form = pick(r, [0, 0, 1, 2, 3, 4, 5]);
+  const zone =
+    style === "wharf"
+      ? "coast"
+      : glowing
+        ? "neon"
+        : style === "masonry"
+          ? "brick"
+          : style === "modern"
+            ? "midtown"
+            : style === "houses"
+              ? "villas"
+              : style === "garden"
+                ? "campus"
+                : "village";
+  const home = p.w < 10.61 || (!high && (style === "houses" || (p.shop < 0 && style !== "masonry")));
+  const service =
+    !home &&
+    (p.shop < 0 ||
+      (style === "masonry" && p.seed % 4 === 1) ||
+      (style === "wharf" && p.seed % 5 < 2) ||
+      (style === "modern" && p.seed % 5 === 1));
   return {
     ...p,
     wall,
+    home,
+    service,
+    court: { ...p, zone, width: p.w, depth: p.d, y: 0, drop: 0 },
     trim,
     accent,
     glass,
@@ -194,13 +235,21 @@ function balcony(k: Kit, w: number, level: number, trim: number, seed: number) {
       const length = Math.min(3.18, width * 0.43);
       const u = -width * 0.147;
       k.box(u, y + 2.54, 0.821, length, 0.062, 0.047, railColor);
+      for (const d of [-1, 1])
+        k.rod(
+          [u + d * (length * 0.5 - 0.058), y + 2.707, 0.021],
+          [u + d * (length * 0.5 - 0.058), y + 2.54, 0.82],
+          0.024,
+          iron,
+          Fx.paint,
+          5,
+        );
       for (let j = -1; j <= 1; j++) {
-        const x = u + j * 0.841;
+        const x = u + j * 0.922;
         k.rod([x - 0.296, y + 2.249, 0.809], [x, y + 2.543, 0.819], 0.019, cream, Fx.paint, 4);
         k.rod([x + 0.292, y + 2.249, 0.812], [x, y + 2.548, 0.822], 0.019, cream, Fx.paint, 4);
         const c = pick(r, [0xf5b8bf, 0x5baff5, 0xffdd9b, cream, 0xf8f5e3]);
-        k.box(x, y + 1.77, 0.83, 0.579, 0.997, 0.143, c);
-        k.box(x, y + 2.043, 0.831, 1.003, 0.368, 0.139, c);
+        drying(k, x, y + 2.273, 0.824, 0.593, 0.894 + 0.157 * r(), c, true);
       }
     }
   }
@@ -217,7 +266,7 @@ function render(k: Kit, a: Design, detail: boolean) {
           const span = i % 2 ? d : w,
             face = i % 2 ? w * 0.5 : d * 0.5;
           k.front(0, base * 0.5 - 0.023, face, span, base + 0.093, wall, material);
-          if (i !== 0) {
+          if (i % 2 === 1) {
             k.front(0, 1.987, face + 0.033, span * 0.86, 2.154, wall, glass, Math.max(1, Math.round(span / 4.84)), 1);
           }
           if (high) return;
@@ -254,6 +303,14 @@ function render(k: Kit, a: Design, detail: boolean) {
       }
     }
     if (high) tower(k, a, detail);
+    k.local(0, 0, -d * 0.5, Math.PI, () => {
+      if (a.home) cottageRear(k, a.court, wall, roof, glass, detail, base + 0.179);
+      else if (a.service) backStreet(k, a.court, wall, roof, glass, detail);
+      else rear(k, w, seed + 9, shop, detail ? "detail" : "base", a.court.zone);
+      if (!detail || high) return;
+      drainPipe(k, w * 0.456, h);
+      windows(k, w, bays, glass, base, Math.min(floors, 3), 3.242, wall, seed + 673);
+    });
     k.local(0, 0, d * 0.5, 0, () => {
       if (shop < 0) home(k, a, detail);
       else storefront(k, a, detail);
@@ -291,16 +348,10 @@ function render(k: Kit, a: Design, detail: boolean) {
       }
     });
     if (!detail) return;
+    courtPassage(k, a);
     if (!high) {
-      if (gabled) gable(k, w, d + 0.968, h, 1.314 + d * 0.147, seed);
+      if (gabled) gable(k, w, d + 0.968, h, 1.314 + d * 0.147, seed, roof, glass, wall);
       else rooftop(k, w, d, h + 0.184, floors, seed);
-      k.local(0, 0, -d * 0.5, Math.PI, () => {
-        drainPipe(k, w * 0.413, h);
-        k.box(0, 1.281, 0.043, 1.941, 2.584, 0.191, iron);
-        k.front(0, 1.242, 0.152, 1.641, 2.247, railColor, Fx.panel);
-        k.box(0.443, 1.079, 0.204, 0.817, 0.077, 0.087, cream);
-        if (seed % 4 === 0) vending(k, -w * 0.264, 0.041, 0.601, 0, seed % 7 > 3);
-      });
     }
     if (shop >= 0 && w > 10) {
       if (seed % 6 === 2) {
@@ -331,6 +382,27 @@ export function townhouse(s: Scenery, p: Front) {
       const q = pos(w * 0.287, d * 0.5 + 0.882);
       s.city.solid(q.x, q.z, horiz ? 0.619 : 2.319, horiz ? 2.319 : 0.619, 1.149);
     }
+  }
+  if (a.home)
+    s.view.lamps.lamp(
+      x - Math.sin(angle) * (d * 0.5 + 1.432),
+      z - Math.cos(angle) * (d * 0.5 + 1.432),
+      7.826,
+      0xffbf7a,
+      0.387,
+    );
+  else patioLights(s.view.lamps, a.court, Math.max(0, shop), a.service);
+  if (p.entranceSide) {
+    const v = p.entranceSide * (w * 0.5 + 1.134);
+    const glow = p.style === "theatre" ? a.accent : 0xffcd84;
+    for (const u of [-0.367, 0.367])
+      s.view.lamps.lamp(
+        x + Math.cos(angle) * v + Math.sin(angle) * d * u,
+        z - Math.sin(angle) * v + Math.cos(angle) * d * u,
+        6.184,
+        glow,
+        p.style === "theatre" ? 0.57 : 0.357,
+      );
   }
   render(s.kit, a, false);
   s.detail(x, z, high ? 141 : 96, (k) => render(k, a, true));

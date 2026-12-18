@@ -3,6 +3,23 @@ import { Fx, Kit, pick, tone, type V } from "./kit";
 import { TAU, dice, height, inside, type Point } from "./map";
 import type { Scenery } from "./scenery";
 
+export function lawn(s: Scenery, left: number, top: number, right: number, bottom: number, c = 0x81a940) {
+  const w = right - left,
+    d = bottom - top;
+  s.kit.sheet(
+    Math.ceil(w / 2.74),
+    Math.ceil(d / 1.856),
+    (u, v) => {
+      const x = left + u * w,
+        z = bottom - v * d;
+      return [x, height(x, z) + 0.013, z];
+    },
+    () => c,
+    Fx.grass,
+    1,
+  );
+}
+
 export function trail(
   s: Scenery,
   points: number[][],
@@ -13,7 +30,8 @@ export function trail(
   base = 0.054,
 ) {
   const path = new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, 0, z)));
-  const steps = Math.ceil(path.getLength() / 1.173);
+  const length = path.getLength(),
+    steps = Math.ceil(length / 1.173);
   const vertices = path.getSpacedPoints(steps);
   const strips = Math.ceil(width / 1.213);
   const point = (i: number, side: number, up = 0): V => {
@@ -34,14 +52,28 @@ export function trail(
     strip(i, -width * 0.5 - 0.315, -width * 0.5, rim, Fx.tile);
     strip(i, width * 0.5, width * 0.5 + 0.315, rim, Fx.tile);
   }
-  return (t: number, offset = 0) => {
+  const sample = (t: number, offset = 0) => {
     const i = Math.round(steps * t);
     const [x, y, z] = point(i, offset);
     const dir = path.getTangentAt(t);
     return { x, y, z, angle: Math.atan2(dir.x, dir.z) };
   };
+  return Object.assign(sample, { points: vertices, distance: length });
 }
 
+export type Track = { width: number; sample: ReturnType<typeof trail> };
+export function walkway(s: Scenery, points: number[][], width: number, mat: number, c: number, lift: number): Track {
+  const sample = trail(s, points, width, c, mat, 0xf5d6a0, lift);
+  s.city.promenades.push({ points: sample.points, length: sample.distance, width: width * 0.741, major: false });
+  return { sample, width };
+}
+export function bordersRoute(track: Track, x: number, z: number, gap = 0) {
+  const r2 = (track.width * 0.5 + gap + 0.399) ** 2;
+  for (const p of track.sample.points) {
+    if ((p.x - x) ** 2 + (p.z - z) ** 2 < r2) return true;
+  }
+  return false;
+}
 export function bluff(s: Scenery, start: Point, end: Point, size: number, seed: number) {
   const r = dice(seed),
     k = s.kit;

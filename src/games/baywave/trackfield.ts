@@ -122,7 +122,16 @@ function pitch(k: Kit) {
   }
 }
 
-function team(s: Scenery, parent: T.Group, count: number, color: number, pants: number, skin: number, seed: number) {
+export function team(
+  s: Scenery,
+  parent: T.Group,
+  roster: number | readonly number[],
+  color: number,
+  pants: number,
+  skin: number,
+  seed: number,
+) {
+  const count = typeof roster === "number" ? roster : roster.length;
   const parts: T.InstancedMesh[] = [];
   function batch(draw: (k: Kit) => void, number = count) {
     const k = new Kit();
@@ -135,16 +144,34 @@ function team(s: Scenery, parent: T.Group, count: number, color: number, pants: 
     parts.push(mesh);
     return mesh;
   }
-  const shirt = batch((k) => {
+  const uniform = (k: Kit, id: number, player: number) => {
     k.oval(0, 0.077, 0, 0.442, 0.281, 0.327, pants, Fx.paint, 10, 5, 0, 0, 0, 0.539);
     k.oval(0, 0.346, -0.013, 0.488, 0.618, 0.327, color, Fx.paint, 11, 7, -0.131, 0, 0, 0.629);
     k.post(0, 0.556, -0.041, 0.118, 0.066, white, Fx.paint, 8);
     k.oval(0.094, 0.441, -0.184, 0.055, 0.078, 0.025, white, Fx.paint, 6, 4);
     k.local(0, -0.803, -0.048, 0, () =>
-      face(k, dice(seed), skin, seed % 2 ? 0x362638 : 0x231c25, seed % 3 === 0, false, "stand"),
+      face(
+        k,
+        dice(player),
+        skin,
+        [0x38252c, 0x231c25, 0x512b1f, 0x231c25][player % 4],
+        player % 5 === 0,
+        false,
+        "stand",
+      ),
     );
-    numberPlate(k, (seed % 17) + 1, 0, 0.355, 0.162, 0.183, color === white ? navy : white);
-  });
+    numberPlate(k, id, 0, 0.355, 0.162, 0.183, color === white ? navy : white);
+  };
+  const shirts =
+    typeof roster === "number"
+      ? batch((k) => uniform(k, (seed % 17) + 1, seed))
+      : roster.map((id, i) => {
+          const k = new Kit();
+          uniform(k, id, seed + i * 7);
+          const m = s.view.mesh(k, parent);
+          m.matrixAutoUpdate = false;
+          return m;
+        });
   const thigh = batch((k) => {
     k.post(0, 0.023, 0, 0.101, 0.951, skin, Fx.paint, 8, 0.074);
     k.post(0, 0.041, 0, 0.127, 0.566, pants, Fx.paint, 8, 0.116);
@@ -191,9 +218,14 @@ function team(s: Scenery, parent: T.Group, count: number, color: number, pants: 
     const hip = 0.764 + rise + 0.036 * Math.abs(kick);
     body.makeRotationY(rotation).setPosition(x, 0.068, z);
     local.makeRotationFromEuler(rot.set(-0.182 * pace, 0.217 * pace * wave, lean, "YXZ")).setPosition(0, hip, 0);
-    shirt.setMatrixAt(index, local.premultiply(body));
+    local.premultiply(body);
+    if (Array.isArray(shirts)) {
+      const jersey = shirts[index];
+      jersey.matrix.copy(local);
+      jersey.matrixWorldNeedsUpdate = true;
+    } else shirts.setMatrixAt(index, local);
     if (Math.abs(x) < 117)
-      s.view.contacts.stamp(ovalField.x + x, ovalField.z + z, rotation, 0.848, 1.172, 0.606, 0.019);
+      s.view.contacts.stamp(parent.position.x + x, parent.position.z + z, rotation, 0.848, 1.172, 0.606, 0.019);
     for (let j = 0; j < 2; j++) {
       const id = index * 2 + j,
         sign = j * 2 - 1;
@@ -269,9 +301,7 @@ function vertex(n: number) {
   const [x, z] = positions[id];
   return { x: x * side, z: z * side, side, id };
 }
-function football(s: Scenery, group: T.Group) {
-  const red = team(s, group, positions.length, scarlet, white, 0xd78954, 1538);
-  const blue = team(s, group, positions.length, navy, navy, 0xefbc88, 7134);
+export function footballKit() {
   const k = new Kit();
   k.oval(0, 0, 0, 0.356, 0.356, 0.356, white, Fx.paint, 11, 7);
   for (let j = -1; j <= 1; j++)
@@ -283,7 +313,12 @@ function football(s: Scenery, group: T.Group) {
         k.oval(0, 0, r, 0.094, 0.096, 0.052, navy, Fx.paint, 5, 4, -lat, 0, 0.512),
       );
     }
-  const ball = s.view.mesh(k, group);
+  return k;
+}
+function football(s: Scenery, group: T.Group) {
+  const red = team(s, group, [1, 3, 4, 6, 8, 10, 11, 9], scarlet, white, 0xd78954, 1538);
+  const blue = team(s, group, [1, 2, 5, 6, 7, 11, 8, 10], navy, navy, 0xefbc88, 7134);
+  const ball = s.view.mesh(footballKit(), group);
   return (time: number) => {
     const q = time / phaseLength,
       n = Math.floor(q),

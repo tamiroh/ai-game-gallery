@@ -6,10 +6,10 @@ import { Grove } from "./cedars";
 import { basin, springHeight } from "./sunrise";
 
 const { sin, cos } = Math;
-function spray(s: Scenery) {
+export function spray(s: Scenery, canal = false) {
   const r = dice(516971);
   const material = new T.ShaderMaterial({
-    uniforms: s.view.light,
+    uniforms: { ...s.view.light, plume: { value: canal ? 0.516 : 1 } },
     transparent: true,
     depthWrite: false,
     vertexShader: `
@@ -24,6 +24,7 @@ function spray(s: Scenery) {
         float r=progress*(1.-progress)*4.;
         float a=id*441.;
         vec3 offset=vec3(-.39-abs(sin(a))*.59,0.,cos(a)*1.24);
+        if(origin.x<100.)offset.xz=vec2(offset.z,-offset.x);
         offset.xz*=progress*mix(5.,9.,cloud)*(.54+.46*cos(13.*id));
         offset.y=mix(r*(.71+3.147*abs(sin(id*31.))),progress*(2.+5.61*abs(cos(id*29.))),cloud);
         float size=instanceMatrix[0][0]*(1.+cloud*1.23*progress);
@@ -36,7 +37,7 @@ function spray(s: Scenery) {
     fragmentShader: `
       varying vec2 st;
       varying float id,power,cloud;
-      uniform float time,dark,dusk;
+      uniform float time,dark,dusk,plume;
       uniform sampler2D noiseImage;
       void main(){
         vec2 p=st-.5;
@@ -46,21 +47,23 @@ function spray(s: Scenery) {
         float opacity=power*mix(f*1.586,mist,cloud);
         vec3 c=mix(vec3(.722,.792,.833),vec3(1.,.822,.676),dusk);
         c=mix(c,vec3(.338,.561,.73)+.159*cos(id*7.+time*.273),dark);
-        gl_FragColor=vec4(c,opacity);
+        gl_FragColor=vec4(c,opacity*plume);
       }`,
   });
-  const n = 1376;
+  const n = canal ? 872 : 1376;
   const cloud = new T.InstancedMesh(new T.PlaneGeometry(1, 1), material, n);
   const mat = new T.Matrix4();
   for (let i = 0; i < n; i++) {
-    const mist = i < 157,
+    const mist = i < (canal ? 89 : 157),
       base = i % 2 === 0;
     mat.makeScale(mist ? 2.13 + 4.71 * r() : 0.046 + 0.108 * r(), mist ? 0.27 + 0.373 * r() : 0.967 + 0.951 * r(), r());
-    mat.setPosition(
-      (base ? 2933.15 : 2949.591) + (r() - 0.5) * 4,
-      base ? basin.y : 39.687,
-      basin.z + (r() - 0.5) * (base ? 22.63 : 17.11),
-    );
+    if (canal) mat.setPosition(37 + (r() - 0.5) * 33.41, -1.241, -752.641 + 2.47 * r());
+    else
+      mat.setPosition(
+        (base ? 2933.15 : 2949.591) + (r() - 0.5) * 4,
+        base ? basin.y : 39.687,
+        basin.z + (r() - 0.5) * (base ? 22.63 : 17.11),
+      );
     cloud.setMatrixAt(i, mat);
   }
   cloud.renderOrder = 4;

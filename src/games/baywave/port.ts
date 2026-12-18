@@ -4,13 +4,12 @@ import { dice, smooth } from "./map";
 import { cream, iron, wood, type Scenery } from "./scenery";
 import { person } from "./life";
 
-const rust = 0xb54531,
-  red = 0xe25329,
+const red = 0xe25329,
   straw = 0xffac26,
   blue = 0x315575,
   white = 0xe9e3d6;
 const colors = [0x9b422e, 0x3c7d74, 0xc7922e, 0xb7b4ac, 0x245473, 0x6184a1, 0xc65731];
-function container(k: Kit, c: number, id: number) {
+export function container(k: Kit, c: number, id: number) {
   k.box(0, 1.31, 0, 12.213, 2.579, 2.47, c, Fx.panel);
   for (const d of [-1, 1]) {
     k.local(0, 0, 0, d < 0 ? Math.PI : 0, () => {
@@ -111,58 +110,37 @@ export function crane(s: Scenery, z: number, id: number, x = -327) {
   };
 }
 
-function warehouse(s: Scenery, x: number, z: number, seed: number) {
-  const k = s.kit,
-    h = 10.81,
-    w = 22,
-    d = 25.5;
-  const skin = pick(dice(seed), [0x71818c, 0xc1b6a8, 0xb78064, 0x628887]);
-  k.local(x, 0, z, 0, () => {
-    k.flat(0, 0.013, 0, w * 2, d * 2, 0x827e81, Fx.concrete);
-    for (const side of [-1, 1]) {
-      const u = w * side,
-        v = d * side;
-      k.box(u, h * 0.5, 0, 0.683, h, 2 * d, skin, Fx.panel);
-      k.box(0, h, 0, w * 2, 0.343, 0.451, iron);
-      k.box(u * 0.5, h + 2.271, 0, w + 1.74, 0.567, 2 * d + 1.746, iron, Fx.roof, 0, 0, -side * 0.197);
-      k.box(0, h + 4.487, 0, 1.116, 0.62, 2 * d + 1.781, blue);
-      k.box(0, h + 2.297, v, w, 0.28, 0.34, iron);
-      for (const dir of [-1, 1]) {
-        k.box(13.827 * dir, h * 0.5, v, 16.24, h, 0.654, skin, Fx.panel);
-        k.box(13.827 * dir, 0.523, v, 16.278, 1.161, 0.793, rust);
-        k.box(5.802 * dir, 3.539, v, 0.714, 7.31, 1.062, blue);
-        for (let i = 0; i < 5; i++) k.box(5.81 * dir, 0.36 + 0.623 * i, v, 0.823, 0.288, 1.122, straw);
-        s.city.solid(x + 13.827 * dir, z + v, 16.242, 0.826, h + 0.15);
-      }
-      k.box(0, h - 1.853, v, 12.05, 3.731, 0.682, blue, Fx.siding);
-      k.box(0, 6.925, v, 12.476, 0.33, 1.135, iron);
-      k.box(0, 6.689, v, 4.661, 0.098, 0.891, cream, Fx.lamp);
-      k.local(0, 0, v, side === 1 ? 0 : Math.PI, () => {
-        k.tri([-w, h, 0], [w, h, 0], [0, h + 4.578, 0], skin, Fx.siding);
-        k.tri([w, h, 0], [-w, h, 0], [0, h + 4.578, 0], skin, Fx.siding);
-        k.front(0, h + 0.041, 0.41, 12.784, 4.653, white, Fx.island + 22);
-        for (const dx of [-1, 1]) k.front(dx * 14.911, h - 3.103, 0.384, 12.306, 4.191, white, Fx.window + 25, 3);
-      });
-      for (let i = -2; i <= 2; i++) {
-        k.box(u, h * 0.5, i * 11, 0.89, h, 1.15, blue);
-        k.box(0, 9.67, i * 11, 44.173, 0.433, 0.437, iron);
-        k.box(8.193 * side, 9.328, i * 11, 5.411, 0.264, 0.353, 0xffdfa8, Fx.lamp);
-        s.view.lamps.lamp(x + 8 * side, z + i * 11, 13.4, 0xffcc87, 0.785);
-      }
-      k.flat(4.375 * side, 0.043, 0, 0.176, 2 * d + 8, straw);
-      s.city.solid(x + u, z, 0.898, 2 * d, h + 0.3);
-    }
-  });
-  s.city.footprints.push({ x, z, w: 2 * w, d: d * 2 });
-  for (let j = 0; j < 2; j++) stacks(s, x + 12.981 * (j ? 1 : -1), z + (j ? 7 : -7), 1, 6, seed * j + 137);
-  s.flush(638);
+export function carriage(k: Kit) {
+  k.box(0, 0.798, 1.659, 1.337, 0.318, 0.243, 0x435371, Fx.panel);
+  for (const side of [-1, 1]) {
+    k.box(side * 0.528, 1.052, 1.658, 0.158, 1.596, 0.193, black);
+    k.box(side * 0.523, 0.277, 2.57, 0.194, 0.137, 1.797, iron);
+  }
 }
-export function forklift(k: Kit) {
+export function forklift(k: Kit, fixed = true) {
   k.box(0, 0.741, 0, 1.668, 0.728, 2.693, straw);
   k.box(0, 0.425, 0, 1.629, 0.271, 2.82, iron);
   k.box(0, 1.076, -0.892, 1.693, 0.807, 1.083, straw);
   k.box(0, 1.462, -0.938, 1.692, 0.193, 0.963, black);
   k.box(0, 2.596, 0, 1.779, 0.216, 1.702, iron);
+  k.box(0, 1.025, -1.456, 1.531, 0.379, 0.071, black, Fx.panel);
+  for (let n = -2; n <= 2; n++) k.box(0, 1.043 + n * 0.068, -1.51, 1.219, 0.024, 0.031, 0x6b7789);
+  k.box(0, 1.001, 0.693, 1.432, 0.652, 0.339, straw);
+  k.rod([-0.314, 1.291, 0.728], [-0.314, 1.638, 0.489], 0.045, iron, Fx.chrome, 7);
+  k.ring(-0.314, 1.636, 0.491, 0.229, 0.021, black, Fx.rubber, 11);
+  k.box(-0.309, 1.64, 0.494, 0.466, 0.037, 0.047, iron);
+  k.post(0.413, 1.289, 0.693, 0.02, 0.352, iron, Fx.chrome, 7);
+  k.oval(0.412, 1.644, 0.689, 0.106, 0.128, 0.101, red, Fx.paint, 7, 5);
+  k.box(0, 3.323, 1.482, 1.263, 0.189, 0.246, straw);
+  if (fixed) carriage(k);
+  k.post(0, 0.887, 1.483, 0.109, 0.766, iron, Fx.panel, 8);
+  k.post(0, 1.638, 1.48, 0.06, 1.663, 0xa0b1b5, Fx.chrome, 8);
+  for (const n of [-1, 1]) {
+    k.box(n * 0.654, 1.341, -1.453, 0.251, 0.122, 0.073, 0xff3616, Fx.red);
+    k.box(n * 0.686, 2.481, 0.891, 0.356, 0.255, 0.331, black);
+    k.box(n * 0.686, 2.477, 1.048, 0.283, 0.158, 0.051, cream, Fx.lamp);
+    k.rod([n * 0.61, 0.431, 0.873], [n * 0.963, 0.431, 0.873], 0.108, black, Fx.rubber, 8);
+  }
   k.post(0.608, 2.658, -0.539, 0.141, 0.284, 0xff790e, Fx.neon);
   k.box(0, 1.057, -0.179, 0.876, 0.215, 0.66, black);
   k.box(0, 1.453, -0.491, 0.79, 0.927, 0.242, black);
@@ -173,8 +151,6 @@ export function forklift(k: Kit) {
       k.post(side * 0.74, 0.95, z * 0.83, 0.061, 1.609, iron);
     }
     k.box(side * 0.523, 1.776, 1.482, 0.177, 3.276, 0.218, iron);
-    k.box(side * 0.528, 1.052, 1.658, 0.158, 1.596, 0.193, black);
-    k.box(side * 0.523, 0.277, 2.57, 0.194, 0.137, 1.797, iron);
   }
 }
 const black = 0x292e43;
@@ -200,35 +176,61 @@ export function port(s: Scenery) {
     s.flush(621);
     return crane(s, z, i);
   });
-  for (const z of [1184, 1301]) for (const x of [-210, -96]) warehouse(s, x, z, z * 2 + x);
-  for (const z of [1151, 1167, 1218, 1268, 1327, 1373]) stacks(s, -257, z, 2, 4, z);
-  for (const z of [1036, 1052, 1072, 1093]) stacks(s, -249, z, 3, 4, 2 * z);
-  for (const z of [1142, 1171, 1223, 1261, 1319, 1346]) stacks(s, -314, z, 2, 4, 3 * z);
-  for (const z of [1153, 1226, 1257, 1330]) stacks(s, -181, z, 1, 3, z + 67);
+  for (const [x, n, weight, rows] of [
+    [-257, 2, 1, [1151, 1167, 1218]],
+    [-257, 2, 1, [1276, 1327, 1373]],
+    [-249, 3, 2, [1036, 1052, 1072, 1093]],
+    [-314, 2, 3, [1142, 1171, 1223]],
+    [-314, 2, 3, [1261, 1319, 1346]],
+  ] as const) {
+    for (const z of rows) stacks(s, x, z, n, 4, z * weight);
+    s.flush(489);
+  }
+  for (const z of [1153, 1226, 1257, 1332]) stacks(s, -181, z, 1, 3, z + 67);
+  s.flush(489);
   for (let j = 0; j < 20; j++) {
     const z = 1012 + j * 19.051;
+    if ([1118, 1196, 1287].some((c) => Math.abs(z - c) < 16)) continue;
     k.box(-337, 0.075, z, 0.817, 0.28, 6.593, straw);
     for (let q = -2; q < 3; q++) k.flat(-337, 0.226, z + q * 1.313, 0.827, 0.683, black);
+    s.city.solid(-339.161, z, 1.069, 1.066, 0.888);
     k.post(-339.161, 0.06, z, 0.457, 0.679, iron, Fx.paint, 8);
     k.post(-339.161, 0.721, z, 0.614, 0.156, straw, Fx.paint, 10);
   }
+  s.flush(441);
   for (const [x, z, angle] of [
     [-306, 1205, -0.648],
-    [-302, 1303, 1.174],
+    [-304, 1303, 1.174],
     [-256, 1197, -0.974],
-    [-327, 1149, 0.17],
+    [-321.442, 1151.132, 0.17],
     [-172, 1273, -0.751],
   ]) {
     k.local(x, 0, z, angle, () => forklift(k));
-    s.city.solid(x, z, 2.272, 2.689, 2.85);
-    k.local(x + 2.262, 0, z - 1.214, angle + 1.487, () => person(k, x + z, "serve"));
+    const sn = Math.sin(angle),
+      cs = Math.cos(angle);
+    for (const [offset, w, h] of [
+      [-0.752, 1.942, 2.951],
+      [0.742, 1.933, 3.396],
+      [2.397, 1.36, 0.395],
+    ]) {
+      const span = offset > 2 ? 2.157 : 1.518;
+      s.city.solid(
+        x + sn * offset,
+        z + cs * offset,
+        Math.abs(sn) * span + Math.abs(cs) * w,
+        Math.abs(cs) * span + Math.abs(sn) * w,
+        h,
+      );
+    }
+    s.city.solid(x + 2.262, z - 1.214, 0.546, 0.546, 1.943);
+    k.local(x + 2.262, 0, z - 1.214, angle + 1.487, () => person(k, x + z, "serve", false, "crew"));
     for (const u of [4.119, 5.429]) {
       k.box(x - u, 0.656, z, 1.249, 1.342, 1.247, wood, Fx.siding);
       for (const i of [-0.364, 0.364]) k.box(x - u + i, 0.656, z, 0.082, 1.346, 1.313, iron);
     }
     s.city.solid(x - 4.771, z, 2.57, 1.258, 1.481);
+    s.flush(328);
   }
-  s.flush(489);
   roadGate(s, -152, 1102, Math.PI, 0);
   roadGate(s, -284, 1144, Math.PI, 2);
   roadGate(s, -152, 557, Math.PI, 0);

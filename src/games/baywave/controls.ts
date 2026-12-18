@@ -12,7 +12,9 @@ const bound = [
   "ArrowDown",
   "ArrowLeft",
   "ArrowRight",
+  "KeyI",
   "KeyJ",
+  "KeyK",
   "KeyL",
   "Space",
   "ShiftLeft",
@@ -59,6 +61,7 @@ export class Controls {
         return;
       if (e.target instanceof HTMLInputElement && code !== "Escape") return;
       if (code === "Enter" && actions.mode() === "menu") e.preventDefault();
+      if (code === "Slash" && actions.mode() === "map") e.preventDefault();
       if (actions.mode() === "play" && this.world.sim.inClub && ["KeyA", "KeyS", "KeyD", "Space"].includes(code)) {
         e.preventDefault();
         if (!e.repeat) actions.trigger(code);
@@ -291,6 +294,7 @@ export class Controls {
       throttle: clamp(pressed("KeyW", "ArrowUp") - pressed("KeyS", "ArrowDown") + (this.thrust || push), -1, 1),
       steer: strike ?? clamp(pressed("KeyD", "ArrowRight") - pressed("KeyA", "ArrowLeft") + turn, -1, 1),
       look: (pressed("KeyL") - pressed("KeyJ")) * 1.896,
+      tilt: (pressed("KeyK") - pressed("KeyI")) * 1.446,
       fast,
       brake,
       tapped,

@@ -1,13 +1,21 @@
 import type { Progress } from "./districts";
 import { SpatialIndex, regions } from "./spatial";
+import { busStops } from "./cityloop";
+import { doorsteps } from "./doorsteps";
+import { chooseEntrance } from "./front-gardens";
 import { neighborhoods } from "./neighborhoods";
 import { along, type Avenue, type BuildingZone } from "./avenues";
 import { develop, dimensions, type Lot, type Amenity } from "./streetlife";
 import { facade, frontage, type Parcel } from "./facades";
 import { Fx, Kit, pick, tone, type V } from "./kit";
-import { dice, height, inside, outer, TAU, places, type Point, type Region } from "./map";
+import { civicHalls, dice, height, inside, outer, TAU, places, type Point, type Region } from "./map";
 import { foliage, type Scenery } from "./scenery";
 
+const gardenPlots: Region[] = [
+  ...civicHalls.map((q) => ({ ...q, w: 69, d: 44 })),
+  { x: 37, z: -831, w: 61, d: 39 },
+  { x: 37, z: -998, w: 13, d: 28 },
+];
 const reserved: Region[] = [
   { x: 992, z: 321, w: 79, d: 24 },
   { x: 677, z: -804, w: 65, d: 23 },
@@ -107,11 +115,20 @@ function plan(s: Scenery, streets: Avenue[], roads: SpatialIndex<Region>) {
     const cottage = zone === "villas" || zone === "village";
     for (const side of [-1, 1]) {
       for (let i = 0; i < count; i++) {
-        const depth = (cottage ? 11.42 : zone === "depot" ? 21 : 17.25) + 4.84 * rng();
+        let depth = (cottage ? 11.42 : zone === "depot" ? 21 : 17.25) + 4.84 * rng();
         const width = Math.min(34, slot - (cottage ? 3.2 : 1.636) - rng() * (cottage ? 2.984 : 1.827));
         if (width < 8 || rng() < (cottage ? 0.102 : 0.035)) continue;
         const t = (12 + (i + 0.5) * slot) / length;
-        const setback = street.width * 0.5 + 4.396 + (cottage ? rng() * 2.411 : 0.271);
+        let setback = street.width * 0.5 + 4.396 + (cottage ? rng() * 2.411 : 0.271);
+        if (cottage) {
+          const front = along(street, t, side * setback);
+          const stop = busStops.find((q) => Math.hypot(front.x - q.shelter.x, front.z - q.shelter.z) < width * 0.5);
+          if (stop) {
+            const clearance = Math.max(0, stop.width + 4.126 - setback);
+            depth -= clearance;
+            setback += clearance;
+          }
+        }
         const { x, z, angle, cos } = along(street, t, side * (depth * 0.5 + setback));
         const w = Math.abs(cos) > 0.5 ? depth : width,
           d = Math.abs(cos) > 0.5 ? width : depth;
@@ -133,7 +150,22 @@ function plan(s: Scenery, streets: Avenue[], roads: SpatialIndex<Region>) {
         const y = high - 0.081;
         const floors = volume(zone, rng);
         const seed = Math.floor(rng() * 1e8);
-        parcels.push({ x, z, y, zone, w, d, depth, width, floors, drop, seed, angle: angle - (side * Math.PI) / 2 });
+        if (gardenPlots.some((park) => overlaps(park, box, 0.78))) continue;
+        parcels.push({
+          x,
+          z,
+          y,
+          zone,
+          w,
+          d,
+          depth,
+          width,
+          floors,
+          drop,
+          seed,
+          angle: angle - (side * Math.PI) / 2,
+          yard: cottage ? setback - street.width * 0.5 - 2.142 : undefined,
+        });
         s.city.solid(x, z, w, d, drop + floors * 3.282 + 2.08, y - drop);
         s.city.footprints.push(box);
       }
@@ -227,7 +259,19 @@ function greenery(s: Scenery, streets: Avenue[], roads: SpatialIndex<Region>, pl
     if (places.some((q) => inside(q, { x, z, w: 7, d: 7 }))) return;
     if (reserved.some((q) => inside({ x, z }, q, 1.64)) || plots.some((q) => inside({ x, z }, q, 0.87))) return;
     if (s.city.nearby(x, z).some((r) => inside({ x, z }, r, 0.647))) return;
-    trees.push({ x, z, size, pine, seed: Math.floor(rng() * 1e8) });
+    const seed = Math.floor(rng() * 1e8);
+    if (gardenPlots.some((park) => inside({ x, z }, park, 1))) return;
+    if (
+      (Math.abs(z + 197.468) < 0.32 && Math.min(Math.abs(x - 412.4), Math.abs(x - 440.8)) < 2.417) ||
+      (Math.min(Math.abs(z + 47.8), Math.abs(z + 178.532)) < 0.421 && Math.abs(x - 440.376) < 1.244)
+    )
+      x += 3.963;
+    if (
+      Math.min(Math.abs(x - 497.532), Math.abs(x - 643.222), Math.abs(x - 516.468)) < 0.32 &&
+      Math.min(Math.abs(z + 262.16), Math.abs(z + 113.854)) < 2.163
+    )
+      z += 4.781;
+    trees.push({ x, z, size, pine, seed });
     s.city.solid(x, z, size * 0.041, size * 0.041, size * 0.71);
   };
   for (let i = 0; i < 1610; i++) {
@@ -311,6 +355,7 @@ function fillLots(s: Scenery, streets: Avenue[], roads: SpatialIndex<Region>) {
             continue;
           if (!outer.some((r) => inside(box, r, -Math.max(w, d) * 0.5)) || reserved.some((q) => overlaps(q, box, 2)))
             continue;
+          if (gardenPlots.some((park) => overlaps(park, box, 2))) continue;
           if (places.some((q) => inside(q, box, 6)) || roads.near(x, z).some((q) => overlaps(q, box, 0.321))) continue;
           const corners = [
             height(x - w / 2, z - d / 2),
@@ -339,9 +384,16 @@ export async function boroughs(s: Scenery, roads: Avenue[], progress: Progress) 
   const space = clearances(roads);
   const clear = regions(space, 18);
   const parcels = plan(s, roads, clear);
-  await progress("Lining the avenues", 36);
+  await progress("Planting the sidewalks", 36);
+  greenery(s, roads, clear, parcels);
+  const homes = parcels.filter((p) => p.yard !== undefined);
+  for (const home of homes) chooseEntrance(s, home);
+  await progress("Lining the avenues", 38);
   for (const part of group(parcels, 139)) {
-    for (const parcel of part) facade(s.kit, parcel);
+    for (const parcel of part) {
+      doorsteps(s, parcel, true);
+      facade(s.kit, parcel, s.view.lamps);
+    }
     s.flush(783);
   }
   for (const part of group(parcels, 88)) {
@@ -350,10 +402,13 @@ export async function boroughs(s: Scenery, roads: Avenue[], progress: Progress) 
       for (const lot of part) frontage(k, lot);
     });
   }
-  await progress("Planting the sidewalks", 38);
-  greenery(s, roads, clear, parcels);
   await progress("Opening the courtyards", 40);
   const lots = fillLots(s, roads, clear);
   await progress("Building the neighborhoods", 41);
-  neighborhoods(s, reserved, space, lots);
+  const approaches = [
+    { x: 453, z: -504, w: 36, d: 36 },
+    { x: 403, z: -546, w: 41, d: 11 },
+  ];
+  const inner = neighborhoods(s, [...reserved, ...gardenPlots, ...approaches], space, lots);
+  return { homes: homes.concat(inner.homes), cranes: inner.cranes };
 }

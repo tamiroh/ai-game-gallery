@@ -30,6 +30,7 @@ export class Planting {
     transform.setPosition(x, y, z);
     if (!this.cells.has(key)) this.cells.set(key, { id, locations: [] });
     this.cells.get(key)!.locations.push(transform);
+    this.s.city.canopies.push({ x, z, radius: width * 1.49, hue: id });
     this.s.city.solid(x, z, 0.414 * width, 0.411 * width, size);
     if (this.s.ground.at({ x, z }) !== "grass") {
       k.flat(x, y + 0.041, z, 1.28, 1.284, 0x554f41, Fx.stone);

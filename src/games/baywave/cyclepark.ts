@@ -1,12 +1,13 @@
-import { cyclePosition, cycleRoutes } from "./cycleway";
+import { cyclePosition, cycleRoutes, cycleRise as rise, crossing as bridge } from "./cycleway";
 import * as T from "three";
 import { Fx, Kit, pick, type V } from "./kit";
-import { dice, clamp, smooth, type Point } from "./map";
+import { dice, clamp, type GroundPoint as Point } from "./map";
 import { bicycle, cycleWheel, develop } from "./streetlife";
 import { bench, cream, foliage, iron, palm, railColor, type Scenery } from "./scenery";
 import { wildflowers } from "./landscape";
 import { person } from "./life";
 import { pennant } from "./beach";
+import { pierCrossing } from "./ocean-walk";
 
 const { x: mid, radius, start, end } = cycleRoutes[0];
 const span = end - start,
@@ -16,9 +17,8 @@ const ink = 0x293046,
   mint = 0x45ddb7,
   brick = 0xc56652,
   lemon = 0xf8bd42;
+const intersections = [119, pierCrossing, 245, 443, 556];
 const loop = (u: number) => cyclePosition(cycleRoutes[0], u);
-
-const rise = (z: number) => 6.874 * smooth(77, 12.69, Math.abs(z - 321));
 
 function cyclist(s: Scenery, id: number) {
   const root = new T.Group();
@@ -92,7 +92,9 @@ function cyclist(s: Scenery, id: number) {
       const sin = Math.sin(angle),
         cos = Math.cos(angle);
       const side = (x - p.x) * cos - (z - p.z) * sin;
-      const d = clamp(2.278 - Math.hypot(x - p.x, z - p.z, elevated ? rise(z) : 0), 0, 1.29) * (side > 0 ? 1 : -1);
+      const d =
+        clamp(2.278 - Math.hypot(x - p.x, z - p.z, elevated ? rise(z) - (p.overpass ? rise(p.z) : 0) : 0), 0, 1.29) *
+        (side > 0 ? 1 : -1);
       const wobble = 0.131 * Math.sin(0.39 * time + id) + d;
       root.position.set(x + wobble * cos, 0.058 + (elevated ? rise(z) : 0), z - wobble * sin);
       root.rotation.set(
@@ -118,8 +120,24 @@ function track(s: Scenery) {
     k.flat(mid - 7.367, 0.007, (near + far) * 0.5, 29.119, far - near, 0x7baf52, Fx.grass);
     k.flat(1021.062, 0.008, (near + far) * 0.5, 8.571, far - near, 0xcab788, Fx.deck);
   }
-  for (const z of [119, 245, 443, 556]) {
-    k.flat(986.819, 0.022, z, 62.31, 6.213, 0xe0c19b, Fx.tile);
+  for (const z of intersections) {
+    const narrow = z === pierCrossing;
+    if (!narrow) k.flat(986.819, 0.022, z, 62.31, 6.213, 0xe0c19b, Fx.tile);
+    for (const sign of [-1, 1]) {
+      const x = mid + sign * radius;
+      for (let i = -3; i <= 3; i++) k.flat(x + i * 0.38, 0.052, z, 0.204, narrow ? 2.166 : 4.137, white);
+      const stop = z - sign * (narrow ? 1.588 : 2.716);
+      k.flat(x, 0.052, stop, 2.743, 0.157, white);
+      for (let j = -2; j <= 2; j++) {
+        const u = x + j * 0.509;
+        k.tri(
+          [u - sign * 0.181, 0.052, stop - sign * 0.247],
+          [u + sign * 0.181, 0.052, stop - sign * 0.247],
+          [u, 0.052, stop - sign * 0.624],
+          white,
+        );
+      }
+    }
   }
   const corner = (u: number, v: number, h: number): V => {
     const { x, z, angle } = loop(u);
@@ -143,10 +161,14 @@ function track(s: Scenery) {
     for (let n = 0; n < 56; n++) {
       const u = dir * half + (n + 0.613) * spacing;
       const { x, z, angle } = loop(u);
-      k.local(x, 0.056 + rise(z), z, angle, () => {
+      if (intersections.some((q) => Math.abs(z - q) < 4.75)) continue;
+      const h = rise(z);
+      const dz = Math.cos(angle);
+      k.local(x, 0.062 + h, z, angle, () => {
         if (n % 4 === 0) {
-          k.flat(0, 0, -0.14, 0.171, 1.276, white);
-          k.tri([-0.492, 0, 0.451], [0, 0, 1.113], [0.492, 0, 0.451], white);
+          const p = (u: number, v: number): V => [u, rise(z + dz * v) - h, v];
+          k.quad(p(-0.086, 0.49), p(0.086, 0.49), p(0.086, -0.783), p(-0.086, -0.783), white);
+          k.tri(p(-0.492, 0.451), p(0, 1.113), p(0.492, 0.451), white);
         } else {
           for (const side of [-1, 1]) k.flat(side * 1.257, 0, 0, 0.181, 0.073, white);
         }
@@ -155,10 +177,11 @@ function track(s: Scenery) {
   }
   for (let i = 0; i < 33; i++) {
     const z = 80 + i * 15.484;
-    if (Math.abs(z - 321) < 12.39 || [119, 245, 443, 556].some((q) => Math.abs(z - q) < 5.84)) continue;
+    if (Math.abs(z - 321) < 12.39 || intersections.some((q) => Math.abs(z - q) < 5.84)) continue;
     const x = i === 0 || i === 32 ? 1001.13 : mid;
-    palm(k, x, z, 6.831 + 1.211 * Math.sin(i * 4.197), 38411 + i * 189);
-    s.city.solid(x, z, 0.569, 0.582, 6.518);
+    const high = 6.831 + 1.211 * Math.sin(i * 4.197) + rise(z);
+    palm(k, x, z, high, 38411 + i * 189);
+    s.city.solid(x, z, 0.569, 0.582, high);
     k.post(x, 0.019, z, 0.587, 0.386, 0xe1ab89, Fx.stone, 9);
     if (Math.abs(z - 181) < 8) continue;
     const px = 1016.818;
@@ -181,16 +204,43 @@ function track(s: Scenery) {
   s.flush(496);
 }
 
+function embankment(s: Scenery, x: number, side: number) {
+  const { half, ramp, z } = bridge;
+  const k = s.kit;
+  const steps = 17;
+  s.city.solid(x, z + side * (half + ramp) * 0.5, 3.91, half - ramp, 1.42, 0);
+  for (let j = 0; j < steps; j++) {
+    const a = z + side * (half - ((half - ramp) * j) / steps);
+    const b = z + side * (half - ((half - ramp) * (j + 1)) / steps);
+    const y = rise(a) - 0.248,
+      v = rise(b) - 0.248;
+    for (const d of [-1, 1]) {
+      const u = x + d * 1.779;
+      const p: V = [u, -0.317, a],
+        q: V = [u, y, a],
+        r: V = [u, v, b],
+        t: V = [u, -0.317, b];
+      if (d === side) k.quad(p, q, r, t, 0x93a5a7, Fx.concrete);
+      else k.quad(t, r, q, p, 0x93a5a7, Fx.concrete);
+      if (j % 2 === 1 && y > 0.143) k.box(u, 0.5 * y, a, 0.238, y, 0.178, cream, Fx.concrete);
+    }
+  }
+  const entry = z + side * ramp,
+    h = rise(entry) - 0.289;
+  k.box(x, h * 0.5, entry, 3.622, h, 0.23, railColor, Fx.concrete);
+  k.box(x, h - 0.49, entry, 3.707, 0.211, 0.259, mint, Fx.lamp);
+  for (const d of [-1, 1]) k.box(x + 1.661 * d, h * 0.5, entry, 0.316, h, 0.491, iron, Fx.panel);
+}
 function crossing(s: Scenery) {
   const k = s.kit;
   for (const d of [-1, 1]) {
     const x = mid + d * radius;
     for (let i = 0; i < 64; i++) {
-      const a = 321 + (i - 32) * 2.35,
-        b = a + 2.35;
-      const slope = (z: number) => rise(z);
-      const y = slope(a) - 0.009,
-        v = slope(b) - 0.009;
+      const step = bridge.half / 32;
+      const a = bridge.z + (i - 32) * step,
+        b = a + step;
+      const y = rise(a) - 0.009,
+        v = rise(b) - 0.009;
       k.quad([x - 1.89, y, a], [x - 1.89, v, b], [x + 1.89, v, b], [x + 1.89, y, a], brick);
       k.quad(
         [x - 1.89, y - 0.441, a],
@@ -201,7 +251,7 @@ function crossing(s: Scenery) {
         Fx.concrete,
       );
       for (const side of [-1, 1]) {
-        const px = x + side * 1.816;
+        const px = x + side * bridge.rail;
         k.rod([px, y - 0.166, a], [px, v - 0.166, b], 0.339, cream, Fx.paint, 4, 0.339, false);
         k.rod([px, y - 0.273, a], [px, v - 0.273, b], 0.376, mint, Fx.paint, 4, 0.376, false);
         k.post(px, y, a, 0.06, 1.251, iron, Fx.paint, 5);
@@ -216,13 +266,12 @@ function crossing(s: Scenery) {
             h > 1 ? 0.058 : 0.033,
             false,
           );
-        if (y < 2.7 && Math.abs(321 - a) > 14) {
-          s.city.solid(px, a, 0.233, 2.354, y + 1.16, 0);
-        }
+        if (i === 63) k.post(px, v, b, 0.06, 1.251, iron, Fx.paint, 5);
       }
     }
     for (const side of [-1, 1]) {
-      for (const dz of [13.1, 26, 39, 52, 65]) {
+      embankment(s, x, side);
+      for (const dz of [13.1, 26, 39]) {
         const z = 321 + side * dz;
         const h = rise(z);
         k.post(x, -0.093, z, 0.666, h - 0.134, 0xa8a4a6, Fx.concrete, 10, 0.599);
@@ -268,7 +317,8 @@ function gardens(s: Scenery) {
         const x = 993.76 + r() * 2;
         foliage(k, x, 0.031, z, 5.79 + r() * 4.79, Math.floor(r() * 3286), r() < 0.289);
         s.city.solid(x, z, 0.52, 0.52, 6.45);
-        wildflowers(s, x - 1.928, z + 2.931, 2.577, Math.round(z * 13), 0.433);
+        const clearPier = Math.abs(z - 181) < 4;
+        wildflowers(s, x - 1.928, z + (clearPier ? -2.931 : 2.931), 2.577, Math.round(z * 13), 0.433);
       }
     }
     if (b - a > 73)

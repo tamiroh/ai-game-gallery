@@ -1,8 +1,13 @@
+import { sights } from "./sights";
+import { pierAt, pierExit } from "./pier-access";
+import { cycleExit } from "./cycleway";
 import { riverPass } from "./eastbank";
 import { Directions } from "./directions";
 import {
   type City,
+  type GroundPoint,
   grid,
+  mappedPath,
   height,
   clamp,
   dist,
@@ -23,7 +28,7 @@ import { platforms } from "./cable";
 import { stations } from "./railway";
 import { platforms as transitStops } from "./transit";
 import { busStops } from "./cityloop";
-import { lift } from "./squares";
+import { lift } from "./sky-deck";
 
 export const boardWheel = { x: 175, z: 107 };
 export const marinaIndex = 2 + stops.length;
@@ -35,7 +40,12 @@ export const transitIndex = busIndex + busStops.length;
 export const firstTransit = places.length + transitIndex;
 export const tours = [
   { name: "Bay Wheel", ...boardWheel, detail: "Board a gondola to see the port from above.", action: "Ride the wheel" },
-  { name: "Sky Deck", ...lift, detail: "Take the lift for a view over the rooftops.", action: "Take the lift" },
+  {
+    name: "Sky Deck",
+    ...lift,
+    detail: "Take the lift, then walk around the observation deck.",
+    action: "Take the lift",
+  },
   ...stops.map((x, i) => ({
     x,
     z: rail,
@@ -60,7 +70,8 @@ export const tours = [
   ...transitStops,
 ];
 export const shopIndex = places.length + tours.length;
-export const destinations = [...places, ...tours, ...venues];
+export const sightIndex = shopIndex + venues.length;
+export const destinations = [...places, ...tours, ...venues, ...sights];
 export const mapPin = destinations.length;
 export class Channels {
   private map?: Uint8Array;
@@ -185,11 +196,14 @@ export class Guide {
       }
     }
     for (const lane of city.promenades) {
-      const [a, b] = lane.points;
-      if (a.x < 2816 && b.x < 2816) continue;
-      const n = Math.ceil(lane.length / spacing),
-        w = Math.max(2.14, lane.width * 1.27);
-      for (let i = 0; i <= n; i++) mark({ x: mix(a.x, b.x, i / n), z: mix(a.z, b.z, i / n), w, d: w }, 11);
+      if (!mappedPath(lane)) continue;
+      const w = Math.max(2.14, lane.width * 1.27);
+      for (let j = 1; j < lane.points.length; j++) {
+        const a = lane.points[j - 1],
+          b = lane.points[j];
+        const n = Math.ceil(dist(a, b) / spacing);
+        for (let i = 0; i <= n; i++) mark({ x: mix(a.x, b.x, i / n), z: mix(a.z, b.z, i / n), w, d: w }, 11);
+      }
     }
     for (const r of city.obstacles) if (r.bottom <= height(r.x, r.z) + 1.7) mark(r, 0, 1.2);
     const start = this.nearest(spawn, this.cost);
@@ -234,10 +248,10 @@ export class Guide {
     return -1;
   }
   taxi(id: number) {
-    if (!places[id]) return;
+    const goal = places[id] ?? sights[id - sightIndex];
+    if (!goal) return;
     const cached = this.ranks.get(id);
     if (cached) return cached;
-    const goal = places[id];
     const approach = goal.arrival ?? 0;
     const dx = -Math.sin(approach),
       dz = Math.cos(approach);
@@ -291,13 +305,16 @@ export class Guide {
     const n = this.nearest(p, this.cost);
     if (n >= 0) return point(n);
   }
-  find(from: Point, to: Point, afloat = false, flying = false): Point[] {
+  find(from: GroundPoint, to: Point, afloat = false, flying = false): Point[] {
     if (flying) {
       const pad = helipads[nearestPad(to).id];
       const waypoint = { x: pad.px, z: pad.pz };
       return dist(to, pad) < 1 ? [from, waypoint] : [from, waypoint, ...this.path(pad, to, this.cost)];
     }
     if (!afloat) {
+      if (from.overpass) return [{ ...from }, ...this.path(cycleExit(from, to), to, this.cost)];
+      const pier = pierAt(from);
+      if (pier) return [{ ...from }, ...pierExit(pier, from), ...this.path(marinas[pier.i], to, this.cost)];
       const crossing = from.under ? riverPass(from.x, from.z) : undefined;
       if (crossing !== undefined) {
         const exit = { x: from.x < 2162 ? 2120 : 2204, z: crossing + (to.z >= crossing ? 14 : -14) };
@@ -382,7 +399,7 @@ export class Route {
   afloat = false;
   flying = false;
   target = -1;
-  path: Point[] = [];
+  path: GroundPoint[] = [];
   meters = 0;
   pin?: Point;
   private anchor = { x: 0, z: 0 };
@@ -395,12 +412,13 @@ export class Route {
     this.time = -10;
     this.step(p, 0, true);
   }
-  step(p: Point, t: number, force = false) {
+  step(p: GroundPoint, t: number, force = false) {
     if (this.target < 0) {
       this.path = [];
       this.meters = 0;
       return;
     }
+    if (!!this.path[0]?.overpass !== !!p.overpass) force = true;
     if (!this.flying && !force && t - this.time > 0.227 && dist(p, this.origin) > (this.meters < 186 ? 0.36 : 2.12)) {
       const a = this.anchor,
         b = this.path[1];

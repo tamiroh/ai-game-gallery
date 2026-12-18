@@ -1,9 +1,10 @@
 import * as T from "three";
+import { narrowPrints, townPrint } from "./wall-prints";
 import { shopNames } from "./prints";
 import { dice, TAU } from "./map";
 import { pick } from "./kit";
 
-export const roomRows = 16;
+export const roomRows = 21;
 const rooms = roomRows * 8;
 const width = 384;
 const colors = ["#ef5744", "#95cad6", "#f8d067", "#34857a", "#f68683", "#f2ca9e", "#60a5c9", "#6b4263", "#ebf0e4"];
@@ -458,7 +459,9 @@ export function interiors() {
           text(["APPLE", "CITRUS", "LIME", "PEACH"][i], x + 56, 197, 62, 14, ink);
         } else bouquet(x + 52, 253, 129 + 49 * r(), true);
       }
-    } else if ([9, 20, 23].includes(id)) {
+    } else if (id === 23) {
+      for (let i = 0; i < 3; i++) vanity(94 + i * 162, i);
+    } else if ([9, 20].includes(id)) {
       for (let i = 0; i < 3; i++) {
         const u = 91 + i * 161;
         if (id === 9) {
@@ -528,6 +531,251 @@ export function interiors() {
       text(title, 255, 70, 162, 34, fg, "italic 900");
       text(sub, 255, 95, 165, 12, paper);
     }
+  };
+  const vanity = (x: number, j: number) => {
+    const accent = ["#e65364", "#4bbfb6", "#fbaf4e"][j];
+    box(x - 73, 39, 146, 149, brass, 41);
+    box(x - 67, 45, 134, 139, gradient(x, 46, 0, 116, ["#9fe0ec", "#415579", "#c67c73"]), 36);
+    for (const d of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        oval(x + 58 * d, 81 + 18 * i, 5.2, 5.2, paper);
+        glow(x + 58 * d, 81 + 18 * i, 17, "#ffd4917d");
+      }
+      box(x + d * 55 - 4, 185, 8, 71, wood);
+      box(x + d * 53 - 8, 211, 16, 27, ink, 4);
+    }
+    line(x - 41, 107, x + 8, 57, 2, "#ffffff6f");
+    line(x - 43, 123, x + 17, 64, 4, "#ffffff43");
+    box(x - 74, 173, 148, 13, "#4e304a");
+    box(x - 72, 172, 144, 4, paper);
+    for (let j = 0; j < 3; j++) {
+      const u = x - 57 + j * 13;
+      box(u, 153 + j * 2, 9, 20 - j * 2, j === 1 ? ink : accent, 2);
+      box(u + 2, 149 + j * 2, 5, 5, paper);
+    }
+    box(x - 7, 194, 14, 53, brass);
+    oval(x, 246, 36, 7, ink);
+    box(x - 36, 161, 72, 51, ink, 13);
+    box(x - 33, 166, 66, 41, accent, 11);
+    for (let j = 0; j < 7; j++) box(x - 25 + j * 8, 171, 2, 29, "#2b1c2e46");
+    box(x - 24, 149, 48, 17, ink, 6);
+    box(x - 21, 151, 42, 12, accent, 5);
+    box(x - 45, 201, 90, 13, ink, 5);
+  };
+  const feature = (id: number) => {
+    const [title, sub, bg, fg] = shopNames[id];
+    const placard = (x: number, y: number, w: number, a: string, b: string) => {
+      for (const d of [-1, 1]) line(x + d * w * 0.377, 0, x + d * w * 0.377, y + 4, 2, brass);
+      box(x - w / 2 - 3, y - 3, w + 6, 67, ink, 6);
+      box(x - w / 2, y, w, 61, bg, 4);
+      text(a, x, y + 22, w - 13, 29, fg, "italic 900");
+      text(b.toUpperCase(), x, y + 47, w - 14, 11, fg);
+    };
+    if (food.includes(id)) {
+      const sweet = id === 1 || id === 2 || id === 6;
+      const t =
+        id === 11 ? "NOODLES" : id === 7 ? "FRESH" : id === 2 ? "HOUSE BLEND" : id === 1 ? "MOCHI" : "BAKED DAILY";
+      placard(118, 43, 179, t, sub);
+      board(280, 56, 192, 95, "Menu");
+      counter(6, 192, 501, wood);
+      for (let j = 0; j < 6; j++) {
+        const x = 39 + j * 81;
+        if (sweet && j % 2 === 0) {
+          box(x - 25, 150, 50, 39, "#eee1bc", 7);
+          box(x - 22, 156, 44, 25, bg);
+          oval(x + 27, 170, 10, 12, paper);
+          oval(x + 27, 170, 6, 8, wood);
+          text(title, x, 168, 39, 10, fg);
+          oval(x, 151, 22, 4, "#773424");
+          oval(x - 6, 151, 9, 2, paper);
+        } else dish(x, 188, 61, sweet);
+      }
+      box(9, 204, 495, 9, brass);
+      for (let j = 0; j < 6; j++) {
+        box(19 + j * 81, 210, 41, 14, paper);
+        box(23 + j * 81, 214, 28, 2, ink);
+        box(23 + j * 81, 218, 17, 2, ink);
+      }
+    } else if (id === 23) {
+      placard(251, 22, 194, "STYLE", "Hair & beauty");
+      for (const x of [38, 320]) cabinet(x, 108, 153, 146, 3, 3);
+      bouquet(256, 247, 129, true);
+    } else if (id === 4 || id === 16) {
+      const color = id === 4 ? rose : "#71e4ff";
+      for (let j = 0; j < 2; j++) {
+        const x = 62 + 351 * j;
+        box(x - 48, 39, 96, 218, ink, 4);
+        for (const [v, n] of [
+          [79, 24],
+          [139, 28],
+          [209, 36],
+        ]) {
+          oval(x, v, n, n, "#645a6f");
+          oval(x, v, n - 4, n - 4, ink);
+          oval(x, v, n * 0.418, n * 0.418, color);
+          oval(x, v, n * 0.27, n * 0.27, "#3d2d40");
+        }
+      }
+      placard(237, 18, 162, id === 4 ? "SIDE A" : "STEREO", sub);
+      box(103, 207, 271, 49, wood);
+      box(112, 186, 253, 34, "#382942", 5);
+      for (let i = 0; i < 27; i++) box(121 + i * 9, 194, 5, 11 * Math.sin(i) ** 2 + 4, color);
+      for (let j = 0; j < 2; j++) {
+        const x = 173 + 126 * j;
+        oval(x, 150, 53, 49, "#0e1730");
+        for (let i = 0; i < 4; i++) {
+          c.strokeStyle = "#6b506c";
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.ellipse(x, 150, 31 + i * 5, 28 + i * 5, 0, 0, TAU);
+          c.stroke();
+        }
+        oval(x, 150, 21, 19, j ? brass : color);
+        oval(x, 150, 4, 4, ink);
+      }
+    } else if (id === 12 || id === 0) {
+      const dark = id === 12;
+      placard(335, 31, 203, dark ? "SERVICE" : "OPEN WATER", sub);
+      for (let j = 0; j < 3; j++) {
+        const x = 103 + j * 144,
+          y = 176;
+        const color = [rose, brass, "#61daca"][j];
+        c.strokeStyle = dark ? ink : color;
+        c.lineWidth = 34;
+        c.beginPath();
+        c.arc(x, y, 53, 0, TAU);
+        c.stroke();
+        for (let k = 0; k < (dark ? 7 : 4); k++) {
+          c.save();
+          c.translate(x, y);
+          c.rotate((k * TAU) / (dark ? 7 : 4));
+          box(-11, dark ? -48 : -71, 22, dark ? 48 : 37, dark ? "#938697" : paper, 3);
+          c.restore();
+        }
+        if (dark) {
+          oval(x, y, 21, 21, color);
+          oval(x, y, 8, 8, ink);
+        }
+      }
+      box(16, 244, 474, 12, wood);
+    } else if (id === 14 || id === 17) {
+      for (let i = 0; i < 4; i++) {
+        const x = 71 + i * 124,
+          y = i % 2 ? 225 : 164;
+        box(x - 54, y, 109, 111, wood);
+        box(x - 56, y - 3, 113, 6, brass);
+        bouquet(x, y, 119 + i * 5, id === 17);
+        for (let j = 0; j < 4; j++) box(x - 51, y + 11 + 19 * j, 104, 4, "#211a2d75");
+      }
+    } else if ([8, 13, 20].includes(id)) {
+      for (let j = 0; j < 3; j++) {
+        const x = 21 + j * 161,
+          y = 69 + (j % 2) * 49;
+        cabinet(x, y, 145, 254 - y, 4, id === 8 ? 3 : id === 13 ? 1 : 4);
+        box(x - 2, y - 21, 149, 23, bg);
+        text(j === 1 ? "THIS WEEK" : j ? "FAVORITES" : "NEW IN", x + 71, y - 9, 125, 14, fg);
+      }
+      for (let j = 0; j < 2; j++) pendant(138 + j * 209, 33, brass, 0.737);
+    } else if (id === 3 || id === 19 || id === 15) {
+      const neon = [rose, "#72ffff", brass];
+      for (let j = 0; j < 3; j++) {
+        const x = 12 + j * 165;
+        box(x, 49, 156, 210, "#302344", 9);
+        display(x + 7, 82, 142, 88, ["01", "02", "03"][j], neon[j], true);
+        box(x, 181, 156, 22, ink);
+        box(x, 184, 156, 5, neon[j]);
+        oval(x + 36, 174, 7, 8, rose);
+        for (let i = 0; i < 4; i++) oval(x + 78 + i * 17, 177, 6, 3, neon[i % 3]);
+        text(id === 15 ? "SONGS" : "BAYWAVE", x + 78, 66, 116, 19, paper);
+      }
+    } else if (id === 9 || id === 10) {
+      placard(244, 41, 243, id === 10 ? "FILM LAB" : "FOCUS", sub);
+      for (let j = 0; j < 4; j++) {
+        const x = 67 + j * 125,
+          y = 170 + (j % 2) * 23;
+        box(x - 54, y, 107, 105, bg);
+        if (id === 10) {
+          box(x - 42, y - 39, 84, 39, ink, 8);
+          box(x - 22, y - 49, 37, 12, paper);
+          oval(x, y - 21, 24, 24, brass);
+          oval(x, y - 21, 20, 20, ink);
+          oval(x + 6, y - 27, 6, 6, "#bbf3ff");
+        } else {
+          line(x - 26, y - 23, x + 26, y - 23, 5, ink);
+          for (const d of [-1, 1]) {
+            oval(x + d * 22, y - 22, 23, 15, ink);
+            oval(x + d * 22, y - 22, 18, 11, j % 2 ? "#9fdeff" : "#ffc272");
+          }
+        }
+        text(title, x, y + 23, 79, 23, fg);
+      }
+    } else {
+      const film = ["HORIZON", "STARLIGHT", "AFTER 9"];
+      for (let j = 0; j < 3; j++) {
+        const x = 16 + j * 165;
+        line(x + 72, 0, x + 72, 52, 3, ink);
+        poster(x, 47, 145, 188, film[j], [bg, "#183e68", "#b34f4b"][j], [fg, brass, paper][j]);
+        box(x - 1, 31, 146, 6, paper);
+      }
+    }
+  };
+  const patron = (id: number) => {
+    const skin = ["#ffc49b", "#be714d", "#ffd5af", "#8e5139", "#ffbd94", "#d5895b", "#b77446", "#ffcb97"][id];
+    const hair = ["#342136", "#1f1c2e", "#9f5033", "#3d2833", "#634158", "#452635", "#251c30", "#542b2e"][id];
+    const coat = colors[id];
+    const cap = id === 0 || id === 3 || id === 7;
+    const right = id % 2 ? 1 : -1;
+    c.save();
+    c.translate([123, 199, 326, 372, 244, 156, 283, 406][id], 238);
+    c.scale(right, 1);
+    oval(0, 5, 41, 7, "#181d3340");
+    for (const d of [-1, 1]) {
+      box(d * 9 - 7, -48, 14, 53, ink, 6);
+      box(d * 9 - 6, -7, 16, 10, paper, 4);
+    }
+    if (id === 4 || id === 2 || id === 6) box(-26, -132, 41, 74, hair, 13);
+    box(-22, -96, 44, 56, coat, 13);
+    box(-22, -52, 44, 13, coat, 4);
+    box(-6, -106, 14, 18, skin, 4);
+    if (id % 3 === 1) {
+      box(-11, -82, 30, 42, "#904938", 4);
+      for (const x of [-10, 13]) box(x, -94, 4, 24, paper);
+      box(1, -78, 13, 7, paper);
+    } else box(6, -83, 11, 11, brass, 3);
+    line(-17, -81, -19, -60, 14, coat);
+    line(-20, -61, 1, -53, 10, skin);
+    line(14, -79, 24, -64, 13, coat);
+    line(22, -65, 35, id % 2 ? -66 : -80, 9, skin);
+    if (id % 2) {
+      box(33, -83, 14, 18, paper, 3);
+      box(33, -78, 14, 9, rose);
+    } else {
+      box(31, -91, 10, 21, ink, 2);
+      box(32, -90, 6, 15, "#9ed6cf");
+    }
+    box(-22, -137, 48, 44, skin, 15);
+    box(-25, -143, 49, 22, hair, 13);
+    box(-25, -134, 16, 34, hair, 6);
+    box(-10, -134, 11, 19, hair, 3);
+    oval(-10, -107, 5, 6, skin);
+    if (cap) {
+      box(-26, -149, 51, 22, coat, 12);
+      box(-29, -134, 67, 7, coat, 3);
+      box(4, -143, 11, 6, paper);
+    }
+    if (id === 2 || id === 5) oval(-15, -144, 14, 12, hair);
+    oval(13, -112, 2.9, 4, ink);
+    oval(13, -113, 1.1, 1.32, paper);
+    if (id === 1 || id === 4) {
+      c.strokeStyle = ink;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(13, -112, 8, 0, TAU);
+      c.stroke();
+      line(-9, -111, 6, -112, 2, ink);
+    }
+    line(17, -101, 22, -101, 1.6, hair);
+    c.restore();
   };
   const apartment = (n: number, front: boolean) => {
     const work = n >= 4;
@@ -616,18 +864,10 @@ export function interiors() {
       oval(375, 132, 44, 44, brass);
       oval(375, 132, 11, 11, "#452340");
       text("8 TRACK", 169, 92, 294, 99, paper, "italic 900");
-      text("RECORDS", 151, 159, 256, 53, ink, "italic 900");
+      text("RECORDS", 136, 159, 221, 53, ink, "italic 900");
       text("SECOND HAND   •   NEW RELEASES", 149, 215, 266, 20, paper);
     } else if (id < 16) {
-      poster(
-        0,
-        0,
-        512,
-        256,
-        ["SURF CLUB", "SUNSET LIVE", "COFFEE", "HIBIKI", "HIGH TIDE", "CITY LOOP"][id - 10],
-        ["#2393a7", "#d53456", "#b07239", "#17646e", "#3e4579", "#b8432e"][id - 10],
-        id % 2 ? "#ffdc79" : "#ffe699",
-      );
+      townPrint(c, id - 10);
     } else if (id === 16) {
       box(0, 0, 512, 256, gradient(0, 0, 512, 0, ["#03527b", "#229d9f"]));
       for (let i = -4; i < 21; i++) {
@@ -697,15 +937,7 @@ export function interiors() {
       box(0, 0, 512, 256, "#d53244");
       text("SALE", 256, 103, 476, 167, paper, "italic 900");
       text("THIS   WEEK   ONLY", 256, 210, 395, 42, paper);
-    } else {
-      const names = ["FESTIVAL", "CITY FM", "OPEN", "SERVICE", "STUDIO", "GUIDE", "TEA", "LOUNGE"];
-      const name = names[id - 16];
-      box(0, 0, 512, 256, id % 2 ? "#9f4233" : "#2d384e");
-      box(8, 12, 493, 7, brass);
-      box(8, 235, 493, 7, brass);
-      text(name, 254, 95, 464, 111, paper, "italic 900");
-      text("H I B I K I", 256, 184, 318, 46, brass);
-    }
+    } else townPrint(c, id - 10);
   };
   for (let i = 0; i < rooms; i++) {
     c.save();
@@ -726,7 +958,10 @@ export function interiors() {
     else if (i === 93) bouquet(257, 249, 219, true);
     else if (i === 94) bouquet(257, 249, 216);
     else if (i === 95) display(8, 8, 496, 240, "BAYWAVE", "#295983", true);
-    else sticker(i - 96);
+    else if (i < 128) sticker(i - 96);
+    else if (i < 152) feature(i - 128);
+    else if (i < 160) patron(i - 152);
+    else narrowPrints(c, i - 160);
     c.restore();
   }
   const texture = new T.CanvasTexture(sheet);

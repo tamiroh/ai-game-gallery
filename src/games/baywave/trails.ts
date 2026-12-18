@@ -1,5 +1,6 @@
+import { lanternDeck } from "./lantern-pond";
 import * as T from "three";
-import { clamp, dice, dist, height, smooth, type Point } from "./map";
+import { clamp, dice, dist, height, sheltered, smooth, type Point } from "./map";
 import type { View } from "./renderer";
 import type { Simulation } from "./simulation";
 import { waterLevel } from "./water";
@@ -158,7 +159,7 @@ export class Trails {
       side = r() > 0.5 ? 1 : -1;
     const x = p.x + cos * side * (sea ? 0.461 : 0.052);
     const z = p.z + sin * side * (sea ? 0.461 : 0.052);
-    const ground = sea ? waterLevel + this.crest : height(x, z);
+    const ground = sea ? waterLevel + this.crest : lanternDeck(x, z) || height(x, z);
     const y = ground + 0.061 + r() * 0.118;
     const push = 0.474 + (sea ? 5.1 : 3.51) * r() * rate;
     const propulsion = rate * (sea ? 8.1 : 3.21) * r() - 0.22 * speed;
@@ -229,7 +230,7 @@ export class Trails {
     const sin = Math.sin(yaw),
       cos = Math.cos(yaw);
     const soil = s.surface === "sand" && !afloat;
-    const wet = afloat || (s.wet > 0.251 && s.venue < 0) || (soil && s.ground < -1.437);
+    const wet = afloat || (s.wet > 0.251 && !sheltered(p)) || (soil && s.ground < -1.437);
     if (!s.riding) {
       this.tail = undefined;
       if (soil && moved) {

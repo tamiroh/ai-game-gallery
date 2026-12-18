@@ -1,9 +1,21 @@
+import { bower } from "./wedding-peal";
+import { nearLoop, loopHeight } from "./coral-path";
+import { atDiner } from "./soda-sites";
+import { coastalShelter } from "./coast-walk";
+import { shelteredSquare } from "./square-sites";
+import { hotelDoor, inPrism } from "./prism-plan";
+import { deckSlope, lanternPond } from "./lantern-pond";
+import { pierAt, pierHeight, marinas } from "./pier-access";
+import { workshops, workshopAt, workshopWalls, type Workshop } from "./workshops";
+import { cycleRise, rampStep } from "./cycleway";
+import { nearBeacon, grade, promenadeStep } from "./beacon-path";
 import { rosa } from "./rosa";
 import { waterWalk } from "./sunrise";
-import { foundry } from "./machine";
-import { eastRecordings, tropics } from "./visits";
+import { foundry, wisteria, loftHeight, loft, loftSlope } from "./machine";
+import { eastRecordings, tropics, crownTower } from "./visits";
 import { eastDistrict, eastHeight, eastShore, onPromenade } from "./eastbank";
 import type { Stoplight } from "./crossroads";
+import type { Courtyard } from "./court-walks";
 
 export const TAU = Math.PI * 2;
 export const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
@@ -18,6 +30,7 @@ export function dice(seed: number) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 export type Point = { x: number; z: number; under?: boolean };
+export type GroundPoint = Point & { ascent?: boolean; overpass?: boolean };
 export type Region = Point & { w: number; d: number };
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 export const xs = [-374, -300, -226, -152, -78, -4, 78, 152, 226, 300, 374];
@@ -25,10 +38,100 @@ export const zs = [-336, -262, -188, -114, -40, 34, 108, 182, 256, 330];
 export const crossings = [-262, -114, 34];
 export const canalBridges = [-686, -482, ...crossings];
 export const span = { left: -102, right: 556, z: 443, deck: 21.06 };
+export const tower = { x: 131, z: -67 };
+export const lockStops = [-305, -159];
+export const footbridges = [-377, -183];
+export const footbridgeDistance = (z: number) => Math.min(Math.abs(z - footbridges[0]), Math.abs(z - footbridges[1]));
+export const millsSite = { x: -626, z: -492, length: 12 };
+export const cinemaCourt = { x: 440.5, z: -423.5, screen: -21.47, length: 48 };
+export const allotment = { x: 773.381, z: 490.516 };
+export const irrigation = [
+  { x: -450.768, z: 5.502 },
+  { x: -450.739, z: 26.542 },
+  { x: -450.743, z: 51.115 },
+  { x: allotment.x - 14.317, z: allotment.z - 4.422 },
+  { x: allotment.x + 14.317, z: allotment.z + 4.422 },
+];
+export const watering = (hour: number, wet: number) =>
+  (smooth(5.871, 6.056, hour) * smooth(9.139, 8.96, hour) + smooth(15.393, 15.547, hour) * smooth(18.67, 18.41, hour)) *
+  smooth(0.253, 0.031, wet);
+export const civicHalls = [
+  { x: 173, z: -536 },
+  { x: 453, z: -546 },
+];
 export const stage = { x: -189, z: -87 };
 export const rail = -46.5;
 export const stops = [-189, -41, 113, 263];
 export const spawn = { x: -4.217, z: 238 };
+export const shrineDeck = {
+  x: -337,
+  z: -225,
+  level: 2.104,
+  steps: -5.21,
+  edge: -11.52,
+  back: -24.37,
+  rail: 7.21,
+  gap: 4.23,
+};
+export function shrineHeight(x: number, z: number) {
+  const q = shrineDeck;
+  const dx = Math.abs(x - q.x),
+    dz = z - q.z;
+  if (dz > q.steps || dz < q.back || dx > q.rail || (dx > q.gap && dz > q.edge)) return 0;
+  return q.level * Math.min(1, (q.steps - dz) / (q.steps - q.edge));
+}
+export const signalHouse = {
+  x: 680.731,
+  z: 1017.663,
+  height: 5.662,
+  back: -11.58,
+  lip: -2.136,
+  inner: 7.393,
+  outer: 12.814,
+  foot: 11.894,
+  sweep: 6.4,
+};
+export const radarEchoes = [1, 2, 6, 9, 11, 16, 21, 23, 26, 30, 31].map((i) => {
+  const angle = (i * TAU) / 36,
+    radius = 0.492 + 0.816 * Math.abs(Math.sin(i * 3.454));
+  return {
+    x: radius * Math.sin(angle),
+    y: radius * Math.cos(angle),
+    delay: signalHouse.sweep * (1 - i / 36),
+    amber: i % 3 === 0,
+  };
+});
+export function signalSlope(v: number) {
+  const q = signalHouse,
+    t = clamp((q.foot - v) / (q.foot - q.lip)),
+    r = 0.078;
+  const edge = Math.min(t, 1 - t);
+  const d = edge < r ? (edge * edge) / (2 * r) : edge - r * 0.5;
+  return q.height * (t < 0.5 ? d / (1 - r) : 1 - d / (1 - r));
+}
+export function signalHeight(x: number, z: number) {
+  const q = signalHouse,
+    u = Math.abs(x - q.x),
+    v = z - q.z;
+  if (u > q.outer || v < q.back || v > q.foot || (u < q.inner && v > q.lip)) return 0;
+  return signalSlope(v);
+}
+export const drill = { x: 854.276, z: -523.5, rise: 2.436, edge: 2.648, half: 2.174, steps: 10.632, end: 11.281 };
+export function drillSlope(v: number) {
+  const q = drill;
+  if (v < 0) return q.rise * clamp((v + q.steps) / (q.steps - q.edge));
+  const t = clamp((v - q.edge) / (q.end - q.edge));
+  const bend = t < 0.127 ? (t * t) / (2 * 0.127) : t > 0.759 ? 0.816 - (1 - t) ** 2 / (2 * 0.241) : t - 0.0635;
+  return q.rise * (1 - bend / 0.816);
+}
+export function drillHeight(x: number, z: number) {
+  if (Math.abs(x - drill.x) >= drill.half) return 0;
+  const v = z - drill.z;
+  if (v <= -drill.steps || v >= drill.end) return 0;
+  return drillSlope(v);
+}
+export const skyPond = { x: -337, z: 305.61, y: 20.078, half: 7.21, bridge: 2.381 };
+export const merry = { x: 224, z: 92 };
 export const wheel = { x: 186, z: 97 };
 export const wheelAngle = -0.67;
 export const wheelRadius = 32;
@@ -38,6 +141,14 @@ const region = (west: number, north: number, east: number, south: number): Regio
   w: east - west,
   d: south - north,
 });
+export const lumina = { x: 538, z: 107, rise: 2.576, ramps: [-18, 17] };
+const linerDeck = [
+  region(529, 76, 547, 138),
+  region(531, 73, 545, 76),
+  region(531, 138, 545, 143),
+  region(534, 143, 542, 147),
+  ...lumina.ramps.map((d) => region(547, lumina.z + d - 3, 556, lumina.z + d + 3)),
+];
 export const pierWalk = region(-570, 666, -556, 753);
 export const pierHead = region(-594, 752, -532, 778);
 export const grid = { west: -1088, north: -1792, width: 4672, depth: 4160 };
@@ -45,10 +156,32 @@ export const redBridge = { x: -152, half: 11, start: 648, end: 994, top: 31.24 }
 export const breakwater = region(-342, 994, 706, 1398);
 export const lagoon = { x: 613, z: 562 };
 export const cape = { x: -855, z: 575 };
+export const islandAir = { x: -16.416, z: 1213.966 };
+export const glassWorks = { x: 87.747, z: 1182.732, period: 16, furnace: -2.931, mouth: -1.804, reach: 1.668 };
+export const sunfin = { x: -16.416, z: 1152.14 };
+export const stadiumAir = { x: 606.266, z: 1228.505 };
+export const teamStore = { x: 451.599, z: 1079.218 };
 export const ballpark = { x: 472, z: 1252 };
 export const bandstand = { x: 59, z: 1349 };
 export const wharf = { x: 125, z: 1421 };
+export const viewingDecks = [5.071, 263.216].map((x) => ({ x, z: 1433.327 }));
 export const festival = region(-12, 1398, 283, 1449);
+export function festivalEntrance(x: number, z: number, w = 0, d = 0) {
+  if (z < 1282 || z > 1396 || x < -42 || x > 289) return false;
+  if (z < 1288) return [7, 59, 111, 125, 161, 213, 265].some((u) => Math.abs(x - u) < 3.27 + w * 0.5);
+  return x > 283 && [1304, 1349, 1388].some((v) => Math.abs(z - v) < 3.116 + d * 0.5);
+}
+export const fireStation = { x: -185.111, z: 1372.613 };
+export const exercise = { x: -224.56, z: 1373.69 };
+export const fireboat = { x: -210, z: 1461, side: 7, bridges: [-14, 13] };
+export const rescuePier = [region(-216, 1398, -204, 1434), region(-246, 1434, -174, 1450)];
+export const rescueDeck = [
+  ...fireboat.bridges.map((dx) => region(fireboat.x + dx - 3, 1450, fireboat.x + dx + 3, 1454)),
+  region(-233, 1454, -193, 1468),
+  region(-193, 1455, -190, 1467),
+  region(-190, 1457, -187, 1465),
+  region(-187, 1459, -185, 1463),
+];
 export const crossingDeck = region(
   redBridge.x - redBridge.half,
   redBridge.start,
@@ -102,12 +235,173 @@ export const core = [
   { x: 137, z: 330, w: 42, d: 42 },
   ...canalBridges.map((z) => ({ x: 37, z, w: 50, d: 20 })),
 ];
-export const shore = [...core, ...outer, pierWalk, pierHead, ...eastShore];
+export const shore = [
+  ...core,
+  ...linerDeck,
+  ...rescuePier,
+  ...rescueDeck,
+  ...outer,
+  pierWalk,
+  pierHead,
+  ...eastShore,
+  ...footbridges.map((z) => ({ x: 37, z, w: 50, d: 8 })),
+];
 export function inside(p: Point, r: Region, radius = 0) {
   return Math.abs(p.x - r.x) <= r.w / 2 + radius && Math.abs(p.z - r.z) <= r.d / 2 + radius;
 }
+export const marineAir = { x: 606.271, z: 170.391 };
+export const harborAir = { x: 440.376, z: -96.648 };
+export function engineAngle(time: number) {
+  const q = (TAU * time) / 16;
+  return 8 * (q - 0.606 * Math.sin(q));
+}
+export const portHalls = [
+  { x: -210, z: 1184 },
+  { x: -96, z: 1184 },
+  { x: -210, z: 1301 },
+  { x: -96, z: 1301 },
+];
+export const shipLift = {
+  x: -315.483,
+  z: 1052.372,
+  welds: [
+    [0.635, 1.878],
+    [4.819, 1.17],
+    [7.519, 2.198],
+    [11.911, 1.727],
+  ],
+};
+export const boatworks = { x: 614.083, z: 62.579 };
+export const yachtPond = { x: 581.414, z: 68.725 };
+export const freewheel = { x: 758.776, z: 298.817 };
+export const pizzeria = { x: 779.842, z: 601.634 };
+export const pizzaRhythm = {
+  period: 16,
+  lift: 0.991,
+  tosses: [
+    { at: 0, flight: 0.933 },
+    { at: 3.37, flight: 0.816 },
+    { at: 6.51, flight: 0.788 },
+    { at: 9.643, flight: 0.912 },
+    { at: 13.06, flight: 0.75 },
+  ],
+};
+export const windOrgan = { x: 675, z: 629 };
+export const rollerRink = { x: 791.344, z: 176.614 };
+export const rookery = {
+  x: 253.731,
+  z: 1040.922,
+  spacing: 9.277,
+  ledge: 0.552,
+  period: 16,
+  shift: 6.851,
+  enter: 3.494,
+  leave: 11.497,
+  calls: [
+    [0.921, 0.731, 343],
+    [5.585, 0.434, 471],
+    [6.299, 0.661, 365],
+    [13.42, 0.564, 397],
+    [14.221, 0.486, 451],
+  ],
+};
+export const whaleHall = { x: rookery.x, z: 1079.421 };
+export const domePools = [47, 197].flatMap((x) => [1023, 1054, 1085].map((z) => ({ x, z })));
+export const splashCourt = { x: 579, z: -113.955 };
+export const opal = { x: 435.54, z: -262.16 };
+export const cloudliner = { x: 836, z: -612 };
+export const departureGate = { x: 853.138, z: -194.174 };
+export const shuttle = { x: 860.267, z: departureGate.z };
+export const inShuttle = (x: number, z: number) => Math.abs(x - shuttle.x) < 1.871 && Math.abs(z - shuttle.z) < 7.218;
+export const auroraHall = { x: 2573, z: -55.46 };
+export const rotorAngle = (t: number, i: number) =>
+  (i % 2 ? -1 : 1) * ((t * TAU) / 3.2 + 0.288 * Math.sin(t * Math.PI * 0.25)) + 0.559 * i;
+export const bunnyLane = { x: -441.267, z: 345.336 };
+export const roseCourt = { x: 1682, z: 41.733 };
 export function sheltered(p: Point) {
+  const wing = Math.abs(Math.abs(p.x - crownTower.x) - 78);
   return (
+    (wing < 16.25 &&
+      ((p.z > -19.098 && p.z < 7.441 && wing < 14.35) ||
+        (p.z > 7.441 && p.z < 12.336 && wing < 6.752) ||
+        Math.abs(p.z + 14.04) < 3.525)) ||
+    atDiner(p.x, p.z) ||
+    shelteredSquare(p) ||
+    coastalShelter(p) ||
+    (Math.abs(p.x - wisteria.x) < wisteria.half && Math.abs(p.z - wisteria.z) < wisteria.depth) ||
+    dist(p, roseCourt) < 7.391 ||
+    dist(p, bower) < 5.213 ||
+    (Math.abs(p.x - bunnyLane.x) < 3.946 && Math.abs(p.z - bunnyLane.z) < 1.817) ||
+    inShuttle(p.x, p.z) ||
+    (Math.abs(p.x - departureGate.x - 0.187) < 3.49 && Math.abs(p.z - departureGate.z) < 7.217) ||
+    (Math.abs(p.x - 834.177) < 5.582 && Math.abs(p.z + 200.677) < 3.174) ||
+    inPrism(p.x, p.z) ||
+    (Math.abs(p.x - hotelDoor.x) < 5.341 && p.z > hotelDoor.z && p.z < hotelDoor.z + 9.673) ||
+    dist(p, tower) < 9.821 ||
+    (Math.abs(p.z - 1433.327) < 2.946 && viewingDecks.some((v) => Math.abs(v.x - p.x) < 10.142)) ||
+    (Math.abs(p.x - lanternPond.x) < 4.297 && Math.abs(p.z - lanternPond.z) < 4.297) ||
+    ((Math.abs(p.z - 1315) < 2.26 || Math.abs(p.z - 1380) < 2.26) &&
+      (Math.abs(Math.abs(p.x - 59) - 26) < 4.187 || Math.abs(Math.abs(p.x - 213) - 26) < 4.187)) ||
+    (Math.abs(p.x - fireboat.x) < 8.087 && Math.abs(p.z - fireboat.z) < 2.741) ||
+    (Math.abs(p.x - fireStation.x) < 17.658 && Math.abs(p.z - fireStation.z) < 8.174) ||
+    (Math.abs(p.x - shipLift.x) < 3.919 && Math.abs(p.z - shipLift.z) < 9.104) ||
+    (Math.abs(p.x - glassWorks.x) < 6.838 && Math.abs(p.z - glassWorks.z - 4.11) < 9.825) ||
+    (Math.abs(p.z - islandAir.z) < 6.102 &&
+      Math.hypot(Math.max(0, Math.abs(p.x - islandAir.x) - 6.376), p.z - islandAir.z) < 6.102) ||
+    (Math.abs(p.x - stadiumAir.x) < 4.863 && Math.abs(p.z - stadiumAir.z) < 8.314) ||
+    (p.x > teamStore.x - 6.011 && p.x < teamStore.x + 7.439 && Math.abs(p.z - teamStore.z) < 11.24) ||
+    (Math.abs(p.x - signalHouse.x) < 9.311 && p.z > 1005.814 && p.z < 1015.617) ||
+    (Math.abs(p.x - whaleHall.x) < 18.273 && Math.abs(p.z - whaleHall.z) < 9.329) ||
+    (Math.abs(p.x - pizzeria.x) < 8.955 && Math.abs(p.z - pizzeria.z) < 4.822) ||
+    (Math.abs(p.x - 925.415) < 2.607 && Math.abs(p.z - 640.958) < 9.256) ||
+    (Math.abs(Math.abs(p.x - 799) - 18.94) < 7.837 &&
+      Math.abs(p.z - 646.31) < (Math.abs(Math.abs(p.x - 799) - 18.94) < 6.984 ? 5.461 : 4.997)) ||
+    (p.x < freewheel.x && p.x > freewheel.x - 5.27 && Math.abs(p.z - freewheel.z) < 8.387) ||
+    (Math.abs(p.x - allotment.x) < 6.331 && Math.abs(p.z - allotment.z) < 6.331) ||
+    (Math.abs(p.x - lumina.x) < 7.787 && Math.abs(p.z - lumina.z) < 14.265) ||
+    (Math.abs(p.x - 575.271) < 6.436 && Math.abs(p.z - 193.892) < 5.289) ||
+    (Math.abs(p.x - 576.891) < 4.234 && Math.abs(p.z - 136.272) < 5.136) ||
+    (Math.abs(p.x - boatworks.x) < 12.789 && Math.abs(p.z - boatworks.z) < 9.239) ||
+    (Math.abs(p.x - 621) < 17.542 && Math.abs(p.z - 215) < 11.336) ||
+    dist(p, harborAir) < 12.059 ||
+    (Math.abs(p.x - marineAir.x) < 7.016 && Math.abs(p.z - marineAir.z) < 10.036) ||
+    (Math.abs(p.x - opal.x) < 22.396 &&
+      Math.abs(p.z - opal.z) < 22.396 &&
+      Math.min(Math.abs(p.x - opal.x), Math.abs(p.z - opal.z)) < 6.922) ||
+    (p.z < -590 &&
+      p.z > -634 &&
+      ((Math.abs(p.x - cloudliner.x) < 4.153 && Math.abs(p.z - cloudliner.z) < 20.748) ||
+        (Math.abs(p.z - cloudliner.z) < 3.337 && p.x > 817.675 && p.x < 849.028))) ||
+    !!workshopAt(p) ||
+    (Math.abs(p.x + 583) < 9.612 && Math.abs(p.z + 461) > 10.91 && Math.abs(p.z + 461) < 41.517) ||
+    (Math.abs(p.x + 437.122) < 5.198 && Math.abs(p.z + 522.342) < 19.395) ||
+    (Math.abs(p.x + 439.79) < 13.47 && Math.abs(p.z + 406.461) < 7.865) ||
+    (Math.abs(p.x + 438.711) < 12.743 && Math.abs(p.z - 175.446) < 10.687) ||
+    (Math.abs(p.x + 430.383) < 9.264 && Math.abs(p.z - 16.571) < 6.292) ||
+    (Math.abs(p.x + 440) < 9.612 && Math.abs(p.z + 126.191) < 5.388) ||
+    (Math.abs(p.x + 441.796) < 15.513 && Math.abs(p.z + 290) < 5.361) ||
+    (Math.abs(p.x - 261) < 11.93 && Math.abs(p.z + 629) < 2.436) ||
+    (Math.abs(p.x - 565) < 24.11 && Math.abs(p.z + 635) < 13.71) ||
+    (p.z < -515 &&
+      p.z > -567 &&
+      civicHalls.some((q) => {
+        const dx = Math.abs(p.x - q.x),
+          dz = Math.abs(p.z - q.z);
+        return (dx < 9 && dz < 19.59) || (dx < 33.6 && dz < 4.628);
+      })) ||
+    (Math.abs(p.z - 1059) < 28 && Math.abs(p.x + 75) > 3.973 && Math.abs(p.x + 75) < 9.11) ||
+    Math.hypot(p.x + 176.347, Math.max(0, Math.abs(p.z - 359.492) - 6)) < 7.335 ||
+    (Math.abs(p.x - 101.4) < 10.446 && Math.abs(p.z + 81.11) < 3.36) ||
+    (Math.abs(p.x - 249.4) < 10.446 && Math.abs(p.z + 78.94) < 3.5) ||
+    (p.z < -817 && Math.hypot(p.x - 37, p.z + 831.621) < 13.84) ||
+    (Math.abs(p.x - 37) < 21 && p.z >= -780 && p.z <= -756) ||
+    (Math.abs(p.x - 7) < 3.811 && lockStops.some((z) => Math.abs(z - p.z) < 7.322)) ||
+    (Math.abs(p.z - footbridges[1]) < 3.871 &&
+      (Math.abs(p.x - 37) < 3.426 || Math.abs(Math.abs(p.x - 37) - 22.8) < 1.821)) ||
+    (Math.abs(p.x - stage.x) < 10.064 && p.z > stage.z - 11.967 && p.z < stage.z + 5.017) ||
+    (Math.abs(p.x - 335) < 22.91 && Math.abs(p.z - 96.27) < 4.31) ||
+    dist(p, merry) < 9.83 ||
+    (p.z < shrineDeck.z + shrineDeck.edge && shrineHeight(p.x, p.z) > 0) ||
     (Math.abs(p.x - rosa.x) < 12.951 && Math.abs(p.z - rosa.z) < 8.279) ||
     (p.x > 2554 && p.x < 2678 && p.z < -14 && p.z > -95) ||
     (Math.abs(p.x - foundry.x) < foundry.span && Math.abs(p.z - foundry.z) < foundry.length) ||
@@ -117,9 +411,22 @@ export function sheltered(p: Point) {
     (Math.abs(p.x + 210) < 21.66 && Math.min(Math.abs(p.z - 1184), Math.abs(p.z - 1301)) < 25.5) ||
     (Math.abs(p.x + 96) < 21.66 && Math.min(Math.abs(p.z - 1184), Math.abs(p.z - 1301)) < 25.5) ||
     (Math.abs(p.x - 122) < 6.1 && p.z > 1003 && p.z < 1105) ||
+    (p.z > 1006 &&
+      p.z < 1102 &&
+      Math.abs(Math.abs(p.x - 122) - 59.119) < 3.572 &&
+      Math.abs(Math.abs(p.z - 1054) - 45.114) < 1.725) ||
     venueAt(p) >= 0 ||
     (Math.abs(p.z - rail) < 3.44 && p.x > -222 && p.x < 295) ||
+    (p.z >= rail - 6.493 && p.z < rail + 3.411 && stops.some((x) => Math.abs(p.x - x) < 21.67)) ||
     (Math.abs(p.x + 583) < 9.84 && Math.abs(p.z + 461) < 30) ||
+    Math.hypot(p.x - 986, p.z + 179) < 15.867 ||
+    (Math.abs(p.x - 1005.59) < 8.548 && Math.abs(p.z + 184.97) < 1.541) ||
+    (Math.abs(p.x - 985.86) < 22.311 && Math.min(Math.abs(p.z + 200.7), Math.abs(p.z + 148.16)) < 4.793) ||
+    (Math.abs(p.x - 976) < 16.433 &&
+      Math.min(Math.abs(p.z + 600), Math.abs(p.z + 417), Math.abs(p.z + 234), Math.abs(p.z + 112)) < 26.151) ||
+    (Math.abs(p.x - 860.554) < 2.884 && Math.abs(p.z + 385.128) < 6.21) ||
+    (Math.abs(p.x - 854) < 5.834 && Math.abs(p.z + 403.924) < 1.932) ||
+    (Math.abs(p.x - drill.x) < drill.half && Math.abs(p.z - drill.z) < drill.edge) ||
     (Math.abs(p.x - 845) < 18.97 && Math.abs(p.z + 288) < 78) ||
     (Math.abs(p.x - 571) < 8.03 && Math.abs(p.z - 245) < 15.15 && Math.abs(p.z - 245) > 2.84)
   );
@@ -161,11 +468,33 @@ function uplandHeight(x: number, z: number) {
   const bank = smooth(-74, -65, x) * smooth(1, -11, x) * smooth(-1208, -1202, z);
   return terrace - 4.354 * smooth(1.085, 0.891, lakeRadius(x, z)) * (1 - bank);
 }
-export function ridingLevel(p: Point, x = p.x, z = p.z) {
+export function ridingLevel(p: GroundPoint, x = p.x, z = p.z) {
+  if (p.overpass) return cycleRise(z);
+  if (loftHeight(p.x, p.z) > 0) return p.x <= loft.inner ? loftSlope(z) : loft.level;
+  if (nearLoop(x, z)) return loopHeight(x, z);
+  if (p.x > 851 && p.x < 857 && p.z > -535 && p.z < -511 && drillHeight(p.x, p.z) > 0) return drillSlope(z - drill.z);
+  if (p.z > 1323 && p.z < 1375 && p.x > 179 && p.x < 247) return deckSlope(p.x, p.z, x, z);
+  const pier = pierAt(p);
+  if (pier) return pierHeight(pier, x, z);
+  if (p.ascent) return grade(p, x, z);
+  if (p.x > 666 && p.x < 695 && p.z > 1004 && p.z < 1031 && signalHeight(p.x, p.z) > 0)
+    return signalSlope(z - signalHouse.z);
+  if (p.x > 528 && p.x < 548 && p.z > 124 && p.z < 151) {
+    if (p.z > 128 && (Math.abs(p.x - lumina.x) < 3.98 || (p.z >= 135 && Math.abs(x - lumina.x) < 3.98)))
+      return lumina.rise;
+    return lumina.rise * clamp((z - 128) / 7);
+  }
+  if (x > -345 && x < -329 && z > -250 && z < -230) {
+    const deck = shrineHeight(x, z);
+    if (deck > 0) return 20 + deck;
+  }
   if (x >= 2884 && x < 2923 && z > -879 && z < -865) return waterWalk(x, z) ?? height(x, z);
   return onPromenade(p, x, z) ? 0 : height(x, z);
 }
+export const terrainLevel = (y: number, cut = 1 / 64) => Math.round((y - cut) * 256) / 256;
 export function height(x: number, z: number) {
+  if (x > 528 && x < 548 && z > 128 && z < 151)
+    return Math.abs(x - lumina.x) < 3.98 ? lumina.rise : lumina.rise * clamp((z - 128) / 7);
   if (x > 706 || (x > 700 && z < -776)) return eastHeight(x, z);
   if (z < -882) return uplandHeight(x, z);
   if (z > 574 && Math.abs(x - redBridge.x) < 67) {
@@ -188,7 +517,10 @@ export function height(x: number, z: number) {
       bluff + terraces * coast * saddle + ridge * hills + 5 * smooth(-462, -820, x) * (1 - smooth(354, 572, z));
     return x < -686 ? mix(level, summit.y, smooth(243, 35, Math.hypot(x - summit.x, z - summit.z))) : level;
   }
-  if (x > 12 && x < 62 && z < 51 && z > -755) return (z > 0 ? 3 : 1.6) * Math.sin(((x - 12) * Math.PI) / 50) ** 2;
+  if (x > 12 && x < 62 && z < 51 && z > -755) {
+    const arch = footbridgeDistance(z) <= 4.11 ? (z < -260 ? 3.38 : 4.24) : z > 0 ? 3 : 1.6;
+    return arch * Math.sin(((x - 12) * Math.PI) / 50) ** 2;
+  }
   if (x > -226 && x < 704 && z > 372 && z < 514) {
     const ramp = smooth(-226, span.left, x) * smooth(704, span.right, x);
     return span.deck * ramp * (1 - smooth(13, 70, Math.abs(z - span.z)));
@@ -266,7 +598,7 @@ export const places = [
     x: 172,
     z: 77,
     sound: "Music box",
-    detail: "The same little waltz plays on every turn.",
+    detail: "Follow the waltz east from the wheel to ride the wooden horses.",
     arrival: 2.55,
     color: 0xffde68,
   },
@@ -284,7 +616,8 @@ export const places = [
     x: 135,
     z: 336,
     sound: "Gulls",
-    detail: "The last fishing boat draws a crowd of gulls.",
+    detail: "Climb the spiral stairs for a view across the bay. Gulls circle the lantern.",
+    arrival: 0.728,
     color: 0xffcd64,
   },
   {
@@ -327,7 +660,7 @@ export const places = [
     x: 7,
     z: -736,
     sound: "Cascade",
-    detail: "Cold water crashes down from the hillside.",
+    detail: "Walk behind the falls to the waterwheels on the other side.",
     arrival: 0.821,
     color: 0x65e5ff,
   },
@@ -486,7 +819,16 @@ export const venues = [
     block: [7, 2, 1, 1],
   },
 ] as const;
+export function venueApproach(x: number, z: number, w = 0, d = 0) {
+  return venues.some((v) => x + w * 0.5 > v.x + 2 && x - w * 0.5 < v.x + 9 && Math.abs(z - v.z) < 2.44 + d * 0.5);
+}
 export function floorAt(p: Point) {
+  if (Math.abs(p.z - shuttle.z) < 4.974 && Math.abs(p.x - shuttle.x) < 2.617)
+    return 0.13 * smooth(2.617, 1.77, Math.abs(p.x - shuttle.x));
+  if (Math.abs(p.x - skyPond.x) <= skyPond.bridge) {
+    const offset = Math.abs(p.z - skyPond.z);
+    if (offset < skyPond.half + 1.491) return 0.157 * smooth(skyPond.half + 1.491, skyPond.half, offset);
+  }
   const id = venueAt(p);
   if (id < 0) return 0;
   const room = venues[id];
@@ -512,6 +854,8 @@ export type BlockKind =
   | "studio"
   | "arcade";
 export function district(x: number, z: number) {
+  const pier = pierAt({ x, z });
+  if (pier) return marinas[pier.i].name;
   if (x > 1050 || (x > 700 && (z < -776 || z > 711)) || (x > 1026 && z > 50)) return eastDistrict(x, z);
   if (z < -882) {
     if (x < -412 && z < -1299) return "Star Hill";
@@ -521,6 +865,12 @@ export function district(x: number, z: number) {
     if (z < -958) return x < -308 ? "Highland Gate" : x > 286 ? "Garden City" : "Mountain Line";
     return x > 395 ? "University Heights" : "Upper Town";
   }
+  if (z > 1362 && z < 1398 && x > -161.88 && x < -42)
+    return x < -125.315 ? "Wagasa Walk" : x < -66.685 ? "Shishi Gate" : "Lantern Wharf";
+  if (z > 1363 && z < 1384 && x > -237 && x < -165) return "Harbor Rescue";
+  if (x >= 825 && x <= 866 && z >= -539 && z <= -510) return "Air Rescue";
+  if (z > 1398 && x < -168 && x > -250 && z < 1471) return z > 1453 ? "Fireboat Akebono" : "Rescue Pier";
+  if (Math.abs(z - lanternPond.z) < 23.88 && Math.abs(x - lanternPond.x) < 32.24) return "Lantern Pond";
   if (z >= 994)
     return x < -43
       ? "Port Works"
@@ -535,8 +885,10 @@ export function district(x: number, z: number) {
               : "South Island";
   if (z > 570 && Math.abs(x - redBridge.x) < 19) return "Vermilion Bridge";
   if (z > 680 && Math.abs(x + 563) < 37) return "Fisher Pier";
+  if (x >= 528 && x < 556 && z > 72 && z < 149) return "SS Lumina";
+  if (x > 954 && z > 559) return "Wind Point";
   if (x > 985 && z > 55) return "Ocean Walk";
-  if (x >= 556 && x < 667 && z > 514) return "Lagoon Club";
+  if (x >= 556 && x < 667 && z > 514 && z <= 590) return "Lagoon Club";
   if (z > 583 && x > 629) return "Wind Coast";
   if (z > 372 && x > -226 && x < 706 && Math.abs(z - span.z) < 35) return "Bay Bridge";
   if (x < -749 && z > 443) return "Cypress Cape";
@@ -564,6 +916,8 @@ export function district(x: number, z: number) {
         : z < 69
           ? "Cedar Terrace"
           : "West Cove";
+  const hall = workshopAt({ x, z });
+  if (hall) return hall.name;
   if (z > 316 && x > 12) return "Beacon Point";
   if (x > 43) {
     if (z > 48) return x < 265 ? "Carnival Pier" : "Dock Nine";
@@ -584,6 +938,7 @@ export interface Obstacle extends Region {
 }
 export type Lot = Region & {
   venue?: number;
+  workshop?: Workshop;
   base: number;
   levels: number;
   face: number;
@@ -597,8 +952,20 @@ export interface Block extends Point {
   kind: BlockKind;
   lots: Lot[];
 }
+export function mappedPath({ points }: Street) {
+  const [a, b] = points;
+  return (
+    points.length > 2 ||
+    (a.x > 528 && a.x < 556 && a.z > 72 && a.z < 149) ||
+    a.x >= 2816 ||
+    b.x >= 2816 ||
+    (a.x >= 4 && a.x <= 70 && a.z >= -1163 && a.z <= -755) ||
+    (a.z === b.z && a.x < 12 && b.x > 62 && footbridgeDistance(a.z) < 0.01)
+  );
+}
 export interface Street {
   points: Point[];
+  courtyard?: boolean;
   width: number;
   major: boolean;
   length: number;
@@ -613,17 +980,23 @@ export class City {
   lights: Stoplight[] = [];
   streets: Street[] = [];
   promenades: Street[] = [];
-  promenade(x: number, z: number, endX: number, endZ: number, width = 2.8) {
-    this.promenades.push({
-      points: [
-        { x, z },
-        { x: endX, z: endZ },
-      ],
-      length: Math.hypot(endX - x, endZ - z),
-      width,
-      major: false,
-    });
+  courtyards: Courtyard[] = [];
+  promenade(x: number, z: number, endX: number, endZ: number, width = 2.8, spacing = Infinity) {
+    const length = Math.hypot(endX - x, endZ - z);
+    const steps = Math.max(1, Math.ceil(length / spacing));
+    const points =
+      steps === 1
+        ? [
+            { x, z },
+            { x: endX, z: endZ },
+          ]
+        : Array.from({ length: steps + 1 }, (_, i) => ({
+            x: x + ((endX - x) * i) / steps,
+            z: z + ((endZ - z) * i) / steps,
+          }));
+    this.promenades.push({ points, length, width, major: false });
   }
+  canopies: (Point & { radius: number; hue: number })[] = [];
   footprints: Region[] = [];
   obstacles: Obstacle[] = [];
   coastline: Region[] = [];
@@ -697,6 +1070,18 @@ export class City {
       }
     }
   }
+  obstaclesNear(x: number, z: number, radius: number) {
+    const seen = new Set<Obstacle>();
+    const right = Math.floor((x + radius) / cellSize),
+      bottom = Math.floor((z + radius) / cellSize);
+    for (let i = Math.floor((x - radius) / cellSize); i <= right; i++)
+      for (let j = Math.floor((z - radius) / cellSize); j <= bottom; j++) {
+        const items = this.cells.get(i + j * 512);
+        if (!items) continue;
+        for (const q of items) if ((q.x - x) ** 2 + (q.z - z) ** 2 <= radius ** 2) seen.add(q);
+      }
+    return seen;
+  }
   occupied(box: Region, gap: number) {
     const w = box.w * 0.5 + gap,
       d = box.d * 0.5 + gap;
@@ -716,16 +1101,23 @@ export class City {
   nearby(x: number, z: number) {
     return this.cells.get(key(x, z)) ?? [];
   }
-  move(p: Point, dx: number, dz: number, r: number) {
+  move(p: GroundPoint, dx: number, dz: number, r: number) {
     const steps = Math.ceil(Math.hypot(dx, dz) / 0.34) || 1;
     for (let i = 0; i < steps; i++) {
       const nx = p.x + dx / steps,
         nz = p.z + dz / steps;
       const next = { x: nx, z: nz };
+      if ((p.overpass || (nx > 1001 && nx < 1018 && nz > 246 && nz < 396)) && rampStep(p, next, r)) continue;
       const below = onPromenade(p, nx, nz);
-      for (let it = 0; it < 2; it++) {
+      for (let it = 0; !p.ascent && it < 2; it++) {
         for (const o of this.nearby(next.x, next.z)) {
-          if (!inside(next, o, r) || o.bottom > (below ? 0 : height(next.x, next.z)) + 1.7) continue;
+          if (
+            !inside(next, o, r) ||
+            o.bottom >
+              (below ? 0 : height(next.x, next.z) + signalHeight(next.x, next.z) + loftHeight(next.x, next.z)) + 1.7
+          )
+            continue;
+          if ((o.w === 0.55 || o.d === 0.55) && pierAt(next, true) && this.coastline.includes(o)) continue;
           const a = next.x - o.x,
             b = next.z - o.z;
           const u = a - clamp(a, -o.w / 2, o.w / 2),
@@ -739,9 +1131,10 @@ export class City {
           else next.z = o.z + (o.d / 2 + r) * (Math.sign(b) || 1);
         }
       }
+      if (p.ascent || nearBeacon(next.x, next.z)) promenadeStep(p, next, r);
       if (below)
         next.x = next.x < 2162 ? clamp(next.x, 2114.948 + r, 2126.71 - r) : clamp(next.x, 2197.29 + r, 2209.052 - r);
-      if (shore.some((s) => inside(next, s))) {
+      if (shore.some((s) => inside(next, s)) || pierAt(next)) {
         if (below) p.under = true;
         else if (p.under) delete p.under;
         p.x = next.x;
@@ -817,7 +1210,7 @@ export class City {
               : style === "shop" && high
                 ? Math.floor(6 + rand() * 6)
                 : Math.floor((low ? 2 : 3) + rand() * (kind === "beach" ? 2 : 4));
-        const base = height(lx, lz);
+        const base = low ? Math.max(height(lx, lz), height(lx - w * 0.5, lz) - 0.873) : height(lx, lz);
         const lot: Lot = { x: lx, z: lz, w, d, base, face, style, levels, seed: seed * 33 + col + row * 7 };
         const id = venues.findIndex(({ block: [a, b, c, k] }) => a === i && b === j && c === row && k === col);
         if (id >= 0) {
@@ -832,8 +1225,16 @@ export class City {
           b.lots.push(lot);
           continue;
         }
+        const hall = kind === "port" && workshops.find((h) => h.bx === x && h.bz === z && h.corner === row * 2 + col);
+        if (hall) {
+          lot.workshop = hall.kind;
+          lot.x = hall.x;
+          lot.z = hall.z;
+          lot.w = hall.w;
+          lot.d = hall.d;
+          workshopWalls(lot, (x, z, w, d) => this.solid(x, z, w, d, 8.46));
+        } else this.solid(lx, lz, w, d, levels * 3.25 + 1 + base, 0);
         b.lots.push(lot);
-        this.solid(lx, lz, w, d, levels * 3.25 + 1 + base, 0);
       }
     }
   }

@@ -1,9 +1,13 @@
+import { Passing } from "./passing";
+import { lanternDeck } from "./lantern-pond";
 import { Gulls } from "./gulls";
 import { Sunset } from "./sunset";
 import { protectedCycle, walkBegins } from "./signals";
 import { TrafficDetails, car } from "./vehicles";
 import * as T from "three";
-import { along, crossing } from "./avenues";
+import { along } from "./avenues";
+import { aroundCourt } from "./court-walks";
+import { crossing } from "./prism-plan";
 import { busStops, cityLoop, tourFleet } from "./cityloop";
 import { doubleDecker, door } from "./sightseeing";
 import { bus, traffic } from "./traffic";
@@ -34,7 +38,8 @@ function loop(city: City, a: number, b: number, c: number, d: number, reverse: b
 export class Life {
   private network: Junctions;
   private sunset: Sunset;
-  private dressWalker = (obj: T.Mesh) => this.outfit(obj);
+  private space: Passing;
+  private dressWalker = (obj: T.Mesh, player: Point) => this.outfit(obj, player);
   private passengers: { obj: T.Mesh; stand: T.BufferGeometry; walking: T.BufferGeometry; end: number }[] = [];
   get cars() {
     return this.network.cars;
@@ -56,6 +61,7 @@ export class Life {
     private view: View,
     readonly city: City,
   ) {
+    this.space = new Passing(city);
     this.network = new Junctions(city);
     this.details = new TrafficDetails(view);
     const r = dice(17);
@@ -276,7 +282,7 @@ export class Life {
       obj.geometry = walking ? passenger.walking : passenger.stand;
     }
   }
-  private outfit(obj: T.Mesh) {
+  private outfit(obj: T.Mesh, player: Point, who: object = obj) {
     const p = obj.position;
     for (const { shelter, dx, dz } of busStops) {
       const x = p.x - shelter.x,
@@ -320,7 +326,9 @@ export class Life {
       p.y += height(p.x, p.z) - y;
       break;
     }
+    this.space.move(who, p, player, nx, nz);
     const size = obj.scale.y;
+    p.y += lanternDeck(p.x, p.z);
     this.view.contacts.stamp(p.x, p.z, obj.rotation.y, 1.037 * size, 1.122 * size, 0.434);
     if (Math.abs(p.x - this.view.camera.position.x) + Math.abs(p.z - this.view.camera.position.z) < 22) {
       for (const sign of [-1, 1]) {
@@ -374,14 +382,11 @@ export class Life {
           const v = (core ? 8.097 : 6.557) + (j - (travelers - 1) * 0.5) * 0.846;
           const px = x + v * dx - u * dz,
             pz = z + v * dz + u * dx;
-          const shiftAside = clamp(2.463 - Math.hypot(player.x - px, player.z - pz), 0, 1.632) * (j % 2 ? 1 : -1);
-          const sx = px + dx * shiftAside,
-            sz = pz + dz * shiftAside;
-          obj.position.set(sx, height(sx, sz) + 0.052, sz);
+          obj.position.set(px, height(px, pz) + 0.052, pz);
           obj.rotation.y = Math.atan2(dz * dir, -dx * dir) + (onFoot ? 0 : 0.143 * Math.sin(0.87 * time + id));
           obj.visible = true;
           obj.geometry = onFoot ? this.crowd[id].userData.stride : this.standby[id];
-          this.outfit(obj);
+          this.outfit(obj, player);
         }
       }
     }
@@ -391,7 +396,8 @@ export class Life {
     const eye = this.view.camera.position;
     const range = this.view.low ? 74 : 112;
     let seen = 0;
-    for (const { street, offset, phase, speed } of this.avenues) {
+    for (const route of this.avenues) {
+      const { street, offset, phase, speed } = route;
       const a = street.points[0],
         b = street.points[street.points.length - 1];
       if (
@@ -402,19 +408,40 @@ export class Life {
           eye.z > Math.max(a.z, b.z) + 132)
       )
         continue;
-      const padStart = dist(a, crossing) < 1 ? 17.83 : a.x === -931 ? 64.17 : Math.min(9.15, street.length * 0.34);
-      const padEnd = dist(b, crossing) < 1 ? 17.83 : b.x === -931 ? 64.17 : Math.min(9.15, street.length * 0.34);
+      if (
+        street.points.length > 2 &&
+        (Math.abs(eye.x - a.x) > street.length + 132 || Math.abs(eye.z - a.z) > street.length + 132)
+      )
+        continue;
+      const closed = a === b;
+      const padStart = closed
+        ? 0
+        : dist(a, crossing) < 1
+          ? 17.83
+          : a.x === -931
+            ? 64.17
+            : Math.min(9.15, street.length * 0.34);
+      const padEnd = closed
+        ? 0
+        : dist(b, crossing) < 1
+          ? 17.83
+          : b.x === -931
+            ? 64.17
+            : Math.min(9.15, street.length * 0.34);
       const run = street.length - padStart - padEnd;
-      const t = (phase + (speed * time) / run) % 2;
+      const delta = (speed * time) / run;
+      const t = (phase + delta) % 2;
       const u = (padStart + Math.min(t, 2 - t) * run) / street.length;
-      const { x, z, sin, cos, angle } = along(street, u, offset);
+      const forward = closed ? offset > 0 : t < 1;
+      const { x, z, angle } = closed
+        ? aroundCourt(street, phase * 0.5 + (forward ? delta : -delta), offset)
+        : along(street, u, offset);
       if (Math.hypot(eye.x - x, eye.z - z) > range) continue;
-      const dodge = Math.sign(offset) * clamp(2.437 - Math.hypot(player.x - x, player.z - z), 0, 0.974);
       const obj = this.walkers[seen++];
       obj.visible = true;
-      obj.position.set(x + cos * dodge, height(x, z) + 0.023, z - sin * dodge);
-      obj.rotation.y = angle + (t < 1 ? Math.PI : 0);
-      this.outfit(obj);
+      obj.position.set(x, height(x, z) + 0.023, z);
+      obj.rotation.y = angle + (forward ? Math.PI : 0);
+      this.outfit(obj, player, route);
       if (seen === this.walkers.length) break;
     }
     for (let j = seen; j < this.walkers.length; j++) this.walkers[j].visible = false;
@@ -432,10 +459,9 @@ export class Life {
       const x = crossing.x + Math.cos(a) * r - Math.sin(a) * side;
       const z = crossing.z + Math.sin(a) * r + Math.cos(a) * side;
       person.rotation.y = -a - (direction * Math.PI) / 2;
-      const shift = clamp(2.623 - Math.hypot(x - player.x, z - player.z), 0, 1.662) * (i % 2 ? 1 : -1);
-      person.position.set(x + Math.sin(a) * shift, 0.083, z - Math.cos(a) * shift);
+      person.position.set(x, 0.083, z);
       person.geometry = n > 0 && n < 1 ? person.userData.stride : this.standby[i];
-      this.outfit(person);
+      this.outfit(person, player);
     });
   }
   dispose() {
@@ -525,10 +551,9 @@ export class Life {
       const d = Math.hypot(px - this.view.camera.position.x, pz - this.view.camera.position.z);
       obj.visible = d < (this.view.low ? 67 : 116);
       if (!obj.visible) continue;
-      const shift = clamp(2.39 - Math.hypot(player.x - px, player.z - pz), 0, 1.2);
-      obj.position.set(px - dz * shift, height(px - dz * shift, pz + dx * shift) + 0.024, pz + dx * shift);
+      obj.position.set(px, height(px, pz) + 0.024, pz);
       obj.rotation.y = -face - (item.side * Math.PI) / 2 + Math.sign(u) * Math.atan2(f, 2 - f);
-      this.outfit(obj);
+      this.outfit(obj, player);
     }
     this.sidewalks(time, player);
     this.crosswalks(time, player);

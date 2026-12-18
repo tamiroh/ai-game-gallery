@@ -180,12 +180,25 @@ function landingZone(s: Scenery, pad: (typeof helipads)[number]) {
   k.local(x, y, z, -heading, () => {
     const ring = (r: number, w: number, h: number, c: number) => {
       const at = (i: number, r: number): V => [r * Math.sin((i * TAU) / 64), h, r * Math.cos((i * TAU) / 64)];
-      for (let i = 0; i < 64; i++) k.quad(at(i, r), at(i + 1, r), at(i + 1, r + w), at(i, r + w), c);
+      for (let i = 0; i < 64; i++) k.quad(at(i, r), at(i, r + w), at(i + 1, r + w), at(i + 1, r), c);
     };
     k.post(0, -0.199, 0, 10.816, 0.264, 0xb1abad, Fx.concrete, 40);
     k.post(0, 0.065, 0, 9.829, 0.019, 0x426465, Fx.concrete, 40);
+    ring(9.142, 0.054, 0.094, navy);
     ring(8.514, 0.247, 0.095, cream);
+    ring(6.422, 0.057, 0.091, navy);
+    for (const d of [-1, 1]) {
+      k.local(0, 0, 0, d === 1 ? 0 : Math.PI, () => {
+        k.flat(0, 0.104, 7.266, 0.103, 1.448, cream, Fx.marking);
+        for (const a of [-1, 1]) {
+          k.local(a * 0.376, 0, 7.562, -a * 0.763, () => k.flat(0, 0.104, 0, 0.126, 1.188, cream, Fx.marking));
+          k.flat(a * 3.497, 0.103, 0, 0.172, 2.264, gold, Fx.marking);
+        }
+      });
+    }
     ring(5.542, 0.463, 0.095, gold);
+    k.flat(0, 0.092, 0, 4.978, 1.108, navy);
+    for (const d of [-1, 1]) k.flat(d * 1.985, 0.093, 0, 1.087, 6.261, navy);
     k.flat(0, 0.099, 0, 4.784, 0.898, white);
     for (const d of [-1, 1]) k.flat(d * 1.985, 0.1, 0, 0.873, 6.029, white);
     for (let i = 0; i < 20; i++) {
@@ -200,19 +213,29 @@ function landingZone(s: Scenery, pad: (typeof helipads)[number]) {
       k.post(0, 0, 0, 0.098, 5.941, iron);
       k.post(0, 0, 0, 0.19, 0.811, red);
       k.oval(0, 5.932, 0, 0.224, 0.262, 0.224, red, Fx.neon);
-      for (let i = 0; i < 6; i++) {
-        const v = i * 0.165;
-        const point = (u: number): V => [u * 2.472, 5.428 - 0.431 * u, 0];
-        k.rod(
-          point(v),
-          point(v + 0.166),
-          0.39 - 0.237 * v,
-          i % 2 ? white : red,
-          Fx.flag,
-          10,
-          0.39 - 0.237 * (v + 0.166),
-        );
-      }
+      k.local(0, 5.43, 0, heading - Math.PI * 0.317 - 0.28, () => {
+        for (let i = 0; i < 6; i++) {
+          k.sheet(
+            2,
+            10,
+            (u, v) => {
+              const t = (i + u) / 6,
+                r = 0.384 - 0.237 * t;
+              return [0.391 + t * 2.511, r * Math.cos(TAU * v) - 0.436 * t * t, r * Math.sin(TAU * v)];
+            },
+            () => (i % 2 ? white : red),
+            Fx.flag,
+            2,
+            1 / 6,
+            1,
+            i / 6,
+          );
+        }
+        for (let i = 0; i < 4; i++) {
+          const a = (i * TAU) / 4;
+          k.rod([0, 0, 0], [0.391, 0.386 * Math.cos(a), 0.386 * Math.sin(a)], 0.017, white, Fx.chrome, 5);
+        }
+      });
       k.box(0, 2.934, 0, 4.481, 1.687, 0.256, navy);
       k.front(0, 2.96, 0.149, 4.283, 1.482, white, Fx.directory + 12);
       k.local(0, 2.96, -0.149, Math.PI, () => k.front(0, 0, 0, 4.283, 1.482, white, Fx.directory + 12));

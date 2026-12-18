@@ -3,11 +3,15 @@ import { Fx, Kit, type V } from "./kit";
 import { shaft, floorSlab } from "./skyscrapers";
 import { rooftop } from "./roofs";
 import { car } from "./vehicles";
-import { TAU } from "./map";
+import { TAU, auroraHall } from "./map";
 import { clockFace, timepiece } from "./carillon";
 import { arch, fanlight } from "./arcades";
 import { badge } from "./signs";
 import { Grounds } from "./grounds";
+import { stationRow } from "./station-row";
+import { railDiagram } from "./rail-diagram";
+import { compassHall } from "./compass-hall";
+import { stationAirship } from "./airship";
 import { glazing } from "./glasshouse";
 import { cream, type Scenery } from "./scenery";
 import { eastTerminal, expressTrack, platforms, type Service } from "./transit";
@@ -240,6 +244,7 @@ function interior(g: Grounds) {
     }
     k.box(0, 15.087, 11.741, 19.382, 2.964, 0.643, gold, Fx.chrome);
     badge(k, 0, 15.07, 12.139, 18.991, 2.781, "express");
+    k.local(0, 15.07, 11.354, Math.PI, () => badge(k, 0, 0, 0, 18.991, 2.781, "express"));
     k.box(0, 10.316, 11.774, 19.382, 6.317, 0.716, coal, Fx.panel);
     for (const d of [-1, 1]) k.post(8.83 * d, 12.947, 11.621, 0.146, 7.41, bronze, Fx.chrome);
   });
@@ -269,7 +274,10 @@ function departures(g: Grounds) {
   const panel = new T.Mesh(new T.PlaneGeometry(18.831, 5.916), new T.MeshBasicMaterial({ map: display }));
   panel.position.set(g.x, 10.316, g.z + 12.222);
   panel.material.addEventListener("dispose", () => display.dispose());
-  g.s.view.scene.add(panel);
+  const back = panel.clone();
+  back.position.z = g.z + 11.334;
+  back.rotation.y = Math.PI;
+  g.s.view.scene.add(panel, back);
   const id = platforms.indexOf(eastTerminal);
   const label = (str: string, x: number, y: number, size: number, w: number, c: string) => {
     ctx.font = "900 " + size + "px Arial, sans-serif";
@@ -279,7 +287,7 @@ function departures(g: Grounds) {
   let last = -1;
   return (service: Service) => {
     const p = g.s.view.camera.position;
-    panel.visible = Math.abs(p.x - g.x) < 125 && Math.abs(p.z - g.z) < 137;
+    back.visible = panel.visible = Math.abs(p.x - g.x) < 125 && Math.abs(p.z - g.z) < 137;
     if (!panel.visible) return;
     const eta = Math.ceil(service.until(id));
     if (eta === last) return;
@@ -325,9 +333,17 @@ export function grandCentral(s: Scenery) {
   arcade(g);
   forecourt(g);
   g.finish(1174);
+  const west = new Grounds(s, auroraHall.x, auroraHall.z);
+  const airship = stationAirship(west);
+  compassHall(west);
+  stationRow(west);
+  const trains = railDiagram(west);
+  west.finish(387);
   const schedule = departures(g);
   const hands = timepiece(s, dialHeight, 5.163, 7.961, { x: depot.x, z: depot.z + 36.869 });
-  return (sim: Simulation) => {
+  return (sim: Simulation, t: number) => {
+    airship(sim.clockHour, t);
+    trains(sim.transit.lines);
     schedule(sim.transit.lines[1]);
     hands(sim.clockHour);
   };

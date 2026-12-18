@@ -242,7 +242,8 @@ function pilot(k: Kit, c: number, details: boolean) {
       k.rod([d * 0.294, 1.166, 0.055], [d * 0.299, 1.166, 0.055], 0.029, aqua, Fx.lamp, 9);
     }
     k.oval(0, 1.071, 0.408, 0.231, 0.087, 0.036, ink, Fx.rubber, 11, 7, 0.172);
-    k.front(0, 1.069, 0.43, 0.157, 0.046, ivory, Fx.poster);
+    for (const j of [-1, 0, 1])
+      k.box(j * 0.044, 1.071, 0.429, 0.032, 0.046, 0.008, j === 0 ? ivory : aqua, Fx.paint, 0, 0, -0.302);
   }
 }
 function dashboard(k: Kit) {

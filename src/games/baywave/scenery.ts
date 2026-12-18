@@ -1,14 +1,13 @@
 import * as T from "three";
+import { restore, release, uploaded, type PackedMesh } from "./mesh-storage";
 import { crown } from "./leaves";
+import { Sightlines } from "./sightlines";
 import { Airspace } from "./airspace";
 import { Ground } from "./surfaces";
 import { Kit, Fx, pick, type V } from "./kit";
-import { City, dice, height, TAU, type Point } from "./map";
+import { City, dice, height, spawn, TAU, type Point } from "./map";
 import type { View } from "./renderer";
 
-function uploaded(this: T.BufferAttribute) {
-  this.array = this.array.slice(0, 0);
-}
 function freeze(mesh: T.Mesh) {
   mesh.updateMatrixWorld();
   mesh.matrixAutoUpdate = false;
@@ -30,7 +29,16 @@ function compact(mesh: T.Mesh) {
   const effects = g.attributes.tint.array;
   for (let i = 3; i < effects.length; i += 4) {
     const id = effects[i];
-    if (id === Fx.flag || id === Fx.float || id === Fx.kelp || id === Fx.drumLeft || id === Fx.drumRight) return;
+    if (
+      id === Fx.flag ||
+      id === Fx.wash ||
+      id === Fx.tanzaku ||
+      id === Fx.float ||
+      id === Fx.kelp ||
+      id === Fx.drumLeft ||
+      id === Fx.drumRight
+    )
+      return;
   }
   const unit = sphere.radius < 15.9 ? 2048 : sphere.radius < 31.9 ? 1024 : sphere.radius < 63.9 ? 512 : 256;
   const center = mesh.position
@@ -53,7 +61,10 @@ function compact(mesh: T.Mesh) {
 type Section = Point & {
   mesh: T.Mesh;
   range: number;
+  reflection: number;
+  top?: number;
   elevation?: number;
+  packed?: PackedMesh;
   lod?: { near: T.BufferGeometry; far: T.BufferGeometry; distance: number };
 };
 type Detail = Point & { range: number; draw: (k: Kit) => void; mesh?: T.Mesh };
@@ -74,14 +85,16 @@ class Block {
 const cellSize = 151;
 const halfDiagonal = Math.SQRT1_2 * cellSize;
 export class Scenery {
-  kit = new Kit();
+  kit = new Kit(true);
   airspace = new Airspace();
+  sight = new Sightlines();
   ground = new Ground();
   courts: (Point & { y: number; angle: number; seed: number })[] = [];
   private blocks = new Map<number, Block>();
   private anchor = new T.Vector3(0, 1e4, 0);
   private quality = false;
   private queued = true;
+  private resident = new Map<Section, PackedMesh>();
   private variants = new Set<T.BufferGeometry>();
   constructor(
     readonly view: View,
@@ -110,21 +123,39 @@ export class Scenery {
   }
   detail(x: number, z: number, range: number, draw: (k: Kit) => void) {
     const block = this.block(x, z, range);
-    block.details.push({ x, z, range, draw });
+    const part: Detail = { x, z, range, draw };
+    block.details.push(part);
     block.detailReach = Math.max(range + 95, block.detailReach);
     this.queued = true;
+    return part;
   }
   flush(range = 0, castsShadow = true) {
     if (!this.kit.count) return;
+    const coarse = range > 227 ? this.kit.distantIndex() : undefined;
     const mesh = this.kit.mesh(this.view.material);
     if (!castsShadow) mesh.layers.disable(1);
     this.ground.add(mesh.geometry);
-    this.airspace.add(mesh.geometry);
-    if (range > 0) {
-      const { center, radius } = mesh.geometry.boundingSphere!;
-      this.section({ mesh, x: center.x, z: center.z, range: range + radius });
-    } else this.view.scene.add(mesh);
+    const top = this.airspace.add(mesh.geometry);
+    const { center, radius } = mesh.geometry.boundingSphere!;
+    const x = center.x,
+      z = center.z;
     fixed(mesh);
+    if (range > 0) {
+      let lod;
+      if (coarse && radius < 481) {
+        const near = mesh.geometry,
+          far = new T.BufferGeometry();
+        for (const [key, attribute] of Object.entries(near.attributes)) far.setAttribute(key, attribute);
+        far.setIndex(coarse.onUpload(uploaded));
+        far.boundingSphere = near.boundingSphere!.clone();
+        this.variants.add(near);
+        this.variants.add(far);
+        lod = { near, far, distance: 143 + radius };
+      }
+      const beyond = (spawn.x - x) ** 2 + (spawn.z - z) ** 2 > (range + radius) ** 2;
+      const packed = beyond ? this.view.storage?.pack(mesh.geometry, lod?.far) : undefined;
+      this.section({ mesh, x, z, top, range: range + radius, reflection: radius + 78 + top * 6.7, lod, packed });
+    } else this.view.scene.add(mesh);
     return mesh;
   }
   instances(
@@ -172,11 +203,20 @@ export class Scenery {
       this.variants.add(lod.near);
       this.variants.add(lod.far);
     }
-    this.section({ mesh, x: center.x, z: center.z, elevation: center.y, range: range + radius, lod });
+    this.section({
+      mesh,
+      x: center.x,
+      z: center.z,
+      elevation: center.y,
+      range: range + radius,
+      reflection: radius + Math.max(95, center.y * 8.4),
+      lod,
+    });
   }
   dispose() {
     for (const g of this.variants) g.dispose();
     this.variants.clear();
+    this.resident.clear();
   }
   prepare(p: Point & { y?: number }, instant = false) {
     const high = p.y ?? 0;
@@ -185,10 +225,26 @@ export class Scenery {
     const low = this.view.low;
     if (!this.queued && low === this.quality && dx * dx + dz * dz < 0.777 && Math.abs(high - this.anchor.y) < 1) return;
     this.queued = false;
+    if (this.view.storage) {
+      this.view.storage = undefined;
+      this.kit = new Kit(true);
+    }
     this.quality = low;
     this.anchor.set(p.x, high, p.z);
+    this.sight.prepare(this.anchor);
     const scale = low ? 0.68 : 1;
     const reach = scale * (1 + Math.min(0.73, Math.max(0, (high - 69) * 0.0063)));
+    for (const [q, data] of this.resident) {
+      const radius = q.range * Math.max(1, reach) + 189;
+      if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 <= radius ** 2) continue;
+      if (q.lod) {
+        q.lod.near.dispose();
+        q.lod.far.dispose();
+      } else q.mesh.geometry.dispose();
+      release(data);
+      q.packed = data;
+      this.resident.delete(q);
+    }
     let budget = instant ? Infinity : 4;
     for (const block of this.blocks.values()) {
       const d = (block.x - p.x) ** 2 + (block.z - p.z) ** 2;
@@ -202,15 +258,28 @@ export class Scenery {
       }
       block.root.visible = true;
       for (const zone of block.sections) {
-        const altitude = zone.elevation === undefined || p.y === undefined ? 0 : zone.elevation - high;
+        const altitude =
+          p.y === undefined
+            ? 0
+            : zone.elevation !== undefined
+              ? zone.elevation - high
+              : Math.max(0, high - (zone.top ?? high) - 6);
         const dist = (zone.x - p.x) ** 2 + (zone.z - p.z) ** 2 + altitude ** 2;
         const visible = dist < (zone.range * (zone.range > 315 ? reach : scale)) ** 2;
         zone.mesh.visible = visible;
+        if (!visible) continue;
+        if (zone.packed) {
+          this.resident.set(zone, zone.packed);
+          restore(zone.packed);
+          zone.packed = undefined;
+        }
+        this.sight.layers(zone.mesh, dist < (zone.reflection * reach) ** 2, zone.top);
         const lod = zone.lod;
-        if (visible && lod) zone.mesh.geometry = dist < (lod.distance * scale) ** 2 ? lod.near : lod.far;
+        if (lod) zone.mesh.geometry = dist < (lod.distance * scale) ** 2 ? lod.near : lod.far;
       }
       for (const part of block.details) {
-        const dist = (part.x - p.x) ** 2 + (part.z - p.z) ** 2;
+        const altitude = high > 36 ? Math.max(0, high - this.airspace.floor(part.x, part.z) - 6) : 0;
+        const dist = (part.x - p.x) ** 2 + (part.z - p.z) ** 2 + altitude ** 2;
         const max = part.range * (low ? 0.78 : 1);
         if (dist > (max + 95) ** 2 && part.mesh) this.release(part);
         else if (dist < (max + 19) ** 2 && !part.mesh) {
@@ -224,7 +293,10 @@ export class Scenery {
           fixed(part.mesh);
           budget--;
         }
-        if (part.mesh) part.mesh.visible = dist < max ** 2;
+        if (part.mesh) {
+          part.mesh.visible = dist < max ** 2;
+          if (part.mesh.visible) this.sight.layers(part.mesh, dist < Math.max(58, max * 0.702) ** 2);
+        }
       }
     }
   }
@@ -276,14 +348,43 @@ export function bench(k: Kit, x: number, y: number, z: number, angle = 0) {
 export function vending(k: Kit, x: number, y: number, z: number, face = 0, blue = false) {
   k.local(x, y, z, face, () => {
     const color = blue ? 0x278cd7 : 0xe13a3c;
-    k.box(0, 1, 0, 1.28, 1.94, 0.78, color);
+    const trim = blue ? 0x1c4d88 : 0x9c3031;
+    const brand = blue ? 14 : 2;
+    const label = 0xd7e3ed;
+    k.box(0, 1, 0, 1.28, 1.94, 0.78, color, Fx.lacquer);
+    k.box(0, 0.068, 0, 1.227, 0.137, 0.754, iron);
+    k.box(0, 1.969, 0, 1.295, 0.063, 0.797, trim);
+    for (const side of [-1, 1]) {
+      k.local(0, 0, 0, (side * Math.PI) / 2, () => {
+        k.front(0, 1.064, 0.646, 0.627, 1.166, trim);
+        k.front(0, 1.012, 0.651, 0.596, 1.034, cream);
+        k.front(0, 1.01, 0.656, 0.576, 0.285, label, Fx.sign + brand);
+        for (const d of [-1, 1]) {
+          k.front(0, 1.012 + d * 0.232, 0.657, 0.597, 0.036, color);
+          k.front(0, 1.012 + d * 0.388, 0.657, 0.381, 0.082, trim);
+        }
+        for (let i = 0; i < 4; i++) k.front(0, 0.214 + i * 0.054, 0.648, 0.547, 0.026, trim);
+      });
+    }
+    k.local(0, 0, 0, Math.PI, () => {
+      k.front(0, 1.013, 0.396, 1.161, 1.699, trim);
+      k.front(0, 1.329, 0.402, 1.086, 0.984, color);
+      k.front(0, 0.489, 0.405, 1.067, 0.526, 0x9caab7, Fx.poster + 2);
+      k.front(0, 1.314, 0.407, 0.868, 0.416, label, Fx.sign + brand);
+      for (const sign of [-1, 1]) k.front(sign * 0.439, 0.972, 0.413, 0.091, 0.122, 0xe2e3cb);
+    });
     k.box(0, 1.44, 0.38, 1.17, 0.884, 0.035, iron);
-    k.front(0, 1.44, 0.411, 1.12, 0.84, 0xffffff, Fx.sign - 40 + (blue ? 1 : 0));
+    k.front(0, 1.44, 0.411, 1.12, 0.84, 0xffffff, Fx.poster + (blue ? 1 : 0));
     k.box(0.29, 0.83, 0.412, 0.347, 0.234, 0.075, iron);
     k.front(0.29, 0.86, 0.46, 0.21, 0.066, 0x83fcab, Fx.neon);
     k.box(0, 0.324, 0.4, 0.883, 0.254, 0.041, iron);
     k.box(0, 0.36, 0.426, 0.804, 0.099, 0.04, 0x7d8a9c);
-    k.front(-0.288, 0.767, 0.404, 0.5, 0.23, 0xffffff, Fx.sign + 3);
+    k.front(-0.288, 0.767, 0.404, 0.5, 0.23, label, Fx.sign + brand);
+    k.box(0.291, 0.757, 0.457, 0.183, 0.028, 0.018, 0x132238);
+    k.box(0.517, 0.806, 0.411, 0.084, 0.181, 0.079, 0xc8c7b4, Fx.chrome);
+    k.box(0.517, 0.818, 0.454, 0.025, 0.122, 0.021, iron);
+    k.front(0, 0.231, 0.423, 0.742, 0.049, trim);
+    for (const d of [-1, 1]) k.box(0.591 * d, 1.441, 0.412, 0.044, 0.891, 0.052, cream);
     k.box(0, 1.88, 0.386, 1.23, 0.055, 0.094, 0xffeca0, Fx.neon);
   });
 }
@@ -345,10 +446,9 @@ export function shrub(k: Kit, x: number, y: number, z: number, w: number, h: num
     }
   }
 }
-export function palm(k: Kit, x: number, z: number, h: number, seed: number) {
+export function palm(k: Kit, x: number, z: number, h: number, seed: number, y = height(x, z)) {
   const r = dice(seed);
-  const y = height(x, z),
-    dx = (r() - 0.5) * 1.8;
+  const dx = (r() - 0.5) * 1.8;
   const point = (t: number): V => [x + dx * t * t, y + h * t, z + 0.34 * Math.sin(t * 2.3)];
   for (let i = 0; i < 13; i++) {
     const t = i / 13;

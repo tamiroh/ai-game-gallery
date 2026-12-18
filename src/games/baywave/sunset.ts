@@ -99,7 +99,7 @@ export class Sunset {
       return mesh;
     });
   }
-  tick(time: number, player: Point, outfit: (mesh: T.Mesh) => void) {
+  tick(time: number, player: Point, outfit: (mesh: T.Mesh, player: Point) => void) {
     const { camera, light, low } = this.view;
     const visible =
       Math.abs(camera.position.x - 7) < 126 &&
@@ -130,12 +130,11 @@ export class Sunset {
       const x = 6.395 - 3.48 * curve + side * (0.534 + 0.094 * Math.sin(z * 0.212 + i));
       if (Math.hypot(x - camera.position.x, z - camera.position.z) > (low ? 79 : 117)) continue;
       const turn = clamp(Math.min(d, Math.abs(d - 271), 542 - d) / 1.033);
-      const dodge = clamp(2.486 - Math.hypot(player.x - x, player.z - z));
       obj.visible = true;
       const slope = 1.74 * (smooth(10, 3.1, Math.abs(z - 184)) - smooth(10, 3.1, Math.abs(z - 182)));
       obj.rotation.y = (d < 271 ? -1 : 1) * turn * Math.PI * 0.5 * side + Math.PI / 2 + Math.atan(slope);
-      obj.position.set(x + (curve > 0.53 && player.x > 3.7 ? -1 : side) * dodge * 0.86, 0.02, z);
-      outfit(obj);
+      obj.position.set(x, 0.02, z);
+      outfit(obj, player);
     }
   }
 }

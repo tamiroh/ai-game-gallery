@@ -1,10 +1,11 @@
+import { loadingBay } from "./workshops";
 import { bluePool } from "./pearl-rise";
 import { isEastBridge, strand, river } from "./eastbank";
 import { pavement as finishRoad } from "./pavement";
 import { centerLights } from "./crossroads";
 import { Fx, Kit, type V } from "./kit";
-import { marinas } from "./water";
-import { canalBridges, core, height, span } from "./map";
+import { landings } from "./pier-access";
+import { footbridgeDistance, canalBridges, core, height, span, terrainLevel, venueApproach } from "./map";
 import { bench, cream, ground, iron, palm, type Scenery } from "./scenery";
 
 const asphalt = 0x555766,
@@ -31,12 +32,29 @@ export function streets(s: Scenery) {
   const k = s.kit,
     city = s.city;
   for (const { x, z, w, d } of core) {
-    ground(k, x, z, w, d, -0.015, pavement, Fx.tile);
+    const n = x - w / 2 < -230 || (z < 51 && x + w / 2 > 12 && x - w / 2 < 62) ? w : 1;
+    k.sheet(
+      n,
+      1,
+      (u, v) => {
+        const px = x + (Math.round(u * n) * w) / n - w / 2;
+        return [px, terrainLevel(height(px, z)), z + (0.5 - v) * d];
+      },
+      () => pavement,
+      Fx.tile,
+      1,
+    );
   }
   s.flush();
   for (const o of city.coastline) {
-    if (isEastBridge(o.x, o.z)) continue;
+    if (o.z > 1450 && o.x > -236 && o.x < -183) continue;
+    if (o.x >= 528 && o.x < 556 && o.z >= 73 && o.z <= 147) continue;
+    if (isEastBridge(o.x, o.z) || (o.x === 37 && footbridgeDistance(o.z) < 4.1)) continue;
     const alongX = o.d === 0.55;
+    const gates = landings
+      .filter((m) => (alongX ? m.dz !== 0 && m.z + m.edge * m.dz === o.z : m.dx !== 0 && m.x + m.edge * m.dx === o.x))
+      .map((m) => (alongX ? m.x - o.x : m.z - o.z))
+      .sort((a, b) => a - b);
     const L = alongX ? o.w : o.d;
     const distant = Math.abs(o.x) > 410 || o.z < -354 || o.z > 355;
     const n = Math.max(1, Math.round(L / (distant && o.x !== 37 ? 5.136 : 3.55)));
@@ -53,7 +71,7 @@ export function streets(s: Scenery) {
       const lo = p(a, 0.044),
         hi = p(b, 0.044);
       const bridge = alongX && o.x === 37;
-      const pier = o.z > 706 && Math.abs(o.x + 563) < 33;
+      const pier = (o.z > 706 && Math.abs(o.x + 563) < 33) || (o.z > 1398 && o.x >= -246 && o.x <= -174);
       const base = bridge || pier ? -0.387 : -3;
       const bot = p(a, base),
         end = p(b, base);
@@ -69,16 +87,28 @@ export function streets(s: Scenery) {
         hi[0] > bluePool.x - bluePool.width / 2
       )
         continue;
-      if (marinas.some((m) => Math.hypot(m.x - (lo[0] + hi[0]) / 2, m.z - (lo[2] + hi[2]) / 2) < 5.54)) continue;
-      k.rod(lo, hi, 0.236, 0xd5cabb, Fx.stone, 4, 0.236, false);
-      const rail = bridge ? 0xc54643 : 0x38546a;
-      k.rod(p(a, 0.014), p(a, 1.16), 0.087, rail, Fx.paint, 5);
-      k.rod(p(a, 1.1), p(b, 1.1), 0.074, rail, Fx.paint, 5, 0.074, false);
-      for (const t of [0.5, 0.78]) k.rod(p(a, t), p(b, t), 0.032, rail, Fx.paint, 4, 0.032, false);
-      if (bridge) {
-        for (let m = 0; m < 5; m++)
-          k.rod(p(a + m / n / 5, 0.21), p(a + m / n / 5, 1.12), 0.036, rail, Fx.paint, 4, 0.036, false);
+      const fence = (l: number, r: number) => {
+        if (r - l < 0.002 / L) return;
+        k.rod(p(l, 0.044), p(r, 0.044), 0.236, 0xd5cabb, Fx.stone, 4, 0.236, false);
+        const rail = bridge ? 0xc54643 : 0x38546a;
+        k.rod(p(l, 0.014), p(l, 1.16), 0.087, rail, Fx.paint, 5);
+        k.rod(p(l, 1.1), p(r, 1.1), 0.074, rail, Fx.paint, 5, 0.074, false);
+        for (const t of [0.5, 0.78]) k.rod(p(l, t), p(r, t), 0.032, rail, Fx.paint, 4, 0.032, false);
+        if (bridge)
+          for (let m = 0; m < 5; m++) {
+            const v = l + (m * (r - l)) / 5;
+            k.rod(p(v, 0.21), p(v, 1.12), 0.036, rail, Fx.paint, 4, 0.036, false);
+          }
+      };
+      let left = a;
+      for (const gate of gates) {
+        const start = (gate - 1.726) / L + 0.5,
+          end = (gate + 1.726) / L + 0.5;
+        if (start >= b || end <= left) continue;
+        fence(left, start);
+        left = end;
       }
+      fence(left, b);
     }
     if (k.count > 4700 || distant) s.flush(573);
   }
@@ -102,8 +132,12 @@ export function streets(s: Scenery) {
       if (major) mark(0, side * 0.111, run - 12, 0.114, amber);
       for (let u = -4; u <= 4; u++) mark((length / 2 - 8.1) * side, u * 1.1, 3.21, 0.59);
       mark((length / 2 - 10.51) * side, side * (alongX ? -2.75 : 2.75), 0.31, 5.03);
-      const px = x + (alongX ? 13 : -6.85) * side,
+      let px = x + (alongX ? 13 : -6.85) * side,
         pz = z + (alongX ? 6.85 : 13) * side;
+      if (loadingBay(px, pz) || venueApproach(px, pz)) {
+        if (alongX) px -= 4.625 * side;
+        else pz -= 4.625 * side;
+      }
       if (!(!alongX && x === -4 && side === -1) && !(alongX && z === -40 && side === -1)) {
         lamp(
           k,
@@ -118,6 +152,7 @@ export function streets(s: Scenery) {
     if (![34, -114].includes(z) && ![-4, 226].includes(x)) {
       for (let i = -3; i <= 3; i++) mark(i * 6.4, 0, 3.32, 0.139);
     }
+    if (k.count > 15781) s.flush(933);
     s.detail(x, z, 123, (k) => {
       finishRoad(k, a, b, width, alongX ? z === 34 || z === -114 : x === -4 || x === 226, true);
       for (const side of [-1, 1]) {
@@ -132,6 +167,7 @@ export function streets(s: Scenery) {
       }
     });
   }
+  s.flush(991);
   centerLights(s);
   ground(k, 6.98, 190, 9.8, 311, 0.003, 0xc2946b, Fx.deck);
   for (let j = 0; j < 17; j++) {
@@ -152,6 +188,7 @@ export function streets(s: Scenery) {
       city.solid(8, z + 1.23, 0.72, 2.37, 1.02);
     }
   }
+  s.flush(784);
   for (const z of canalBridges) {
     const color = z === 34 ? 0xf24b39 : 0x587687;
     for (let i = 0; i < 50; i++) {
@@ -193,5 +230,5 @@ export function streets(s: Scenery) {
       }
     }
   }
-  s.flush();
+  s.flush(988);
 }

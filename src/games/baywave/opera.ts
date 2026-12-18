@@ -302,7 +302,7 @@ function gardens(g: Grounds) {
       g.post(x, z, dark, bulb, 6.997);
       g.detail(x, z, 139, (k) => {
         k.box(1.089 * sign, 6.437, 0, 2.437, 0.083, 0.084, gold);
-        k.box(1.207 * sign, 4.922, 0, 1.939, 3.081, 0.052, 0xb54337, Fx.flag);
+        k.box(1.207 * sign, 4.922, 0, 1.939, 3.081, 0.052, 0xb54337, Fx.silk);
         badge(k, 1.207 * sign, 5.536, 0.084, 1.86, 0.841, i % 2 === 0 ? "opera" : "concert");
         k.oval(1.16 * sign, 4.521, 0.115, 0.384, 0.311, 0.05, pearl, Fx.paint, 8, 4, 0, 0, 0.336);
         k.box(1.16 * sign + 0.178, 4.914, 0.121, 0.053, 0.819, 0.032, pearl);

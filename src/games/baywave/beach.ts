@@ -47,7 +47,7 @@ export function pennant(k: Kit, x: number, y: number, z: number, c: number, scal
     k.quad(u, v, b, a, color, Fx.flag, 1 / n, 1, i / n);
   }
 }
-function boards(k: Kit, x: number, y: number, z: number) {
+export function boards(k: Kit, x: number, y: number, z: number) {
   for (let j = 0; j < 4; j++) {
     const c = colors[j];
     const h = 2.23 + j * 0.18;

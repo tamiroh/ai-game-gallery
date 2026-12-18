@@ -1,10 +1,33 @@
+import { otterShoal } from "./otter-point";
+import { spray, sailStarts } from "./wind-line";
+import { marinas } from "./pier-access";
 import { shelteredRocks } from "./headlands";
 import { expressColumns } from "./transit";
 import { strait, supportPositions, canals, river, foothills } from "./eastbank";
-import { breakwater, festival, inside, clamp, canalBridges, dice, dist, smooth, TAU, type Point } from "./map";
+import {
+  breakwater,
+  rescuePier,
+  fireboat,
+  festival,
+  inside,
+  clamp,
+  canalBridges,
+  footbridgeDistance,
+  dice,
+  dist,
+  smooth,
+  TAU,
+  type Point,
+} from "./map";
 
 export const waterLevel = -1.85;
 export function swell(x: number, z: number, time: number) {
+  if (x > 3487 && z > -340 && z < -65) {
+    const depth = smooth(3487, 3498, x) * smooth(-340, -289, z) * smooth(-65, -112, z);
+    const a = 0.458 * (x - 3488) + 0.109 * z + time * 2.218;
+    const b = 0.857 * (x - 3488) - 0.168 * z + time * 3.183;
+    return depth * (0.207 * Math.sin(a) + 0.066 * Math.cos(b) + 0.041 * Math.sin(a * 2));
+  }
   const deep = smooth(455, 632, z);
   const tide =
     0.11 * Math.sin(0.171 * x + 0.482 * z + time * 1.73) +
@@ -19,30 +42,7 @@ export const turbines = [
   { x: 967, z: 692 },
 ];
 export const fleetPiers = [2844.718, 2897.637, 3011.593, 3074.739, 3132.267];
-export const marinas = [
-  { name: "Sunset Marina", x: 8, z: 130, heading: Math.PI / 2, berth: { x: 22, z: 130 } },
-  { name: "Carnival Wharf", x: 213, z: 131, heading: Math.PI, berth: { x: 213, z: 146 } },
-  { name: "East Harbor", x: 369, z: 101, heading: Math.PI, berth: { x: 369, z: 116 } },
-  { name: "Beacon Landing", x: 86, z: 324, heading: 0, berth: { x: 86, z: 308 } },
-  { name: "North Marina", x: 66, z: -209, heading: -Math.PI / 2, berth: { x: 52, z: -209 } },
-  { name: "Park Pier", x: 560, z: 183, heading: -Math.PI / 2, berth: { x: 546, z: 183 } },
-  { name: "Riverwalk", x: 66, z: -610, heading: -Math.PI / 2, berth: { x: 52, z: -610 } },
-  { name: "Fisher Pier", x: -563, z: 774, heading: Math.PI, berth: { x: -563, z: 790 } },
-  { name: "Wind Coast", x: 799, z: 654, heading: Math.PI, berth: { x: 799, z: 670 } },
-  { name: "Dome Landing", x: -17, z: 998, heading: 0, berth: { x: -17, z: 982 } },
-  { name: "Festival Pier", x: 249, z: 1445, heading: Math.PI, berth: { x: 249, z: 1461 } },
-  { name: "Ocean Walk Pier", x: 1022, z: 181, heading: Math.PI / 2, berth: { x: 1038, z: 181 } },
-  { name: "Castle Pier", x: 1476, z: -1108, heading: -Math.PI / 2, berth: { x: 1460, z: -1108 } },
-  { name: "Sailfront Pier", x: 1476, z: 97, heading: -Math.PI / 2, berth: { x: 1460, z: 97 } },
-  { name: "Golden Marina", x: 1476, z: 1236, heading: -Math.PI / 2, berth: { x: 1460, z: 1236 } },
-  { name: "College Marina", x: 2200, z: -947, heading: -Math.PI / 2, berth: { x: 2184, z: -947 } },
-  { name: "Jade Quay", x: 2124, z: 506, heading: Math.PI / 2, berth: { x: 2140, z: 506 } },
-  { name: "Opera Landing", x: 2200, z: 643, heading: -Math.PI / 2, berth: { x: 2184, z: 643 } },
-  { name: "Mariner Wharf", x: 2421, z: 1372, heading: Math.PI, berth: { x: 2421, z: 1388 } },
-  { name: "Circuit Pier", x: 3484, z: 49, heading: Math.PI / 2, berth: { x: 3500, z: 49 } },
-  { name: "College Pier", x: 2536, z: -1276, heading: 0, berth: { x: 2536, z: -1292 } },
-  { name: "Alba Marina", x: 2944, z: 1372, heading: Math.PI, berth: { x: 2944, z: 1388 } },
-];
+export { marinas } from "./pier-access";
 export function nearestMarina(p: Point, water: boolean) {
   let nearest = 0;
   let length = Infinity;
@@ -65,10 +65,10 @@ export function bridge(x: number, z: number) {
   if (z > 371) return 0;
   if (x < 12 || x > 62) return 0;
   const d = Math.min(...canalBridges.map((p) => Math.abs(p - z)));
-  return 1 - smooth(12, 31, d);
+  return Math.max(1 - smooth(12, 31, d), 1 - smooth(4, 16, footbridgeDistance(z)));
 }
 function eastChannel(x: number, z: number) {
-  if (shelteredRocks(x, z)) return false;
+  if (otterShoal(x, z) || shelteredRocks(x, z)) return false;
   if (x < 1469) {
     if ((z < 53.5 && x < 1054) || (z < 594 && x < 1030) || (z < -823 && x < 1168)) return false;
     if (z < -760 && x < 1170) return false;
@@ -100,6 +100,10 @@ function westChannel(x: number, z: number) {
   if (z < -746) return false;
   if (z > 728) {
     if (inside({ x, z }, breakwater, 3.84) || inside({ x, z }, festival, 3.184)) return false;
+    if (z > 1398 && x > -251 && x < -169) {
+      if (rescuePier.some((r) => inside({ x, z }, r, 3.641))) return false;
+      if (Math.abs(x - fireboat.x) < 28.666 && Math.abs(z - fireboat.z) < fireboat.side + 3.774) return false;
+    }
     if (Math.abs(x + 152) < 13 && (z < 766 || (z > 928 && z < 995))) return false;
     if (x < -336 && x > -392 && z > 1082 && z < 1336) return false;
   }
@@ -118,8 +122,9 @@ function westChannel(x: number, z: number) {
   }
   if (z < 54) {
     const d = Math.min(Math.abs(z - 34), Math.abs(z + 114), Math.abs(z + 262), Math.abs(z + 482), Math.abs(z + 686));
-    return Math.abs(x - 37) <= 10 + clamp(d - 12, 0, 12);
+    return Math.abs(x - 37) <= Math.min(10 + clamp(d - 12, 0, 12), 14 + clamp(footbridgeDistance(z) - 6, 0, 8));
   }
+  if (x > 525 && z > 67 && z < 154) return false;
   if (x > 531 && z > 204 && z < 290) return false;
   if (z < 139 && x > 128 && x < 256) return false;
   if (z < 109 && x > 273 && x < 393) return false;
@@ -276,7 +281,18 @@ export function moveFleet(fleet: Fleet, time: number) {
     }
   }
 }
-export function avoidShips(p: Point, fleet: Fleet) {
+export function avoidShips(p: Point, fleet: Fleet, t: number) {
+  if (p.x > 3492 && p.z > -298 && p.z < -105) {
+    for (let i = 0; i < sailStarts.length; i++) {
+      const q = spray(t, i);
+      const dx = p.x - q.x,
+        dz = p.z - q.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= 3.426) continue;
+      if (d < 0.001) sail(p, 3.426, 0);
+      else sail(p, dx * (3.426 / d - 1), dz * (3.426 / d - 1));
+    }
+  }
   for (const boat of fleet) {
     if (dist(p, boat) > boat.size * 0.546 + 2) continue;
     const u = Math.cos(boat.yaw),

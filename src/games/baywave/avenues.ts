@@ -1,3 +1,4 @@
+import { crossing } from "./prism-plan";
 import { SpatialIndex } from "./spatial";
 import { scenicCurve } from "./hillside";
 import { eastRoads } from "./eastbank";
@@ -10,8 +11,10 @@ import { Fx, Kit, type V } from "./kit";
 import {
   breakwater,
   highlands,
+  terrainLevel,
   crossingDeck,
   festival,
+  festivalEntrance,
   clamp,
   dist,
   height,
@@ -33,7 +36,7 @@ export interface Avenue extends Street {
   curved: boolean;
   park?: boolean;
 }
-export const crossing = { x: -152, z: -584 };
+
 const steel = 0x676679,
   white = 0xefebdb,
   asphalt = 0x545663;
@@ -389,6 +392,19 @@ export function designRoads(city: City) {
   return streets;
 }
 
+function gridLine(start: number, end: number, step: number, seams: number[]) {
+  if (!step) return [start, end];
+  const values = [start, end];
+  for (let q = Math.floor(start / step + 1) * step; q < end; q += step) values.push(q);
+  for (const q of seams) if (start < q && q < end && q % step !== 0) values.push(q);
+  return values.sort((a, b) => a - b);
+}
+function relief(x: number, z: number, beach: boolean) {
+  const y = beach ? beachHeight(x, z) : height(x, z);
+  const center = smooth(-401, -390, x) * smooth(-364, -352, z) * smooth(358, 346, z);
+  const cut = (1 - center) * smooth(0, 0.583, y) * mix(0.108, 0.07, smooth(-882, -997, z));
+  return terrainLevel(y - cut);
+}
 function terrain(s: Scenery) {
   const k = s.kit;
   for (const area of outer) {
@@ -397,58 +413,55 @@ function terrain(s: Scenery) {
     const port = area === breakwater;
     const cols = Math.ceil(w / 136),
       rows = Math.ceil(d / 136);
+    const edge = (a: number, length: number, i: number, n: number) => {
+      const v = a + length * (i / n - 0.5);
+      return i === 0 || i === n ? v : Math.round(v / 5) * 5;
+    };
+    const edgeX = (i: number) => edge(x, w, i, cols);
+    const edgeZ = (j: number) => edge(z, d, j, rows);
     for (let i = 0; i < cols; i++)
       for (let j = 0; j < rows; j++) {
-        const left = x - w / 2 + (w * i) / cols,
-          right = left + w / cols;
-        const top = z - d / 2 + (d * j) / rows,
-          bottom = top + d / rows;
+        const left = edgeX(i),
+          right = edgeX(i + 1),
+          top = edgeZ(j),
+          bottom = edgeZ(j + 1);
         const upland = area === highlands;
-        const rise = upland
-          ? true
-          : port
+        const rise =
+          upland ||
+          (port
             ? left < -85 && right > -225 && top < 1100
             : left < -226 ||
               (top < 514 && bottom > 372 && left < 704) ||
-              (top < 648 && bottom > 574 && right > -224 && left < -86);
+              (top < 648 && bottom > 574 && right > -224 && left < -86));
         const hilly = left < -626 || (left < -390 && bottom > 292);
         const beach = !port && top >= 648;
-        const n = upland
-          ? Math.ceil((right - left) / 4.57)
-          : rise
-            ? Math.ceil((right - left) / (beach ? 1.82 : left > -530 ? 1.64 : 5.73))
-            : 1;
-        const m = upland
-          ? Math.ceil((bottom - top) / 4.57)
-          : rise
-            ? Math.ceil((bottom - top) / (beach ? 1.813 : 5.83))
-            : 1;
-        const point = (a: number, b: number): V => {
-          const px = mix(left, right, a / n),
-            pz = mix(top, bottom, b / m);
-          const depth = upland ? 0.085 : rise ? 0.123 - (port || px > -229 ? 0 : 0.102 * smooth(635, 648, pz)) : 0.023;
-          return [px, (beach ? beachHeight(px, pz) : height(px, pz)) - depth, pz];
-        };
+        const terraces = bottom >= -882 && top < 556 && left < -231 && right > -390;
+        const spacing = !rise ? 0 : beach ? 2 : terraces ? 1 : left < -390 || upland ? 5 : 2;
+        const xs = gridLine(left, right, spacing, [-892, -888, -390]).filter(
+          (x) => !terraces || x >= -390 || x % 5 === 0 || x === left,
+        );
+        const zs = gridLine(top, bottom, !rise ? 0 : beach ? 2 : 5, [-708, -352, 346]);
+        const n = xs.length - 1,
+          m = zs.length - 1;
         const grass = hilly || top < -746 || (left > 756 && bottom < 100);
-        const split = !port && left < -200 ? clamp(Math.floor(((626 - top) * m) / (bottom - top) + 0.5), 0, m) : m;
-        if (split)
+        const split = !port && left < -200 ? zs.findLastIndex((z) => z <= 628) : m;
+        const part = (start: number, end: number, tint: number, fx: number) => {
+          if (start >= end) return;
           k.sheet(
             n,
-            split,
-            (u, v) => point(u * n, (1 - v) * split),
-            () => (grass ? 0x87a74c : 0xb9afaa),
-            grass ? Fx.grass : Fx.tile,
+            end - start,
+            (u, v) => {
+              const x = xs[Math.round(u * n)],
+                z = zs[Math.round(end - v * (end - start))];
+              return [x, relief(x, z, beach), z];
+            },
+            () => tint,
+            fx,
             1,
           );
-        if (split < m)
-          k.sheet(
-            n,
-            m - split,
-            (u, v) => point(u * n, m - v * (m - split)),
-            () => 0xe6bd84,
-            Fx.sand,
-            1,
-          );
+        };
+        part(0, split, grass ? 0x87a74c : 0xb9afaa, grass ? Fx.grass : Fx.tile);
+        part(Math.max(split, 0), m, 0xe6bd84, Fx.sand);
         if (k.count > 7900) s.flush(842);
       }
     s.flush(842);
@@ -613,7 +626,7 @@ function pave(
         if (!major && side === 1) continue;
         const pos = (j + (side < 0 ? 0.43 : 0.57)) / lights;
         const { x, z, angle } = along(street, pos, (half + 1.04) * side);
-        if (Math.abs(x - 1009.4) < 11 && Math.abs(z - 321) < 11) continue;
+        if ((Math.abs(x - 1009.4) < 11 && Math.abs(z - 321) < 11) || festivalEntrance(x, z)) continue;
         if (
           (z < -352 && x > 10 && x < 64) ||
           (curved && (crowded(x, z) || (Math.abs(x + 903) < 17 && Math.abs(z + 98) < 11)))

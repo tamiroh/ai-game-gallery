@@ -1,4 +1,5 @@
 import { parasol, pennant } from "./beach";
+import { yachtClub } from "./yacht-club";
 import { ship } from "./harbor";
 import { Fx, pick, type V } from "./kit";
 import { person } from "./life";
@@ -54,29 +55,6 @@ function club(s: Scenery) {
   s.view.lamps.lamp(x, z + 15, 18, 0x74efff, 0.688);
   k.local(x, 0, z, 0, () => {
     k.box(0, 0.024, 0, 44.797, 0.123, 35.214, 0xc19777, Fx.deck);
-    k.box(0, 4.45, 0, 34.73, 8.841, 22.13, glass, Fx.glass);
-    k.box(0, 0.684, 0, 35.138, 1.237, 22.737, ivory, Fx.panel);
-    k.box(0, 4.561, 0, 38.219, 0.677, 25.2, ivory);
-    k.box(0, 4.362, 0, 38.32, 0.19, 25.36, ocean);
-    for (const side of [-1, 1]) {
-      for (let i = -7; i <= 7; i++) {
-        k.box(2.431 * i, 4.41, side * 11.197, 0.124, 8.719, 0.33, ivory);
-        if (i !== 0 && Math.abs(i) % 3 !== 0)
-          k.front(2.431 * i - 1.215, 2.617, side * 11.075, 2.286, 2.81, 0xffffff, Fx.window + 8);
-      }
-      for (let j = -4; j <= 4; j++) k.box(side * 17.426, 4.467, j * 2.613, 0.268, 8.712, 0.13, ivory);
-      k.box(0, 5.565, side * 12.479, 37.911, 0.107, 0.082, railColor);
-      for (let j = -16; j <= 16; j++) k.post(j * 1.163, 4.815, side * 12.476, 0.034, 0.746, iron, Fx.paint, 4);
-    }
-    k.box(0, 2.143, 11.685, 5.532, 4.122, 1.671, ocean);
-    for (const side of [-1, 1]) {
-      k.box(1.219 * side, 1.981, 12.55, 2.206, 3.726, 0.059, glass, Fx.glass);
-      k.box(side * 0.243, 1.771, 12.626, 0.054, 1.216, 0.148, cream);
-    }
-    k.box(0, 5.574, 13.079, 16.763, 3.22, 0.712, ocean);
-    k.front(0, 5.575, 13.454, 16.371, 2.988, 0xffffff, Fx.directory + 14);
-    k.box(0, 7.205, 13.361, 16.7, 0.102, 0.183, 0x65f7ed, Fx.neon);
-    k.box(0, 8.997, 0, 37.717, 0.575, 24.482, ivory);
     for (let j = -1; j <= 1; j++) {
       const origin = 11.796 * j;
       const height = 16 - j * 3;
@@ -123,14 +101,14 @@ function club(s: Scenery) {
         city.solid(x + px, z + 15.21, 1.7, 1.77, 1.1);
       }
     }
-    vending(k, 19.3, 0.1, 9.115, 0, true);
+    vending(k, 18.5, 0.1, 9.115, 0, true);
+    city.solid(x + 18.5, z + 9.115, 1.289, 0.804, 2.07);
     k.local(-11.63, 0.084, 14.76, -0.534, () => person(k, 1363, "stand"));
     k.local(-11.153, 0.084, 13.77, 2.573, () => person(k, 8661, "stand"));
   });
-  city.solid(x, z, 35.154, 22.795, 16.36);
-  city.solid(x, z + 11.563, 5.576, 1.992, 5.717);
   city.footprints.push({ x, z, w: 36.11, d: 23.8 });
   s.flush(854);
+  return yachtClub(s, x, z);
 }
 function wave(s: Scenery) {
   const { kit: k, city } = s;
@@ -268,7 +246,7 @@ function park(s: Scenery) {
     k.local(569, 0.074, 245 + sign * 4.716, sign * 1.761, () => person(k, 1648 + sign, "stand"));
     k.local(567, 0.074, 245 + sign * 5.14, -sign * 1.431, () => person(k, 272 + sign, "stand"));
     for (let i = 0; i < 3; i++) {
-      const x = 606.763 + i * 13.56,
+      const x = 606.763 + i * 13.56 + (i === 1 ? 6.48 : 0),
         z = 245 + sign * 8.025;
       pennant(k, x, 0.04, z, i === 1 ? gold : teal, 1.278);
       city.solid(x, z, 0.111, 0.111, 4.421);
@@ -278,8 +256,9 @@ function park(s: Scenery) {
   s.flush(653);
 }
 export function promenade(s: Scenery) {
-  club(s);
+  const schooner = club(s);
   wave(s);
   yachts(s);
   park(s);
+  return schooner;
 }

@@ -35,41 +35,50 @@ function washline(k: Kit, x: number, y: number, z: number, seed: number) {
         z + 0.23 + b * b * 0.23 + 0.037 * sin(11.47 * a + 8.331 * i + b),
       ],
       (_, v) => tone(shade, 0.926 + 0.069 * v),
-      Fx.flag,
+      Fx.wash,
       2,
     );
     for (const d of [-1, 1]) k.box(u + 0.163 * d, y + 1.791, z + 0.217, 0.033, 0.091, 0.082, d < 0 ? red : iron);
   }
 }
+function groundAt({ x, y, z, angle }: Parcel) {
+  const u = cos(angle),
+    v = sin(angle);
+  return (a: number, b: number) => height(x + a * u + b * v, z - a * v + b * u) - y;
+}
 function yard(k: Kit, plot: Parcel) {
   const { x, y, z, seed, width: w, depth: d, angle } = plot;
+  const street = groundAt(plot);
   const r = dice(seed + 864),
     f = d * 0.5;
   k.local(x, y, z, angle, () => {
-    const x0 = -w * 0.149;
-    k.box(x0, 0.372, f + 3.153, w * 0.681, 0.719, 0.228, tile, Fx.rubble);
-    k.box(x0, 0.789, f + 3.153, w * 0.681 + 0.144, 0.121, 0.287, cream, Fx.stone);
+    const x0 = -w * 0.168;
+    const material = seed % 3 === 0 ? Fx.brick : seed % 3 === 1 ? Fx.cutStone : Fx.rubble;
+    const shade = [0xb3694b, 0xafa999, 0xb4ada3][seed % 3];
+    k.box(x0, 0.132, f + 3.153, w * 0.629, 1.224, 0.228, shade, material);
+    k.box(x0, 0.789, f + 3.153, w * 0.629 + 0.144, 0.121, 0.287, cream, Fx.stone);
     for (const a of [-1, 1]) {
-      const u = x0 + a * w * 0.337;
-      k.box(u, 0.527, f + 3.159, 0.363, 1.084, 0.386, tile, Fx.stone);
+      const u = x0 + a * w * 0.311;
+      k.box(u, 0.332, f + 3.159, 0.363, 1.482, 0.386, shade, Fx.stone);
       k.box(u, 1.094, f + 3.159, 0.431, 0.074, 0.418, cream);
     }
-    shrub(k, x0, 0.327, f + 2.671, w * 0.596, 0.813, 0.761);
-    k.box(w * 0.279, 0.182, f + 0.166, 1.886, 0.358, 1.352, 0x959094, Fx.stone);
-    k.box(w * 0.279, 0.093, f + 0.862, 2.013, 0.177, 0.644, 0xb5b0a2, Fx.stone);
-    k.post(w * 0.16, 0.813, f + 3.156, 0.041, 0.228, iron, Fx.paint, 8);
-    k.box(w * 0.16, 1.16, f + 3.185, 0.413, 0.272, 0.261, seed % 2 ? red : 0x3a7782);
-    k.box(w * 0.16, 1.227, f + 3.322, 0.226, 0.034, 0.021, iron);
-    k.box(w * 0.16, 1.096, f + 3.322, 0.156, 0.061, 0.021, cream);
+    shrub(k, x0, 0.327, f + 2.671, w * 0.536, 0.813, 0.761);
+    if (seed % 3 !== 0) {
+      const q = 0.132 * w;
+      k.post(q, 1.09, f + 3.156, 0.041, 0.219, iron, Fx.paint, 8);
+      k.box(q, 1.31, f + 3.185, 0.413, 0.272, 0.261, seed % 2 ? red : 0x3a7782);
+      k.box(q, 1.362, f + 3.322, 0.226, 0.034, 0.021, iron);
+      k.box(q, 1.256, f + 3.322, 0.156, 0.061, 0.021, cream);
+    }
     if (r() < 0.521) {
       const c = pick(r, clothes);
-      k.local(-w * 0.284, 0.051, f + 1.42, -0.08, () => bicycle(k, c, r() < 0.5));
+      k.local(-w * 0.284, street(-w * 0.284, f + 1.42) + 0.031, f + 1.42, -0.08, () => bicycle(k, c, r() < 0.5));
     }
-    if (r() < 0.511) washline(k, 0, 0.16, -f - 2.61, seed);
-    pot(k, w * 0.449, 0, f + 0.846, 1.217, seed, true);
-    k.box(w * 0.381, 2.246, f + 0.327, 0.282, 0.312, 0.229, cream, Fx.lamp);
-    k.post(-w * 0.343, 0.02, f + 0.762, 0.09, 1.411, wood, Fx.bark, 7);
-    if (seed % 6 === 0) k.local(w * 0.288, 0.067, f + 1.956, PI + 0.171, () => person(k, seed, "stand"));
+    if (r() < 0.511) washline(k, 0, street(0, -f - 2.61) + 0.015, -f - 2.61, seed);
+    pot(k, w * 0.449, street(w * 0.449, f + 0.846) + 0.032, f + 0.846, 1.217, seed, true);
+    k.post(-w * 0.343, street(-w * 0.343, f + 0.762), f + 0.762, 0.09, 1.411, wood, Fx.bark, 7);
+    if (seed % 6 === 0)
+      k.local(w * 0.288, street(w * 0.288, f + 1.956) + 0.065, f + 1.956, PI + 0.171, () => person(k, seed, "stand"));
   });
 }
 function around(x: number, z: number, w: number, d: number) {
@@ -87,6 +96,7 @@ function row(s: Scenery, trees: Grove, id: number) {
     length = (reach - 6.2) / count;
   const across = (u: number, v: number) => (horizontal ? { x: cx + u, z: cz + v } : { x: cx + v, z: cz + u });
   const wires = [];
+  const entries: { x: number; z: number }[] = [];
   const k = s.kit;
   for (const d of [-1, 1]) {
     for (let i = 0; i < count; i++) {
@@ -107,6 +117,7 @@ function row(s: Scenery, trees: Grove, id: number) {
         if (s.city.nearby(x, z).some((q) => inside({ x, z }, q, Math.min(w, a) * 0.42))) continue;
         const angle = horizontal ? (sign < 0 ? 0 : PI) : -sign * PI * 0.5;
         const seed = 37345 + Math.floor(r() * 900000);
+        const entrance = width * 0.284;
         const home: Parcel = {
           x,
           y: high + 0.093,
@@ -118,23 +129,52 @@ function row(s: Scenery, trees: Grove, id: number) {
           drop: high - low + 0.417,
           angle,
           seed,
+          entrance: shop ? undefined : entrance,
           floors: shop ? 2 + Math.floor(r() * 2) : 2,
           zone: shop ? (id === 8 ? "coast" : "brick") : r() > 0.651 ? "villas" : "village",
         };
-        facade(k, home);
+        facade(k, home, s.view.lamps);
         const y = home.y;
         s.city.solid(x, z, w + 0.276, a + 0.276, y - low + home.floors * 3.286 + 3.32, low - 0.312);
         s.city.footprints.push({ x, z, w, d: a });
         k.local(x, y, z, angle, () => {
           const front = depth * 0.5;
-          k.box(0, -0.178, 0, width + 0.859, 0.275, depth + 0.262, tile, Fx.concrete);
-          k.box(0, -0.176, front + 1.734, width + 0.818, 0.302, 3.73, shop ? tile : lawn, shop ? Fx.tile : Fx.grass);
-          if (!shop) k.box(width * 0.281, -0.114, front + 2.111, 1.958, 0.249, 4.226, tile, Fx.tile);
+          const ground = groundAt(home);
+          k.sheet(
+            6,
+            4,
+            (u, v) => {
+              const a = (u - 0.5) * (width + 0.818),
+                b = 3.687 - v * 3.753;
+              return [a, ground(a, front + b) + 0.021, front + b];
+            },
+            () => (shop ? tile : lawn),
+            shop ? Fx.tile : Fx.grass,
+            1,
+          );
+          if (!shop) {
+            k.sheet(
+              2,
+              5,
+              (u, v) => {
+                const a = entrance + 1.944 * (u - 0.5),
+                  b = 4.372 - 4 * v;
+                return [a, ground(a, front + b) + 0.061, front + b];
+              },
+              () => tile,
+              Fx.tile,
+              1,
+            );
+          }
         });
         if (!shop) {
-          const sx = x + sin(angle) * (0.5 * depth + 3.276) - cos(angle) * width * 0.149;
-          const sz = z + cos(angle) * (0.5 * depth + 3.276) + sin(angle) * width * 0.149;
-          s.city.solid(sx, sz, horizontal ? width * 0.689 : 0.681, horizontal ? 0.681 : width * 0.689, 1.214);
+          entries.push({
+            x: x + sin(angle) * (0.5 * depth + 3.381) + cos(angle) * entrance,
+            z: z + cos(angle) * (0.5 * depth + 3.381) - sin(angle) * entrance,
+          });
+          const sx = x + sin(angle) * (0.5 * depth + 3.276) - cos(angle) * width * 0.168;
+          const sz = z + cos(angle) * (0.5 * depth + 3.276) + sin(angle) * width * 0.168;
+          s.city.solid(sx, sz, horizontal ? width * 0.648 : 0.63, horizontal ? 0.63 : width * 0.648, 1.214);
         }
         if (shop || seed % 3 === 0)
           s.view.lamps.lamp(at.x, at.z, shop ? 11.233 : 7.121, 0xffc07c, shop ? 0.631 : 0.299);
@@ -148,8 +188,14 @@ function row(s: Scenery, trees: Grove, id: number) {
       }
     }
     for (let i = 0; i <= 1; i++) {
-      const pos = across(d * reach * (i ? 0.917 : 0.361), -4.07);
-      if (!onPath(s, pos.x, pos.z, 0.436) && hillDistance(pos.x, pos.z) > 9.31) wires.push(pos);
+      for (const step of [0, -1.69, 1.69, -2.61, 2.61]) {
+        const pos = across(d * reach * (i ? 0.917 : 0.361) + step, -4.07);
+        if (onPath(s, pos.x, pos.z, 0.436) || hillDistance(pos.x, pos.z) <= 9.31) continue;
+        if (entries.some((q) => Math.hypot(q.x - pos.x, q.z - pos.z) < 1.368)) continue;
+        if (s.city.nearby(pos.x, pos.z).some((q) => inside(pos, q, 0.282))) continue;
+        wires.push(pos);
+        break;
+      }
     }
     s.flush(581);
   }

@@ -4,7 +4,10 @@ import { bench, cream, foliage, iron, palm, railColor, wood, type Scenery } from
 import { chairs, parasol } from "./beach";
 import { person } from "./life";
 import { rooftop } from "./roofs";
-import { trail, trees, wildflowers } from "./landscape";
+import { bordersRoute, trail, trees, wildflowers } from "./landscape";
+import { bayRoutes } from "./bridge-trails";
+import { westLawn, slopeGardens } from "./sunset-gardens";
+import { sunsetTerminal } from "./sunset-terminal";
 
 const chalk = 0xfff9e7,
   blue = 0x17496c,
@@ -401,7 +404,13 @@ function embankment(s: Scenery) {
     }
     s.flush(441);
   }
-  trees(s, grove, 83553);
+  westLawn(s);
+  const { east, west } = bayRoutes(s);
+  trees(
+    s,
+    grove.filter((p) => !east.some((track) => bordersRoute(track, p.x, p.z, 1.258))),
+    83553,
+  );
   const path = trail(
     s,
     [
@@ -421,9 +430,10 @@ function embankment(s: Scenery) {
     cream,
     0.104,
   );
+  s.city.promenades.push({ points: path.points, length: path.distance, width: 3.402, major: false });
   for (let i = 0; i < 20; i++) {
     const q = path((i + 0.31) / 20, i % 2 ? 3.974 : -3.974);
-    if (q.z < 469 || q.z > 513 || (q.z > 497 && q.x > 636)) continue;
+    if (q.z < 469 || q.z > 513 || (q.z > 497 && q.x > 636) || bordersRoute(east[1], q.x, q.z, 1.39)) continue;
     foliage(k, q.x, q.y, q.z, 4.426 + random() * 1.964, 21244 + i * 11, i % 3 === 0);
     s.city.solid(q.x, q.z, 0.337, 0.336, 4.91);
   }
@@ -435,4 +445,6 @@ function embankment(s: Scenery) {
   k.front(615, 19.969, 423.718, 21.889, 7.487, chalk, Fx.outing + 1);
   k.local(615, 19.969, 423.277, Math.PI, () => k.front(0, 0, 0, 21.889, 7.487, chalk, Fx.outing + 2));
   s.flush(462);
+  slopeGardens(s, west, east);
+  sunsetTerminal(s);
 }

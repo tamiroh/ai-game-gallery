@@ -1,7 +1,11 @@
+import { lanternPond, irisBridge, moonBridge } from "./lantern-pond";
+import { parks, bedRadius, bedAngle, rim as fountainRim, blooms } from "./garden-plan";
 import { greens } from "./links";
 import { bluffs } from "./headlands";
+import { hillsideKeys } from "./music-hill";
 import { pathsOfKeys } from "./keywalk";
 import { centerCourt } from "./tennis";
+import { coral } from "./coral-path";
 import { track } from "./circuit";
 import { cycleRoutes } from "./cycleway";
 import { mariner } from "./fishing";
@@ -11,14 +15,18 @@ import { tropics } from "./visits";
 import { keep } from "./canal";
 import {
   grid,
+  mappedPath,
   ballpark,
   bandstand,
   highlands,
   lake,
+  skyPond,
   rim,
   clamp,
   type City,
+  type Region,
   district,
+  dist,
   places,
   rail,
   type Point,
@@ -28,7 +36,17 @@ import {
 import { turbines } from "./water";
 import { platforms } from "./cable";
 import { cityLoop } from "./cityloop";
-import { destinations, mapPin, shopIndex, firstTransit, firstBus, marinaIndex, cableIndex, padIndex } from "./guide";
+import {
+  destinations,
+  mapPin,
+  sightIndex,
+  shopIndex,
+  firstTransit,
+  firstBus,
+  marinaIndex,
+  cableIndex,
+  padIndex,
+} from "./guide";
 import type { Simulation } from "./simulation";
 
 const sea = "#133355",
@@ -46,7 +64,7 @@ export interface Frame extends Point {
   span: number;
 }
 export function frame(x: number, z: number, span: number): Frame {
-  span = clamp(span, 366, side);
+  span = clamp(span, 156, side);
   const bound = (side - span) * 0.5;
   return { x: clamp(x, centerX - bound, centerX + bound), z: clamp(z, centerZ - bound, centerZ + bound), span };
 }
@@ -168,7 +186,7 @@ function eastMap(c: CanvasRenderingContext2D) {
     11,
     "#d9b87a",
   );
-  for (const k of pathsOfKeys) {
+  for (const k of [...pathsOfKeys, hillsideKeys]) {
     c.fillStyle = "#efe8bf";
     c.fillRect(k.x - k.w / 2, k.z - k.d / 2, k.w, k.d);
     for (let i = 0; i < 11; i++) {
@@ -377,11 +395,84 @@ export function mapBackground(city: City) {
   const c = chart.getContext("2d")!;
   c.scale(scale, scale);
   c.translate(side / 2 - centerX, side / 2 - centerZ);
+  paintMap(c, city);
+  return chart;
+}
+function courtyardMap(c: CanvasRenderingContext2D, city: City, inView: (b: Region) => boolean, lens?: Frame) {
+  for (const q of city.courtyards) {
+    if (!inView(q)) continue;
+    const { x, z, w, d, lot } = q;
+    c.fillStyle = q.park ? grass : q.lawn ? "#42706c" : "#706265";
+    c.beginPath();
+    c.roundRect(x - w * 0.5, z - d * 0.5, w, d, 1.315);
+    c.fill();
+    if (!lot) continue;
+    c.save();
+    c.translate(x, z);
+    c.rotate(lot.angle);
+    const { w: a, d: b } = lot;
+    const detail = lens && lens.span < 471;
+    c.fillStyle =
+      lot.kind === "court"
+        ? "#397c96"
+        : lot.kind === "parking"
+          ? "#47586c"
+          : lot.kind === "garden"
+            ? "#608d64"
+            : "#966b56";
+    c.fillRect(-a / 2, -b / 2, a, b);
+    if (lot.kind === "court") {
+      c.strokeStyle = "#aed0c9";
+      c.lineWidth = 0.431;
+      c.strokeRect(-11.62, -6.818, 23.24, 13.636);
+      c.fillStyle = "#aed0c9";
+      c.fillRect(-0.191, -6.88, 0.382, 13.76);
+      c.beginPath();
+      c.arc(0, 0, 1.77, 0, TAU);
+      c.stroke();
+      if (detail)
+        for (const d of [-1, 1]) {
+          c.fillStyle = "#b77e62";
+          c.fillRect(d * 11.397, -2.111, -d * 4.99, 4.222);
+          c.strokeRect(d * 11.397, -2.111, -d * 4.99, 4.222);
+        }
+    } else if (lot.kind === "parking" && detail) {
+      c.fillStyle = "#b8c2bd";
+      for (let i = 0; i < 5; i++) c.fillRect(-6.454 + 2.82 * i, -4.13, 0.274, 5.51);
+      c.fillStyle = "#95c9cd";
+      c.font = "bold 4.063px sans-serif";
+      c.textAlign = "center";
+      c.fillText("P", 0.027, 4.393);
+    } else if (lot.kind === "lunch") {
+      c.fillStyle = "#ef9c54";
+      c.fillRect(-4.404, -2.961, 6.148, 2.283);
+      dot(c, 3.11, 1.641, 1.691, "#edc87e");
+    } else if (lot.kind === "bicycles") {
+      c.fillStyle = "#62b9bc";
+      c.fillRect(-2.866, -1.481, 5.732, 2.536);
+      if (detail) {
+        c.fillStyle = "#427b92";
+        for (let j = -2; j <= 2; j++) c.fillRect(0.961 * j - 0.128, -1.491, 0.256, 2.536);
+      }
+    }
+    c.restore();
+  }
+}
+
+function paintMap(c: CanvasRenderingContext2D, city: City, lens?: Frame) {
+  const inView = (b: Region) =>
+    !lens || (Math.abs(b.x - lens.x) < (lens.span + b.w) / 2 + 4 && Math.abs(b.z - lens.z) < (lens.span + b.d) / 2 + 4);
   c.lineCap = c.lineJoin = "round";
   c.fillStyle = sea;
   c.fillRect(centerX - side / 2, centerZ - side / 2, side, side);
-  for (let i = centerZ - side / 2; i < centerZ + side / 2; i += 19) {
-    for (let j = centerX - side / 2; j < centerX + side / 2; j += 47) {
+  const minX = centerX - side / 2,
+    minZ = centerZ - side / 2;
+  const left = lens ? minX + 47 * Math.floor((lens.x - lens.span / 2 - minX - 24) / 47) : minX;
+  const top = lens ? minZ + 19 * Math.floor((lens.z - lens.span / 2 - minZ - 4) / 19) : minZ;
+  const right = lens ? lens.x + lens.span / 2 + 24 : centerX + side / 2;
+  const bottom = lens ? lens.z + lens.span / 2 + 4 : centerZ + side / 2;
+  for (let i = top; i < bottom; i += 19) {
+    for (let j = left; j < right; j += 47) {
       const x = j + Math.sin(i) * 16;
       stroke(
         c,
@@ -398,9 +489,10 @@ export function mapBackground(city: City) {
   for (let layer = 0; layer < 3; layer++) {
     const edge = [9, 3, 0][layer];
     c.fillStyle = ["#296179", "#7ca0a1", land][layer];
-    for (const b of shore) c.fillRect(b.x - b.w / 2 - edge, b.z - b.d / 2 - edge, b.w + edge * 2, b.d + edge * 2);
+    for (const b of shore)
+      if (inView(b)) c.fillRect(b.x - b.w / 2 - edge, b.z - b.d / 2 - edge, b.w + edge * 2, b.d + edge * 2);
   }
-  eastMap(c);
+  if (!lens || right > 1216) eastMap(c);
   c.fillStyle = "#3b7165";
   c.fillRect(highlands.x - highlands.w / 2, highlands.z - highlands.d / 2, highlands.w, highlands.d);
   c.fillStyle = grass;
@@ -522,7 +614,10 @@ export function mapBackground(city: City) {
     "#edac75",
   );
   c.fillStyle = "#1a6589";
-  c.fillRect(40, 1005, 164, 98);
+  c.fillRect(66, 1007, 112, 94);
+  c.fillStyle = "#4faeb8";
+  for (const x of [47, 197]) for (const z of [1023, 1054, 1085]) c.fillRect(x - 10.4, z - 8.7, 20.8, 17.4);
+  for (const z of [1031.65, 1050.2]) c.fillRect(238.88, z - 6, 29.7, 12);
   stroke(
     c,
     [
@@ -538,23 +633,111 @@ export function mapBackground(city: City) {
   dot(c, bandstand.x, bandstand.z, 26, "#b57964");
   dot(c, bandstand.x, bandstand.z, 8, "#ee654c");
   c.beginPath();
-  c.ellipse(213, 1349, 26, 18, 0, 0, TAU);
+  c.ellipse(lanternPond.x, lanternPond.z, lanternPond.rx, lanternPond.rz, 0, 0, TAU);
   c.fillStyle = "#4faeb8";
   c.fill();
+  c.fillStyle = "#b5683e";
+  c.fillRect(
+    lanternPond.x - irisBridge.island,
+    lanternPond.z - moonBridge.island,
+    irisBridge.island * 2,
+    moonBridge.island * 2,
+  );
   c.fillStyle = "#93645c";
   c.fillRect(-12, 1398, 295, 51);
   c.fillStyle = "#b69167";
   c.fillRect(115, 1280, 20, 159);
-  for (const lane of city.promenades) {
-    const [a, b] = lane.points;
-    if (a.x < 2816 && b.x < 2816) continue;
-    stroke(c, lane.points, Math.max(3.12, lane.width * 1.578), "#ceac87");
+  courtyardMap(c, city, inView, lens);
+  if (lens) {
+    for (const b of city.obstacles) {
+      if (!inView(b) || b.w * b.d < 2.793 || b.top - b.bottom < 0.368 || b.w > 119 || b.d > 119) continue;
+      if (
+        b.top < 0.76 &&
+        Math.abs(b.z - lanternPond.z) < lanternPond.rz + 1 &&
+        Math.abs(b.x - lanternPond.x) < lanternPond.rx + 1
+      )
+        continue;
+      const low = b.top - b.bottom < 2.6;
+      c.fillStyle = low ? "#456d6f" : "#314860";
+      c.fillRect(b.x - b.w * 0.5, b.z - b.d * 0.5, b.w, b.d);
+      if (lens.span < 420 && b.w > 1.37 && b.d > 1.37) {
+        c.strokeStyle = low ? "#6d9790" : "#58758b";
+        c.lineWidth = 0.418;
+        c.strokeRect(b.x - b.w * 0.5, b.z - b.d * 0.5, b.w, b.d);
+      }
+    }
   }
-  for (const p of city.streets) stroke(c, p.points, p.major ? 10.84 : 7.134, p.major ? road : "#93acb9");
-  for (const b of city.footprints) {
-    c.fillStyle = "#30445f";
-    c.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+  for (const park of parks) {
+    const { x, z } = park;
+    if (!inView({ x, z, w: 32, d: 32 })) continue;
+    dot(c, x, z, 7.55, "#dbc29b");
+    dot(c, x, z, fountainRim, "#30688b");
+    dot(c, x, z, fountainRim - 0.59, "#45b8cb");
+    dot(c, x, z, 2.074, "#ffca70");
+    if (!lens || lens.span > 441) continue;
+    for (let j = 0; j < 4; j++) {
+      c.lineWidth = 1.559;
+      c.strokeStyle = "#" + blooms[park.name][j].toString(16).padStart(6, "0");
+      c.beginPath();
+      c.arc(x, z, bedRadius, (j * TAU) / 4 + bedAngle, ((j + 1) * TAU) / 4 - bedAngle);
+      c.stroke();
+    }
   }
+  const lanes = city.promenades.filter((lane) =>
+    lens ? dist(lane.points[0], lens) < lens.span * 0.72 + lane.length + 10 : mappedPath(lane),
+  );
+  const roads = lens
+    ? city.streets.filter((lane) => dist(lane.points[0], lens) < lens.span * 0.72 + lane.length + 20)
+    : city.streets;
+  if (lens) {
+    for (const p of lanes) stroke(c, p.points, p.width * 1.338 + 0.621, "#344964");
+    for (const p of roads) stroke(c, p.points, (p.major ? 10.84 : 7.134) + 1.497, "#334558");
+  }
+  for (const lane of lanes) {
+    const trail = lane.courtyard && !lens;
+    stroke(
+      c,
+      lane.points,
+      trail ? 2.326 : lens ? Math.max(1.116, lane.width * 1.338) : Math.max(3.12, lane.width * 1.578),
+      trail ? "#aa9b89" : "#ceac87",
+    );
+  }
+  c.beginPath();
+  const { straight, radius } = coral;
+  c.roundRect(coral.x - straight - radius, coral.z - radius, 2 * (straight + radius), 2 * radius, radius);
+  c.strokeStyle = "#ff8672";
+  c.lineWidth = 7.38;
+  c.stroke();
+  c.strokeStyle = "#304461";
+  c.lineWidth = 5.21;
+  c.stroke();
+  if (lens && lens.span < 540) {
+    c.strokeStyle = "#ffe1b2";
+    c.lineWidth = 0.391;
+    c.setLineDash([1.388, 1.607]);
+    c.stroke();
+    c.setLineDash([]);
+  }
+  for (const p of roads) stroke(c, p.points, p.major ? 10.84 : 7.134, p.major ? road : "#93acb9");
+  function building(b: Region, fill: string) {
+    if (!inView(b)) return;
+    const { x, z, w, d } = b;
+    if (lens) {
+      c.fillStyle = "#182c45a6";
+      c.fillRect(x - w / 2 + 0.613, z - d / 2 + 1.269, w, d);
+      c.strokeStyle = "#85949f";
+      c.lineWidth = 0.864;
+      c.strokeRect(x - w / 2, z - d / 2, w, d);
+    }
+    c.fillStyle = fill;
+    c.fillRect(x - w / 2, z - d / 2, w, d);
+    if (lens && w > 8 && d > 8) {
+      c.strokeStyle = "#4d6580";
+      c.lineWidth = 0.571;
+      c.strokeRect(x - w / 2 + 1.268, z - d / 2 + 1.268, w - 2.536, d - 2.536);
+    }
+  }
+  for (const b of city.footprints) building(b, "#30445f");
   for (const b of city.blocks) {
     if (!b.lots.length) {
       c.fillStyle = b.kind === "plaza" || b.kind === "lantern" ? "#8d7065" : grass;
@@ -562,14 +745,25 @@ export function mapBackground(city: City) {
       c.roundRect(b.x - 29, b.z - 29, 58, 58, 4);
       c.fill();
     }
-    for (const { x, z, w, d, levels } of b.lots) {
-      c.fillStyle = levels > 7 ? "#2e435d" : "#334e66";
-      c.fillRect(x - w / 2, z - d / 2, w, d);
+    for (const lot of b.lots) {
+      const { x, z, w, d, levels, workshop } = lot;
+      building(lot, levels > 7 ? "#2e435d" : "#334e66");
+      if (workshop) {
+        c.fillStyle = "#b58b6f";
+        c.fillRect(x - w * 0.5, z - 3.536, w, 7.072);
+        c.fillRect(x - 3.536, z - d * 0.5, 7.072, d);
+      }
     }
   }
   for (const [a, b] of city.ways) {
     const major = a.z === b.z ? a.z === 34 || a.z === -114 : a.x === -4 || a.x === 226;
     stroke(c, [a, b], major ? 9.3 : 6.3, major ? road : "#92a6af");
+  }
+  if (lens) {
+    for (const lane of lanes) {
+      if (lane.points.length > 2 || lane.length < 6.1) continue;
+      stroke(c, lane.points, Math.min(3.91, lane.width * 1.164), "#d2b28c");
+    }
   }
   stroke(
     c,
@@ -609,6 +803,25 @@ export function mapBackground(city: City) {
       "#8fa3ab",
     );
   }
+  if (lens) {
+    c.fillStyle = "#4098a9";
+    c.fillRect(skyPond.x - 7, skyPond.z - skyPond.half, 18.73, 2 * skyPond.half);
+    for (const [x, d, w] of [
+      [-360.47, 2.28, 9],
+      [-351.47, 4.35, 7.47],
+      [-325.27, 5.32, 13.65],
+    ]) {
+      c.fillRect(x, skyPond.z - d, w, d * 2);
+    }
+    c.fillStyle = "#ef8f64";
+    c.fillRect(skyPond.x - skyPond.bridge, skyPond.z - 8.11, skyPond.bridge * 2, 16.22);
+    const colors = ["#78b66a", "#47896a", "#88bd69", "#d48077", "#f2acac", "#df9955", "#3da281"];
+    for (const { x, z, radius, hue } of city.canopies) {
+      if (Math.abs(x - lens.x) > lens.span * 0.5 + radius || Math.abs(z - lens.z) > lens.span * 0.5 + radius) continue;
+      dot(c, x, z + 0.328, radius * 1.144, "#2a5056");
+      dot(c, x, z, radius, colors[hue]);
+    }
+  }
   c.strokeStyle = "#ffffff13";
   c.lineWidth = 0.94;
   for (let j = -2200; j < centerX + side / 2; j += 100) {
@@ -621,7 +834,6 @@ export function mapBackground(city: City) {
     c.lineTo(j, centerZ + side / 2);
     c.stroke();
   }
-  return chart;
 }
 function pin(c: CanvasRenderingContext2D, id: number, selected: boolean, done: boolean, r: number) {
   const pt = destinations[id],
@@ -629,17 +841,19 @@ function pin(c: CanvasRenderingContext2D, id: number, selected: boolean, done: b
   const station = id >= firstTransit && id < shopIndex ? transitStops[id - firstTransit] : null;
   const color = selected
     ? yellow
-    : id >= shopIndex
-      ? "#ff99b0"
-      : station
-        ? transitLines[station.line].ink
-        : id >= firstBus
-          ? "#ff956f"
-          : done
-            ? aqua
-            : audio
-              ? "#fff2cf"
-              : "#75cfff";
+    : id >= sightIndex
+      ? "#85ebca"
+      : id >= shopIndex
+        ? "#ff99b0"
+        : station
+          ? transitLines[station.line].ink
+          : id >= firstBus
+            ? "#ff956f"
+            : done
+              ? aqua
+              : audio
+                ? "#fff2cf"
+                : "#75cfff";
   c.save();
   c.translate(pt.x, pt.z);
   c.scale(r, r);
@@ -707,6 +921,15 @@ function pin(c: CanvasRenderingContext2D, id: number, selected: boolean, done: b
       0.17,
       night,
     );
+  } else if (id >= sightIndex) {
+    c.fillStyle = night;
+    c.beginPath();
+    c.roundRect(-0.664, -0.375, 1.328, 0.884, 0.129);
+    c.fill();
+    c.fillRect(-0.346, -0.537, 0.648, 0.211);
+    dot(c, 0.036, 0.047, 0.323, color);
+    dot(c, 0.036, 0.047, 0.186, night);
+    dot(c, -0.47, -0.192, 0.071, color);
   } else if (id >= shopIndex) {
     stroke(
       c,
@@ -874,7 +1097,59 @@ const lines = transitLines.map((q) => {
   const n = Math.ceil(q.length / 7.71);
   return Array.from({ length: n + 1 }, (_, i) => q.track((q.length * i) / n));
 });
-export const tabFor = (id: number) => (id < places.length ? 0 : id < firstBus ? 1 : id < shopIndex ? 2 : 3);
+export const tabFor = (id: number) =>
+  id < places.length ? 0 : id < firstBus ? 1 : id < shopIndex ? 2 : id < sightIndex ? 3 : 4;
+const sightseeing = (id: number) => id >= sightIndex && id < mapPin;
+const chartRadius = (width: number, span: number, touring: boolean) => {
+  const r = span * Math.max(0.0167, 7.84 / (width || 574));
+  return touring ? clamp(r, 3.8, span * 0.0364) : clamp(r, Math.min(9.61, span * 0.024), 57.7);
+};
+type Marker = Point & { id: number; count: number; extent: number };
+export function sightMarkers(selected: number, radius: number) {
+  const groups: Marker[] = [];
+  if (selected < sightIndex || selected > mapPin) return groups;
+  const add = (id: number) => {
+    const q = destinations[id];
+    let item: Marker = { id, x: q.x, z: q.z, count: 1, extent: 0 };
+    for (;;) {
+      const j = groups.findIndex((group) => dist(group, item) < (group.id === selected ? 2.97 : 2.483) * radius);
+      if (j < 0) break;
+      const a = groups.splice(j, 1)[0];
+      const count = a.count + item.count;
+      const p =
+        a.id === selected
+          ? a
+          : item.id === selected
+            ? item
+            : {
+                x: (a.x * a.count + item.x * item.count) / count,
+                z: (a.z * a.count + item.z * item.count) / count,
+              };
+      item = {
+        id: item.id === selected ? selected : a.id,
+        x: p.x,
+        z: p.z,
+        count,
+        extent: Math.max(a.extent + dist(a, p), item.extent + dist(item, p)),
+      };
+    }
+    groups.push(item);
+  };
+  if (selected < mapPin) add(selected);
+  for (let i = sightIndex; i < mapPin; i++) if (i !== selected) add(i);
+  return groups;
+}
+function sightCount(c: CanvasRenderingContext2D, group: Marker, r: number) {
+  const { x, z, count } = group;
+  dot(c, x, z, r * 1.226, night);
+  dot(c, x, z, r * 1.094, "#85ebca");
+  dot(c, x, z, r * 0.911, "#20505c");
+  c.fillStyle = "#e6fff4";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.font = "bold " + (count < 10 ? 1.384 : 1.029) * r + "px Arial, sans-serif";
+  c.fillText(String(count), x, z + r * 0.081);
+}
 const labels = [
   [1075, -810],
   [1265, 321],
@@ -959,6 +1234,7 @@ export function drawMap(
   selected = -1,
   preview?: Point[],
   view: Frame = overview(),
+  touring = sightseeing(selected),
 ) {
   const c = canvas.getContext("2d")!,
     n = canvas.width;
@@ -974,7 +1250,11 @@ export function drawMap(
     c.rotate(-yaw);
     c.translate(-sim.p.x, -sim.p.z);
   } else c.translate(-view.x, -view.z);
-  c.drawImage(chart, centerX - side / 2, centerZ - side / 2, side, side);
+  if (!mini && view.span <= 768) {
+    c.save();
+    paintMap(c, sim.city, view);
+    c.restore();
+  } else c.drawImage(chart, centerX - side / 2, centerZ - side / 2, side, side);
   const loop = sim.trip === "bus" || (selected >= firstBus && selected < firstTransit);
   const service =
     sim.trip === "transit"
@@ -1023,15 +1303,82 @@ export function drawMap(
     dot(c, x, z, 5.216 * scale, "#7cfff6");
   }
   const width = mini ? n : canvas.clientWidth || 574;
-  const radius = mini ? 8.45 * scale : clamp(view.span * Math.max(0.0167, 7.84 / width), 9.61, 57.7);
+  const radius = mini ? 8.45 * scale : chartRadius(width, view.span, touring);
   const category = tabFor(selected);
-  const large = (id: number) => mini || view.span < 1252 || selected === mapPin || tabFor(id) === category;
+  const groups = mini || !touring ? [] : sightMarkers(selected, radius);
+  const large = (id: number) =>
+    mini ||
+    (touring
+      ? id >= sightIndex
+      : (id < sightIndex || view.span <= 579) && (view.span < 1252 || selected === mapPin || tabFor(id) === category));
   if (!mini) {
-    const font = clamp(view.span * Math.max(0.0159, 10.13 / width), 10.37, 74);
+    const font = clamp(view.span * Math.max(0.0159, 10.13 / width), Math.min(10.37, view.span * 0.024), 74);
     const boxes: { x: number; z: number; span: number }[] = [];
     c.font = "bold " + font + "px Arial, sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
+    if (touring && view.span <= 768) {
+      const textHeight = Math.max(10.7 / width, 0.0187) * view.span;
+      c.font = "bold " + textHeight + "px Arial, sans-serif";
+      c.lineJoin = "round";
+      const sorted = groups
+        .slice()
+        .sort((a, b) => (a.id === selected ? -1 : b.id === selected ? 1 : dist(a, view) - dist(b, view)));
+      for (const g of sorted) {
+        const active = g.id === selected;
+        if (!active && g.count > 1) continue;
+        if (Math.abs(g.x - view.x) > view.span * 0.493 || Math.abs(g.z - view.z) > view.span * 0.493) continue;
+        const text = destinations[g.id].name;
+        const span = c.measureText(text).width * 0.5;
+        const gap = (active ? 2.304 : 1.664) * radius;
+        const v = gap + textHeight * 0.5,
+          u = gap + span;
+        for (const [x, z] of [
+          [g.x, g.z + v],
+          [g.x, g.z - v],
+          [g.x + u, g.z],
+          [g.x - u, g.z],
+        ]) {
+          if (
+            Math.abs(x - view.x) + span > view.span * 0.481 ||
+            Math.abs(z - view.z) + textHeight * 0.65 > view.span * 0.478
+          )
+            continue;
+          if (
+            x + span - view.x > view.span * 0.5 - (46 * view.span) / width &&
+            (z - view.z > view.span * 0.5 - (130 * view.span) / width ||
+              view.z - z > view.span * 0.5 - (47 * view.span) / width)
+          )
+            continue;
+          if (
+            x - span - view.x < -0.18 * view.span &&
+            z - view.z > view.span * 0.5 - Math.max(0.089 * view.span, (58 * view.span) / width)
+          )
+            continue;
+          if (
+            groups.some(
+              (q) =>
+                q !== g &&
+                Math.abs(x - q.x) < span + radius * 1.5 &&
+                Math.abs(z - q.z) < radius * 1.65 + textHeight * 0.5,
+            )
+          )
+            continue;
+          if (
+            boxes.some((q) => Math.abs(x - q.x) < span + q.span + textHeight && Math.abs(z - q.z) < textHeight * 1.75)
+          )
+            continue;
+          if (Math.abs(x - sim.p.x) < span + radius * 1.3 && Math.abs(z - sim.p.z) < 1.95 * radius) continue;
+          boxes.push({ x, z, span });
+          c.strokeStyle = "#10223a";
+          c.lineWidth = 0.291 * textHeight;
+          c.strokeText(text, x, z);
+          c.fillStyle = active ? "#ffda65" : "#bbfff1";
+          c.fillText(text, x, z);
+          break;
+        }
+      }
+    }
     const seen = new Set<string>();
     for (const [x, z] of labels) {
       if (Math.abs(x - view.x) > view.span * 0.49 || Math.abs(z - view.z) > view.span * 0.493) continue;
@@ -1068,6 +1415,17 @@ export function drawMap(
   }
   for (let i = destinations.length - 1; i >= 0; i--) {
     if (i === selected) continue;
+    const q = destinations[i];
+    if (
+      !mini &&
+      (Math.abs(q.x - view.x) > view.span * 0.5 + radius * 2 || Math.abs(q.z - view.z) > view.span * 0.5 + radius * 2)
+    )
+      continue;
+    if (i >= sightIndex) {
+      if (!mini && touring) continue;
+      if (mini && i !== sim.route.target && (flying || dist(sim.p, destinations[i]) > 136)) continue;
+      if (!mini && !touring && view.span > 579) continue;
+    }
     if (mini && sim.gliding) continue;
     if (mini && sim.flying && i !== sim.route.target && (i < places.length + padIndex || i >= firstBus)) continue;
     if (large(i))
@@ -1080,21 +1438,35 @@ export function drawMap(
       );
     else {
       const { x, z } = destinations[i];
-      if (!destinations.some((q, j) => large(j) && Math.hypot(x - q.x, z - q.z) < radius * 1.63)) {
+      if (
+        !(touring
+          ? groups.some((g) => dist(g, q) < radius * 1.841) || view.span < 413
+          : destinations.some((q, j) => large(j) && Math.hypot(x - q.x, z - q.z) < radius * 1.63))
+      ) {
         dot(c, x, z, radius * 0.338, night);
-        dot(c, x, z, radius * 0.233, ["#fff2cf", "#75cfff", "#ff956f", "#ff99b0"][tabFor(i)]);
+        dot(c, x, z, radius * 0.233, ["#fff2cf", "#75cfff", "#ff956f", "#ff99b0", "#85ebca"][tabFor(i)]);
       }
     }
+  }
+  for (const g of groups) {
+    if (g.id === selected) continue;
+    if (g.count > 1) sightCount(c, g, radius);
+    else pin(c, g.id, false, false, radius);
   }
   if (sim.route.pin && selected !== mapPin) flag(c, sim.route.pin, radius, mini);
   if (!mini && selected === mapPin && line.length) flag(c, line[line.length - 1], radius, true);
   else if (!mini && selected >= 0 && selected < mapPin)
     pin(c, selected, true, sim.collected.has(selected), radius * 1.164);
-  arrow(c, sim.p, sim.trip === "none" ? sim.yaw : yaw, mini ? 8.49 * scale : Math.max(8.6, scale * 13.67));
+  arrow(
+    c,
+    sim.p,
+    sim.trip === "none" ? sim.yaw : yaw,
+    mini ? 8.49 * scale : Math.max(Math.min(8.6, view.span * 0.024), scale * 13.67),
+  );
   if (!mini) {
     c.restore();
     c.save();
-    const distance = view.span > 1368 ? 200 : view.span > 762 ? 100 : 50;
+    const distance = view.span > 1368 ? 200 : view.span > 762 ? 100 : view.span > 296 ? 50 : 20;
     const length = distance * size;
     c.fillStyle = "#17253d99";
     c.fillRect(n * 0.027, n * 0.92, length + n * 0.128, n * 0.055);
@@ -1114,20 +1486,38 @@ export function mapHit(
   view: Frame,
   current?: Point,
   selected = -1,
+  touring = sightseeing(selected),
 ) {
   const box = canvas.getBoundingClientRect();
   const x = view.x + ((clientX - box.left) / box.width - 0.5) * view.span,
     z = view.z + ((clientY - box.top) / box.height - 0.5) * view.span;
   let pick = -1,
-    d = Math.max(15, view.span * 0.027, (15 * view.span) / box.width);
+    d = Math.max(Math.min(15, view.span * 0.034), view.span * 0.027, (15 * view.span) / box.width);
+  const r = chartRadius(canvas.clientWidth, view.span, touring);
+  const groups = touring ? sightMarkers(selected, r) : [];
+  let zoom: Frame | undefined;
+  for (const g of groups) {
+    const distance = Math.hypot(g.x - x, g.z - z);
+    if (distance >= d) continue;
+    d = distance;
+    pick = g.id;
+    zoom = g.count > 1 ? frame(g.x, g.z, Math.min(view.span * 0.51, g.extent * 3.06)) : undefined;
+  }
+  if (pick >= 0 && d < r * 1.38) return { id: pick, point: { x, z }, zoom };
   destinations.forEach((q, i) => {
+    if (groups.length && (view.span < 413 || i >= sightIndex || groups.some((g) => dist(q, g) < r * 1.841))) return;
+    if (i >= sightIndex && !touring && view.span > 579) return;
     const main = selected < 0 || selected === mapPin || tabFor(i) === tabFor(selected);
     const s = Math.hypot(q.x - x, q.z - z) * (main ? 1 : view.span > 1252 ? 1.86 : 1.103);
     if (s < d) {
       d = s;
       pick = i;
+      zoom = undefined;
     }
   });
-  if (current && Math.hypot(current.x - x, current.z - z) < d) pick = mapPin;
-  return { id: pick, point: { x, z } };
+  if (current && Math.hypot(current.x - x, current.z - z) < d) {
+    pick = mapPin;
+    zoom = undefined;
+  }
+  return { id: pick, point: { x, z }, zoom };
 }

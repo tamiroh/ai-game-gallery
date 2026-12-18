@@ -1,5 +1,18 @@
+import { loftHeight, loftSlope } from "./machine";
+import { deckSlope, lanternDeck } from "./lantern-pond";
 import * as T from "three";
-import { grid, height, clamp, type City } from "./map";
+import {
+  grid,
+  height,
+  clamp,
+  drill,
+  drillHeight,
+  drillSlope,
+  signalHeight,
+  signalHouse,
+  signalSlope,
+  type City,
+} from "./map";
 
 const cell = 2,
   columns = grid.width / cell,
@@ -79,7 +92,7 @@ export class Contacts {
       transparent: true,
       depthWrite: false,
     });
-    this.batch = new T.InstancedMesh(plane, mat, 432);
+    this.batch = new T.InstancedMesh(plane, mat, 768);
     this.batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.batch.frustumCulled = false;
     this.batch.renderOrder = 2;
@@ -94,13 +107,33 @@ export class Contacts {
       dz = this.focus.z - z;
     const n = dx * dx + dz * dz;
     if (n > 13924 || this.batch.count >= this.batch.instanceMatrix.count) return;
-    const ground = y ?? height(x, z);
+    const bridge = lanternDeck(x, z);
+    const ground = y ?? (bridge || height(x, z));
     if (this.focus.y - ground > 117) return;
     const a = Math.cos(angle),
       b = Math.sin(angle);
     let u = 0,
       v = 0;
-    if ((x < -225 || (x <= 62 && x >= 12) || z >= 357) && Math.abs(ground - height(x, z)) < 0.264) {
+    if (bridge) {
+      const sx = (deckSlope(x, z, x + 0.41, z) - deckSlope(x, z, x - 0.41, z)) / 0.82;
+      const sz = (deckSlope(x, z, x, z + 0.41) - deckSlope(x, z, x, z - 0.41)) / 0.82;
+      u = (a * sx - b * sz) * w;
+      v = (b * sx + a * sz) * d;
+    } else if (loftHeight(x, z) > 0) {
+      const sz = (loftSlope(z + 0.42) - loftSlope(z - 0.42)) / 0.84;
+      u = -b * sz * w;
+      v = a * sz * d;
+    } else if (drillHeight(x, z) > 0) {
+      const q = z - drill.z;
+      const sz = (drillSlope(q + 0.42) - drillSlope(q - 0.42)) / 0.84;
+      u = -b * sz * w;
+      v = a * sz * d;
+    } else if (x > 667 && x < 694 && z > 1006 && z < 1030 && signalHeight(x, z) > 0) {
+      const q = z - signalHouse.z;
+      const sz = (signalSlope(q + 0.47) - signalSlope(q - 0.47)) / 0.94;
+      u = -b * sz * w;
+      v = a * sz * d;
+    } else if ((x < -225 || (x <= 62 && x >= 12) || z >= 357) && Math.abs(ground - height(x, z)) < 0.264) {
       const sx = (height(x + 0.758, z) - height(x - 0.758, z)) / 1.516;
       const sz = (height(x, z + 0.758) - height(x, z - 0.758)) / 1.516;
       u = (a * sx - b * sz) * w;
@@ -109,6 +142,48 @@ export class Contacts {
     const opacity = alpha * clamp((13924 - n) / 6439);
     this.matrix.set(a * w, 0, b * d, x, u, opacity, v, ground + 0.083, -b * w, 0, a * d, z, 0, 0, 0, 1);
     this.batch.setMatrixAt(this.batch.count++, this.matrix);
+  }
+  private fixed: { x: number; z: number; w: number; d: number; y: number; ink: number }[] = [];
+  private anchor = new T.Vector2(1e5, 1e5);
+  private gather(city: City) {
+    this.fixed.length = 0;
+    const { x, z } = this.focus;
+    this.anchor.set(x, z);
+    for (const o of city.obstaclesNear(x, z, 60)) {
+      const side = Math.min(o.w, o.d),
+        span = Math.max(o.w, o.d),
+        h = o.top - o.bottom;
+      if (h < 0.28 || side < 0.152 || side > 3.64 || span > 17.6 || span > side * 7.44 || h > 17) continue;
+      const land = height(o.x, o.z);
+      if (Math.abs(o.bottom - land) > 0.291) continue;
+      const person = side > 0.459 && span < 0.716 && h > 1.348 && h < 2.185;
+      const tree = side < 0.936 && h > 3.671;
+      const ink = person ? 0.421 : tree ? 0.352 : span > 6 ? 0.397 : 0.285;
+      const spread = person ? 0.473 : tree ? 0.827 : Math.min(0.997, 0.499 + 0.24 * side);
+      this.fixed.push({
+        x: o.x,
+        z: o.z,
+        y: Math.max(land, o.bottom - 0.042),
+        ink,
+        w: o.w * 1.232 + spread,
+        d: o.d * 1.24 + spread + (person ? 0.146 : 0),
+      });
+    }
+    if (this.fixed.length > 400) {
+      const near = (p: (typeof this.fixed)[number]) => (p.x - x) ** 2 + (p.z - z) ** 2;
+      this.fixed.sort((a, b) => near(a) - near(b));
+    }
+  }
+  surroundings(city: City) {
+    const { x, y, z } = this.focus;
+    if (y - height(x, z) > 55) return;
+    if ((this.anchor.x - x) ** 2 + (this.anchor.y - z) ** 2 > 81) this.gather(city);
+    for (const q of this.fixed) {
+      const dist = (q.x - x) ** 2 + (q.z - z) ** 2 + 0.83 * (q.y - y) ** 2;
+      if (dist > 2500) continue;
+      if (this.batch.count >= this.batch.instanceMatrix.count) break;
+      this.stamp(q.x, q.z, 0, q.w, q.d, q.ink * clamp((2500 - dist) / 1612), q.y);
+    }
   }
   finish() {
     this.batch.visible = this.batch.count > 0;

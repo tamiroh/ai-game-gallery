@@ -1,4 +1,46 @@
 export const foundry = { x: 1648, z: -551, span: 42, length: 52 };
+export const pivot = { x: 1560.229, z: -458.9165, r: 10.769, rail: 3.1435 };
+export const wisteria = { x: 1735.771, z: pivot.z, half: 12.527, depth: 9.746 };
+export const singingEngine = { x: 1682.729, z: -578.61 };
+export const elephant = { x: foundry.x, z: foundry.z - 29.5 };
+export const loft = {
+  west: 1610.538,
+  east: 1634.571,
+  inner: 1616.488,
+  back: -601.416,
+  lip: -591.733,
+  foot: -554.971,
+  level: 7.761,
+};
+export function loftSlope(z: number) {
+  const { foot, lip, level } = loft;
+  const t = Math.max(0, Math.min(1, (foot - z) / (foot - lip)));
+  const edge = Math.min(t, 1 - t),
+    r = 0.086;
+  const y = (edge < r ? (edge * edge) / (2 * r) : edge - r * 0.5) / (1 - r);
+  return level * (t < 0.5 ? y : 1 - y);
+}
+export function loftHeight(x: number, z: number) {
+  if (x < loft.west || x > loft.east || z < loft.back || z > loft.foot) return 0;
+  if (z <= loft.lip) return loft.level;
+  return x <= loft.inner ? loftSlope(z) : 0;
+}
+export const trumpetCalls = [
+  [1.375, 57, 0.236],
+  [1.746, 60, 0.591],
+  [5.125, 59, 0.226],
+  [5.5, 64, 0.278],
+  [5.876, 67, 0.59],
+  [8.75, 62, 0.355],
+  [9.25, 60, 0.248],
+  [9.628, 57, 0.759],
+  [12.25, 57, 0.372],
+  [12.746, 59, 0.195],
+  [13.125, 64, 0.58],
+  [14.375, 65, 0.254],
+  [14.75, 64, 0.239],
+  [15.125, 62, 0.56],
+];
 export const pitches = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84];
 export const melody = [
   [

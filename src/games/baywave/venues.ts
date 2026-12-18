@@ -1,4 +1,6 @@
-import { rear, notice, drainPipe } from "./architecture";
+import { listeningRooms } from "./listening-rooms";
+import { rear } from "./alley-wall";
+import { drainPipe } from "./architecture";
 import { Kit, Fx, pick } from "./kit";
 import { person } from "./life";
 import { dice, venues } from "./map";
@@ -13,7 +15,7 @@ const rose = 0xff4168;
 const sleeve = [0xf66c58, 0xf59f62, 0xffd551, 0xc42a67, 0x50c3c1, 0xbbd3ae, 0x515483, 0x613555, 0x4b80bd];
 const neon = [aqua, amber, rose];
 
-function speaker(k: Kit, x: number, y: number, z: number) {
+export function speaker(k: Kit, x: number, y: number, z: number) {
   k.box(x, y, z, 0.697, 1.348, 0.563, ink);
   for (const [h, r] of [
     [-0.217, 0.267],
@@ -25,7 +27,7 @@ function speaker(k: Kit, x: number, y: number, z: number) {
   }
   k.front(x, y - 0.582, z + 0.288, 0.112, 0.041, amber, Fx.lamp);
 }
-function piano(k: Kit, id: number) {
+export function piano(k: Kit, id: number) {
   const jazz = id === 1,
     pads = id === 2;
   const panel = jazz ? 0x823f32 : 0x2a304f;
@@ -130,7 +132,7 @@ function coffee(k: Kit) {
   k.rod([0, 1, 0], [0.07, 1.443, 0], 0.014, 0x559144);
   k.oval(0.07, 1.45, 0, 0.183, 0.166, 0.152, amber);
 }
-function cabinet(k: Kit, seed: number) {
+export function cabinet(k: Kit, seed: number) {
   const c = [rose, aqua, amber, 0xd774fc][seed % 4];
   k.box(0, 0.479, 0, 1.592, 0.923, 1.47, ink);
   k.box(0, 1.621, -0.372, 1.521, 1.567, 0.878, plum);
@@ -174,7 +176,6 @@ export function venue(s: Scenery, id: number) {
       k.local(u + side * 0.114, 0, -d * 0.5, side * Math.PI * 0.5, () => {
         rear(k, d, 783 + id * 132 + side, shop);
         drainPipe(k, -d * 0.447, 4.276);
-        notice(k, -d * 0.089, 0.444, 0.043, 1.329, 0.493, 16);
       });
       const a = side * (w * 0.5 + gap) * 0.5;
       const length = w * 0.5 - gap;
@@ -289,7 +290,9 @@ export function venue(s: Scenery, id: number) {
     for (let i = 0; i < 3; i++) {
       const u = i === 1 ? -6.73 : 6.591;
       const v = -2.146 - i * (arcade ? 5.232 : 3.679);
-      k.local(u, 0.132, v, i === 1 ? -1.521 : 1.525, () => person(k, 2369 + id * 227 + i * 1721, "stand"));
+      k.local(u, 0.132, v, jazz && i !== 1 ? -1.684 : i === 1 ? -1.521 : 1.525, () =>
+        person(k, 2369 + id * 227 + i * 1721, "stand"),
+      );
     }
   });
   for (let i = 0; i < 3; i++)
@@ -304,4 +307,5 @@ export function venue(s: Scenery, id: number) {
       );
     }
   s.flush(354);
+  listeningRooms(s, id);
 }

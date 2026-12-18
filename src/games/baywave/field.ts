@@ -1,3 +1,12 @@
+import { poppyPeriod } from "./poppy-music";
+import { brassDuration } from "./tide-swing";
+import { teaService } from "./square-sites";
+import { revolution } from "./prism-plan";
+import { skyScore, showDuration } from "./fireworks";
+import { drumAccent } from "./bon-odori";
+import { miniatureLine } from "./model-line";
+import { ambienceFor, rideField } from "./soundwalk";
+import { citySounds } from "./city-sounds";
 import { courtyard } from "./mandolin";
 import { tarantellaLength } from "./tarantella";
 import { songLength } from "./bluehour";
@@ -6,7 +15,7 @@ import { auditorium } from "./symphony";
 import { overtureDuration } from "./waltz";
 import { performances } from "./east-audio";
 import { eastRecordings, firstEasternTape } from "./visits";
-import { clamp, dice, mix, TAU } from "./map";
+import { cinemaCourt, millsSite, clamp, dice, mix, TAU } from "./map";
 import { mountainSounds } from "./upland-audio";
 import { hz } from "./studio";
 
@@ -16,6 +25,34 @@ const sin = Math.sin,
   exp = Math.exp;
 type Generator = (t: number, q: number) => number;
 export function durationOf(id: number) {
+  if (id === 23) return showDuration;
+  const voice = ambienceFor(id);
+  if (rideField(id)) return 8;
+  if (voice === "poppyMusic") return poppyPeriod;
+  if (voice === "tideBand" || voice === "pianola") return brassDuration;
+  if (voice === "teaPour") return teaService.cycle;
+  if (voice === "prismVinyl") return revolution * 16;
+  if (voice === "gardenRail") return miniatureLine.period;
+  if (voice)
+    return voice === "fireflySong" ||
+      voice === "weddingPeal" ||
+      voice === "cherryBop" ||
+      voice === "peacock" ||
+      voice === "iris" ||
+      voice === "rose" ||
+      voice === "salon" ||
+      voice === "rollers" ||
+      voice === "organ" ||
+      voice === "hydrophone" ||
+      voice === "hydraulics" ||
+      voice === "tenderLift" ||
+      voice === "coastRadio"
+      ? 32
+      : voice === "airMail"
+        ? cinemaCourt.length
+        : voice === "millworks"
+          ? millsSite.length
+          : 16;
   const key = eastRecordings[id - firstEasternTape]?.id;
   return key === "serenade"
     ? tarantellaLength
@@ -76,7 +113,9 @@ export function compose(id: number) {
       );
     });
   };
-  if (id >= firstEasternTape) {
+  const local = ambienceFor(id);
+  if (local) citySounds(local, { r, add, noise, bell });
+  else if (id >= firstEasternTape) {
     performances[eastRecordings[id - firstEasternTape].id]({ r, add, noise, bell });
   } else
     switch (id) {
@@ -90,10 +129,11 @@ export function compose(id: number) {
         noise(0.149, 0.026, (t) => 0.083 + 0.035 * sin(t * TAU * 0.25));
         for (let i = 0; i < 32; i++) {
           const at = 0.25 * i;
-          const accented = i % 8 === 0 || i % 8 === 3 || i % 8 === 6;
+          const accent = drumAccent(i),
+            accented = accent === 2;
           const pitch = accented ? 83 : 127;
           const pan = i % 2 ? 0.254 : -0.322;
-          if (i % 8 !== 5 || i >= 24) {
+          if (accent) {
             add(at, 0.647, pan, (t) => {
               const a = TAU * pitch * t + 4.7 * (1 - exp(-48 * t));
               const skin = 0.72 * sin(a) + 0.38 * sin(1.476 * a) + 0.28 * sin(1.918 * a);
@@ -271,6 +311,41 @@ export function compose(id: number) {
       }
       case 8: {
         const tune = [74, 78, 81, 78, 83, 81, 78, 74, 73, 76, 81, 76, 78, 76, 73, 69, 71, 74, 78, 74, 81, 78, 76, 74];
+        const chords = [
+          [38, 54, 57, 62],
+          [35, 54, 59, 62],
+          [40, 52, 55, 61],
+          [33, 52, 57, 61],
+          [35, 54, 59, 62],
+          [42, 54, 57, 61],
+          [31, 55, 59, 62],
+          [33, 52, 55, 61],
+        ];
+        chords.forEach(([bass, ...keys], bar) => {
+          add(bar + 0.072, 0.609, -0.12, (t, q) => {
+            const phase = TAU * t * hz(bass);
+            return (
+              0.102 *
+              (sin(phase) + 0.489 * sin(phase * 2) + 0.218 * sin(phase * 3)) *
+              Math.min(1, t * 40) *
+              exp(-4.5 * q)
+            );
+          });
+          for (let j = 1; j <= 2; j++)
+            keys.forEach((m, n) => {
+              const f = hz(m);
+              add(bar + 0.083 + j / 3 + n * 0.006, 0.281, n * 0.246 - 0.178, (t, q) => {
+                const a = TAU * f * t + 0.023 * sin(37 * t);
+                return (
+                  0.029 *
+                  (sin(a) + 0.365 * sin(1.998 * a) + 0.259 * sin(3.006 * a)) *
+                  Math.min(1, t * 61) *
+                  exp(-1.364 * q) *
+                  (1 - q ** 4)
+                );
+              });
+            });
+        });
         tune.forEach((m, i) => {
           bell(0.11 + i / 3, hz(m), 0.178, 3.41, Math.sin(i * 0.78) * 0.36);
           if (i % 3 === 0) bell(0.117 + i / 3, hz([62, 59, 59, 57, 57, 54, 55, 57][i / 3]), 0.144, 2.71, -0.27);
@@ -600,16 +675,13 @@ export function compose(id: number) {
       }
       case 23: {
         noise(0.106, 0.019, (t) => 0.189 + 0.077 * sin(t * TAU * 0.5));
-        for (const [time, pan] of [
-          [1.3, -0.63],
-          [3.66, 0.69],
-          [5.919, -0.266],
-          [6.221, 0.191],
-          [6.518, 0.56],
-        ]) {
-          add(time - 1.228, 1.183, pan, (t, q) => {
-            const f = 1160 + 277 * q + 36 * sin(31 * t);
-            return (sin(TAU * t * (f - 33 * sin(31 * t))) * 0.037 + 0.132 * (r() - 0.5)) * sin(Math.PI * q) ** 0.598;
+        for (const { time, pan, shape, rise, r: radius } of skyScore) {
+          const size = clamp(radius / 39, 0.623, 1.253);
+          const pitch = 980 + 344 * size + 81 * sin(rise * 67.63);
+          const power = shape === "palm" ? 0.583 * size : shape === "willow" ? 1.093 * size : 0.923 * size;
+          add(time - rise, rise - 0.037, pan, (t, q) => {
+            const a = TAU * t * (pitch + 148 * q) + 6.123 * sin(t * 48);
+            return (sin(a) * 0.051 + 0.167 * (r() - 0.5)) * sin(Math.PI * q) ** 0.598 * power;
           });
           for (const [delay, volume] of [
             [0, 1],
@@ -621,20 +693,24 @@ export function compose(id: number) {
             add(time + delay, 1.622, pan * (delay ? -0.24 : 1), (t) => {
               low += (r() * 2 - 1 - low) * 0.091;
               return (
-                (low * 1.617 + sin(291 * t + 9 * (1 - exp(-17 * t))) * 0.486 + (r() - 0.5) * 0.78 * exp(-t * 23)) *
-                exp(-3.771 * t) *
-                volume
+                (low * 1.617 +
+                  sin((301 * t) / size + 9 * (1 - exp(-17 * t))) * 0.486 +
+                  (r() - 0.5) * 0.78 * exp(-t * 23)) *
+                exp((-3.827 * t) / size) *
+                volume *
+                power
               );
             });
           }
-          for (let j = 0; j < 69; j++) {
+          const cascade = shape === "willow";
+          const pops = cascade ? 199 : shape === "palm" ? 45 : 77;
+          for (let j = 0; j < pops; j++) {
             const u = r();
-            add(
-              time + 0.107 + u * 0.933,
-              0.176,
-              clamp(pan + r() - 0.5, -1, 1),
-              (t) => (r() - 0.5) * exp(-t * 101) * 0.425 * (1 - u),
-            );
+            const offset = time + 0.107 + u * (cascade ? 2.48 : 1.037);
+            const p = clamp(pan + (r() - 0.5) * size, -1, 1);
+            const tone = 1509 + 1468 * r();
+            const v = power * (1 - 0.811 * u);
+            add(offset, 0.176, p, (t) => ((r() - 0.5) * 0.437 + 0.063 * sin(TAU * t * tone)) * v * exp(-97 * t));
           }
         }
         break;

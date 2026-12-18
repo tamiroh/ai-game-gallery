@@ -1,4 +1,5 @@
 import * as T from "three";
+import { limb } from "./limb";
 import { type ConcertKit } from "./concert-light";
 import { tierHeight } from "./auditorium";
 import { type Kit, type V, pick, Fx, tone } from "./kit";
@@ -30,7 +31,6 @@ const tux = [0x171729, 0x17223b, 0x272134, 0x291d36, 0x122233];
 const palette = [0x9e573c, 0xb77251, 0xf0a268, 0xf3b787, 0xffc596, 0xffd4ac];
 const locks = [0x201525, 0x251623, 0x4d2b25, 0x39232d, 0x914627, 0x594442];
 const { sin, cos } = Math;
-const up = new T.Vector3(0, 1, 0);
 function chair(k: Kit) {
   k.oval(0, 0.453, 0.011, 0.581, 0.119, 0.597, 0x751933, Fx.paint, 10, 6, 0, 0, 0, 0.576);
   k.oval(0, 0.77, 0.253, 0.553, 0.433, 0.116, 0x851c41, Fx.paint, 10, 6, 0.178, 0, 0, 0.641);
@@ -139,24 +139,8 @@ export function arm(parts: Pick<ConcertKit, "part">, parent: T.Group, side: numb
     k.oval(-side * 0.042, 0.952, -0.031, 0.057, 0.315, 0.076, skin, Fx.paint, 6, 4);
   });
   const shoulder = upper.position.set(0.209 * side, 0.407, -0.047);
-  const vector = new T.Vector3(),
-    pole = new T.Vector3(),
-    delta = new T.Vector3();
-  return (hand: T.Vector3) => {
-    const d = vector.subVectors(hand, shoulder).length();
-    vector.normalize();
-    pole.set(side * 0.552, -0.941, 0.362);
-    pole.addScaledVector(vector, -pole.dot(vector)).normalize();
-    const half = d * 0.506;
-    const lift = Math.sqrt(Math.max(0.0027, 0.307 ** 2 - half ** 2));
-    lower.position.copy(shoulder).addScaledVector(vector, half).addScaledVector(pole, lift);
-    delta.subVectors(lower.position, shoulder);
-    upper.scale.y = delta.length();
-    upper.quaternion.setFromUnitVectors(up, delta.normalize());
-    delta.subVectors(hand, lower.position);
-    lower.scale.y = delta.length();
-    lower.quaternion.setFromUnitVectors(up, delta.normalize());
-  };
+  const reach = limb(upper, lower, 0.307, 0.506, 0.0027);
+  return (hand: T.Vector3) => reach(shoulder, hand, side * 0.552, -0.941, 0.362);
 }
 class Player {
   root = new T.Group();

@@ -1,0 +1,282 @@
+---
+import Icon from "./Icon.astro";
+
+const marks = ["tape", "rail", "bus", "music", "photo"] as const;
+---
+
+<dialog id="directory" aria-label="Find places">
+  <div class="directory-shell">
+    <div class="entry">
+      <label>
+        <Icon name="search" />
+        <input
+          id="place-query"
+          type="search"
+          role="combobox"
+          aria-label="Search places and districts"
+          aria-controls="results"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          placeholder="Place or district"
+          maxlength="70"
+          enterkeyhint="search"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+      </label>
+      <button type="button" id="cancel-search">
+        Cancel
+      </button>
+    </div>
+    <div class="results-header">
+      <span id="matches" role="status">
+        Nearby sights
+      </span>
+      <span>Direct distance</span>
+    </div>
+    <div id="results" role="listbox" aria-label="Places"></div>
+    <template id="search-icons">
+      {marks.map((name) => (
+        <Icon name={name} />
+      ))}
+    </template>
+    <template id="search-row">
+      <div class="result" role="option" aria-selected="false">
+        <span class="mark"></span>
+        <span class="result-title">
+          <b></b>
+          <small></small>
+        </span>
+        <em></em>
+        <Icon name="right" />
+      </div>
+    </template>
+  </div>
+</dialog>
+
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  dialog {
+    position: fixed;
+    inset: calc(var(--offset, 0px) + max(env(safe-area-inset-top), min(10vh, 6%))) 0 auto;
+    width: min(508px, calc(100vw - var(--left) - var(--right)));
+    margin: 0 auto;
+    padding: 0;
+    max-height: none;
+    border: 1px solid #97c2e851;
+    border-radius: 21px;
+    color: #fff9eb;
+    background: linear-gradient(123deg, #1d3558, #14203b);
+    box-shadow: 0 16px 84px #08072180;
+    overflow: hidden;
+    touch-action: pan-y;
+  }
+  dialog::backdrop {
+    background: #0812248c;
+    backdrop-filter: blur(4px);
+  }
+  .directory-shell {
+    display: flex;
+    flex-direction: column;
+    height: min(528px, calc(var(--room, 100dvh) - 12vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    padding: 14px 12px 12px;
+  }
+  .entry,
+  label,
+  .results-header,
+  .result,
+  .mark {
+    display: flex;
+    align-items: center;
+  }
+  .entry {
+    gap: 6px;
+    padding-left: 3px;
+  }
+  label {
+    flex: 1;
+    gap: 10px;
+    min-width: 0;
+    height: 46px;
+    background: #07152e8c;
+    color: var(--mint);
+    padding: 0 12px;
+    border: 1px solid #9fcaed47;
+    border-radius: 13px;
+    cursor: text;
+  }
+  label:focus-within {
+    border-color: var(--mint);
+  }
+  label :global(svg) {
+    flex: none;
+    width: 20px;
+  }
+  input {
+    background: none;
+    color: #fff9eb;
+    caret-color: var(--mint);
+    font: inherit;
+    font-size: 16px;
+    min-width: 0;
+    flex: 1;
+    padding: 0;
+    height: 100%;
+    outline: 0;
+    border: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  input::placeholder {
+    color: #abc1dc;
+  }
+  input::-webkit-search-cancel-button {
+    cursor: pointer;
+  }
+  button {
+    border: none;
+    background: none;
+    height: 44px;
+    padding-inline: 8px;
+    font: inherit;
+    font-weight: 700;
+    color: #fff9eb;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover {
+    color: var(--mint);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--gold);
+    border-radius: 9px;
+  }
+  .results-header {
+    justify-content: space-between;
+    font-size: 12px;
+    color: #b7cde6;
+    padding: 16px 12px 10px;
+  }
+  #matches {
+    font-weight: 800;
+    color: var(--gold);
+    letter-spacing: 0.03em;
+  }
+  #results {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #7792b0 transparent;
+    touch-action: pan-y;
+    min-height: 0;
+  }
+  #results:empty::after {
+    display: block;
+    content: "Try another place name or district.";
+    padding: 14px 12px;
+    color: #bed5ed;
+    font-size: 14px;
+  }
+  .result {
+    border-radius: 12px;
+    gap: 12px;
+    cursor: pointer;
+    padding: 9px 10px;
+    line-height: 1.24;
+    color: #f2f7ff;
+  }
+  .result[aria-selected="true"] {
+    background: #ffdf7021;
+    color: var(--gold);
+  }
+  .result:hover {
+    background: #e1f7ff1c;
+  }
+  .result > :global(svg) {
+    width: 15px;
+    color: #bed5ed;
+  }
+  .mark {
+    flex: none;
+    justify-content: center;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    background: #0c1b37aa;
+    color: #fff2cf;
+  }
+  .mark :global(svg) {
+    width: 19px;
+  }
+  [data-type="1"] .mark {
+    color: #75cfff;
+  }
+  [data-type="2"] .mark {
+    color: #ff956f;
+  }
+  [data-type="3"] .mark {
+    color: #ff99b0;
+  }
+  [data-type="4"] .mark {
+    color: #85ebca;
+  }
+  .result-title {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+  }
+  b {
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  small {
+    font-size: 12px;
+    color: #b4cce2;
+  }
+  em {
+    font-size: 13px;
+    font-weight: 700;
+    font-style: normal;
+    color: #d5e6fa;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 480px), (max-height: 500px) {
+    dialog {
+      top: calc(var(--offset, 0px) + max(env(safe-area-inset-top), 9px));
+      border-radius: 16px;
+    }
+    .directory-shell {
+      height: min(536px, calc(var(--room, 100dvh) - 21px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+      padding: 8px;
+    }
+    .result {
+      gap: 9px;
+      padding: 8px 7px;
+    }
+    .result > :global(svg) {
+      display: none;
+    }
+    .result-title {
+      font-size: 14px;
+    }
+    .results-header {
+      padding: 11px 8px 8px;
+    }
+    label {
+      height: 41px;
+      gap: 8px;
+      padding-inline: 8px;
+    }
+    button {
+      font-size: 14px;
+    }
+    .mark {
+      width: 31px;
+      height: 31px;
+    }
+  }
+</style>

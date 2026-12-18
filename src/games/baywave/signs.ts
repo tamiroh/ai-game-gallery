@@ -128,6 +128,13 @@ const civic = [
   ["GELATO", "F R A G O L A", "#cc4255", "#fff1d2"],
   ["LUCE", "•   C A F F È   •", "#10796b", "#ffebba"],
   ["REGATTA", "P O R T O   A L B A", "#174370", "#fff7de"],
+  ["BEACON", "S P I R A L   •   S T A I R S", "#15415d", "#ffd380"],
+  ["TIDE LINE", "T E A   &   S O D A", "#176c74", "#fff2bf"],
+  ["DOCK 09", "H I B I K I    •    W H A R F", "#163852", "#ffc369"],
+  ["CAROUSEL", "O N    T H E    B A Y", "#ad2940", "#ffe495"],
+  ["WAVES", "S E A S I D E    M U S I C", "#283265", "#87efe5"],
+  ["NORTH LOCK", "C A N A L    W A L K", "#19576a", "#ffda99"],
+  ["SKY GARDEN", "H I B I K I    •    H I L L S", "#314f57", "#f6dca7"],
 ];
 export type Emblem = (typeof names)[number];
 const names = [
@@ -229,11 +236,27 @@ const names = [
   "gelato",
   "luce",
   "regatta",
+  "beacon",
+  "tideline",
+  "dock",
+  "carousel",
+  "waves",
+  "lock",
+  "garden",
 ] as const;
-export function badge(k: Kit, x: number, y: number, z: number, w: number, h: number, brand: Emblem | number) {
+export function badge(
+  k: Kit,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  brand: Emblem | number,
+  tint = 0xffffff,
+) {
   const index = typeof brand === "number" ? brand : 24 + names.indexOf(brand);
   const n = typeof brand !== "number" && index >= 96 ? index + 32 : index;
-  k.front(x, y, z, w, h, 0xffffff, Fx.outing + (n % 8), 1, 1, 0, 1 + Math.floor(n / 8));
+  k.front(x, y, z, w, h, tint, Fx.outing + (n % 8), 1, 1, 0, 1 + Math.floor(n / 8));
 }
 export function storefrontColor(id: number) {
   return Number.parseInt(brands[id][2].slice(1), 16);

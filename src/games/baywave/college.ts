@@ -273,8 +273,8 @@ function garden(g: Grounds) {
       if (i % 2 === 0) g.post(d * 8.214, z - 4.718, iron, amber);
       if (i < 7) g.seat(d * 13.373, z - 1.822, side + Math.PI);
       if (i === 4 || i > 6) continue;
-      g.planter(d * 56, z + 4.617, 1.891, 9.681, ashlar, i % 2 === 0);
       g.tree(d * 56, z + 4.617, 9.384, 1);
+      g.planter(d * 56, z + 4.617, 1.891, 9.681, ashlar, i % 2 === 0);
       g.seat(d * 58.336, z + 4.617, side + Math.PI);
     }
     g.board(d * 15.163, 23.233, "clock", 0, 5.87, slate);

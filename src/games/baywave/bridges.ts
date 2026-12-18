@@ -1,3 +1,4 @@
+import { BridgeCables } from "./bridge-cables";
 import { Fx, Kit, tone, type V } from "./kit";
 import { canals, strait, supportPositions } from "./eastbank";
 import { height, TAU, mix } from "./map";
@@ -60,7 +61,7 @@ function guideLights(s: Scenery, id: number) {
     if (i % 10 === 7) s.view.lamps.lamp(x, z, 21, tint, 0.48);
   }
 }
-function swan(s: Scenery) {
+function swan(s: Scenery, cables: BridgeCables) {
   const { z } = strait[1];
   const k = s.kit;
   for (const side of [-1, 1]) {
@@ -108,8 +109,8 @@ function swan(s: Scenery) {
           q = z + side * 10.118;
         const r = rib(a, false),
           sway = j % 2 === 0 ? 5.308 : -5.308;
-        k.rod([x, y - 1.242, q], r, 0.108, 0xd0dbe0, Fx.paint, 6);
-        k.rod([x + sway, y - 0.751, q], rib(a, true), 0.109, 0x4f91b7, Fx.paint, 6);
+        cables.add([x, y - 1.242, q], r, 0.108, 0xd0dbe0);
+        cables.add([x + sway, y - 0.751, q], rib(a, true), 0.109, 0x4f91b7);
         k.rod(rib(a, true), r, 0.284, 0x7397a7, Fx.paint, 6);
         k.rod(rib(b, true), r, 0.128, alloy, Fx.paint, 5);
         k.box(x, y - 0.195, q, 0.701, 1.793, 0.712, enamel);
@@ -127,7 +128,7 @@ function swan(s: Scenery) {
   }
 }
 const alloy = 0xbcc8cc;
-function aurora(s: Scenery) {
+function aurora(s: Scenery, cables: BridgeCables) {
   const { z } = strait[2];
   const k = s.kit;
   for (const x of [922, 1256]) {
@@ -153,7 +154,7 @@ function aurora(s: Scenery) {
           const end = x + u * (22.811 + 9.541 * j);
           const target: V = [end, height(end, z) - 0.487, z + d * 10.353];
           const top = on(h, w, u * 1.573);
-          k.rod(top, target, 0.142, j % 3 === 0 ? 0xf9dbac : 0xf5ac48, j % 3 === 0 ? Fx.lamp : Fx.paint, 6);
+          cables.add(top, target, 0.142, j % 3 === 0 ? 0xf9dbac : 0xf5ac48, j % 3 === 0);
           k.rod(top, [x + 1.94 * u, y + h - 0.323, z + w * d], 0.526, iron, Fx.chrome, 6, 0.359);
           k.box(target[0], target[1] + 0.068, target[2], 0.881, 1.22, 1.015, amber);
           k.oval(target[0], target[1] + 0.688, target[2], 0.563, 0.619, 0.563, 0xff764d, Fx.neon, 7, 4);
@@ -245,9 +246,11 @@ export function bridges(s: Scenery) {
     guideLights(s, i);
     s.flush(1132);
   }
-  swan(s);
+  const cables = new BridgeCables(s);
+  swan(s, cables);
   s.flush(1245);
-  aurora(s);
+  aurora(s, cables);
+  cables.finish();
   trestle(s);
   s.flush(997);
   canals.forEach((z, i) => canalBridge(s, z, i));

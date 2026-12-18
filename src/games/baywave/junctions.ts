@@ -1,7 +1,7 @@
 import { northExtension, protectedCycle } from "./signals";
 import type { Mesh } from "three";
 import { busStops, schedule } from "./cityloop";
-import { crossing } from "./avenues";
+import { crossing } from "./prism-plan";
 import { approach, clamp, dist, mix, smooth, type City, type Node, type Point } from "./map";
 
 type Intersection = Point & {

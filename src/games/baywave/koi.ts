@@ -1,6 +1,6 @@
 import * as T from "three";
 import { type Scenery } from "./scenery";
-import { TAU, type Point, dice } from "./map";
+import { TAU, type Point, dice, skyPond } from "./map";
 import { Kit, Fx, type V, tone } from "./kit";
 
 const ivory = 0xffead1,
@@ -62,7 +62,7 @@ function carp(id: number) {
 export function koi(s: Scenery) {
   const r = dice(43654);
   const school = Array.from({ length: 4 }, (_, i) => {
-    const mesh = new T.InstancedMesh(carp(i), s.view.material, 12);
+    const mesh = new T.InstancedMesh(carp(i), s.view.material, 16);
     s.view.scene.add(mesh);
     mesh.frustumCulled = false;
     const loops = Array.from({ length: 12 }, (_, j) => {
@@ -72,6 +72,7 @@ export function koi(s: Scenery) {
       const a = TAU * r();
       const speed = (0.113 + r() * 0.108) * (i % 2 === 0 ? 1 : -1);
       return {
+        level: 0,
         x: x + offset * 8.87,
         z: -1227 + side * (9.822 + r() * 1.97),
         a,
@@ -81,6 +82,19 @@ export function koi(s: Scenery) {
         scale: 0.564 + 0.743 * r(),
       };
     });
+    for (let j = 0; j < 4; j++) {
+      const right = j % 2 === 1;
+      loops.push({
+        level: skyPond.y,
+        x: skyPond.x + (right ? 6.24 : -4.036),
+        z: skyPond.z + (j < 2 ? -2.39 : 2.39),
+        a: 2.41 * i + 3.751 * j,
+        speed: (j % 3 ? 1 : -1) * (0.271 + 0.036 * i),
+        rx: (right ? 2.557 : 1.58) + 0.311 * i,
+        rz: 2.519 + 0.337 * i,
+        scale: 0.767 + 0.129 * i,
+      });
+    }
     return { mesh, loops };
   });
   const m = new T.Matrix4();
@@ -96,7 +110,7 @@ export function koi(s: Scenery) {
         const ang = Math.atan2(-q.rz * Math.cos(a) * q.speed, -q.rx * Math.sin(a) * q.speed);
         size.setScalar(q.scale);
         m.makeRotationY(ang).scale(size);
-        m.setPosition(x, -0.196 + 0.054 * Math.sin(t * 1.56 + a * 2), z);
+        m.setPosition(x, q.level - 0.196 + 0.054 * Math.sin(t * 1.56 + a * 2), z);
         mesh.setMatrixAt(mesh.count++, m);
       }
       mesh.visible = mesh.count > 0;

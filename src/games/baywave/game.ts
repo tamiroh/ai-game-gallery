@@ -14,7 +14,8 @@ import { Controls } from "./controls";
 import { Jam } from "./jam";
 import { Hud } from "./hud";
 import { clamp, dist, places, type Point } from "./map";
-import { mapPin, shopIndex, firstTransit, firstBus } from "./guide";
+import { sights, sightFromHash } from "./sights";
+import { mapPin, sightIndex, destinations, shopIndex, firstTransit, firstBus } from "./guide";
 import { read, save, skies, times, type Save, type Settings, type Action } from "./simulation";
 
 type Mode = "dream" | "menu" | "play" | "guide" | "pause" | "map" | "jam" | "photo" | "reset" | "finished" | "error";
@@ -44,7 +45,7 @@ const clickKey = new Map([
 ]);
 class BaywaveCity extends HTMLElement {
   private mode: Mode = "menu";
-  private linkedTape = -1;
+  private linkedDestination = -1;
   private previous: Mode = "menu";
   private controller = new AbortController();
   private frame = 0;
@@ -84,14 +85,16 @@ class BaywaveCity extends HTMLElement {
     this.controller = new AbortController();
     const { signal } = this.controller;
     const link = () => {
-      this.linkedTape = Number(location.hash.match(/^#tape-(\d+)$/)?.[1] ?? 0) - 1;
+      const sight = sightFromHash(location.hash);
+      const tape = Number(location.hash.match(/^#tape-(\d+)$/)?.[1] ?? 0) - 1;
+      this.linkedDestination = sight >= 0 ? sightIndex + sight : places[tape] ? tape : -1;
       if (!this.hud) return;
       const entry = reverseEntry(location.hash);
       if (this.mode === "menu" || (this.mode === "guide" && this.previous === "menu")) this.refreshTitle();
       else if (entry && this.mode === "dream") this.dream?.jump(entry);
       else if (this.mode === "map" || this.mode === "play" || this.mode === "pause") {
         if (entry) void this.answer(entry);
-        else this.showLinkedTape();
+        else this.showLinkedDestination();
       }
     };
     link();
@@ -199,6 +202,7 @@ class BaywaveCity extends HTMLElement {
   }
   private fail(reason: string) {
     this.opening?.close();
+    this.hud?.search.close();
     this.mode = "error";
     this.dataset.mode = "error";
     this.querySelector<HTMLElement>("#reason")!.textContent = reason;
@@ -212,6 +216,7 @@ class BaywaveCity extends HTMLElement {
     if (w === 0 || h === 0) return;
     const level = this.settings.quality;
     this.game.view.resize(w, h, level === 1 ? 1.12 : level === 2 ? 0.725 : this.scale);
+    if (this.mode === "map") this.hud.redraw();
     this.dirty = true;
     this.lastMeasure = 0;
   }
@@ -269,6 +274,7 @@ class BaywaveCity extends HTMLElement {
     }
   }
   private setMode(mode: Mode) {
+    if (this.mode === "map") this.hud.search.close();
     if (mode !== "menu") this.removeAttribute("data-arrival");
     if (this.mode === "play" && this.game.sim.inClub) this.game.sim.jazz.pause();
     if (this.mode === "jam") {
@@ -350,7 +356,10 @@ class BaywaveCity extends HTMLElement {
   private begin(restart = false) {
     const playIntro = this.mode === "menu" && (restart || !this.state);
     this.previewPaused = false;
-    if (restart) clearFilm();
+    if (restart) {
+      clearFilm();
+      this.game.football.reset();
+    }
     this.game.sim.start(restart ? undefined : this.state);
     if (!this.game.sim.reverse.finished && this.settings.station === sideBStation) {
       this.settings.station = 0;
@@ -369,14 +378,13 @@ class BaywaveCity extends HTMLElement {
     this.persist();
     const entry = reverseEntry(location.hash);
     if (!restart && entry) void this.answer(entry);
-    else if (!restart) this.showLinkedTape();
-    else this.linkedTape = -1;
+    else if (!restart) this.showLinkedDestination();
+    else this.linkedDestination = -1;
   }
-  private showLinkedTape() {
-    if (places[this.linkedTape]) {
-      this.openMap(this.linkedTape);
-      this.linkedTape = -1;
-    }
+  private showLinkedDestination() {
+    if (this.linkedDestination < 0) return;
+    this.openMap(this.linkedDestination);
+    this.linkedDestination = -1;
   }
   private updateLabels() {
     const opts = this.settings,
@@ -451,7 +459,7 @@ class BaywaveCity extends HTMLElement {
         this.hud.toast("Side B FM", previous ? "First Call" : "New radio station", 6);
       }
       this.persist();
-      this.showLinkedTape();
+      this.showLinkedDestination();
     };
     try {
       const [{ Dream }] = await Promise.all([
@@ -750,8 +758,14 @@ class BaywaveCity extends HTMLElement {
       this.select(this.hud.selected >= firstBus && this.hud.selected < shopIndex ? this.hud.selected : firstBus),
     );
     on("shop-tab", () =>
-      this.select(this.hud.selected >= shopIndex && this.hud.selected < mapPin ? this.hud.selected : shopIndex),
+      this.select(this.hud.selected >= shopIndex && this.hud.selected < sightIndex ? this.hud.selected : shopIndex),
     );
+    on("sight-tab", () => {
+      const { selected } = this.hud;
+      const p = this.game.sim.p;
+      const nearest = sights.reduce((best, q, i) => (dist(p, q) < dist(p, sights[best]) ? i : best), 0);
+      this.select(selected >= sightIndex && selected < mapPin ? selected : sightIndex + nearest);
+    });
     on("pin", () => {
       const id = this.hud.selected,
         s = this.game.sim;
@@ -766,7 +780,7 @@ class BaywaveCity extends HTMLElement {
       if (cab) {
         if (s.taxi(id) === undefined) return;
         this.game.first = false;
-        this.hud.text("stop-name", places[id].name);
+        this.hud.text("stop-name", destinations[id].name);
         this.sound?.effect("station");
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
           this.hud.el("cab").animate(
@@ -886,6 +900,7 @@ class BaywaveCity extends HTMLElement {
       if (key === "Escape" || key === "KeyP") this.setMode("play");
       if (key === "Enter") this.snap();
     } else if (this.mode === "map") {
+      if (key === "Slash") this.hud.search.open();
       if (key === "KeyM" || key === "Escape") this.setMode("play");
     } else if (key === "Escape") {
       this.setMode(this.mode === "guide" ? this.previous : this.mode === "reset" ? "pause" : "play");
@@ -936,8 +951,8 @@ class BaywaveCity extends HTMLElement {
     }
     if (this.mode === "photo") {
       const input = this.controls.values();
-      if (input.look || input.steer || input.throttle)
-        w.look((input.look + input.steer * 1.65) * dt, input.throttle * dt);
+      if (input.look || input.tilt || input.steer || input.throttle)
+        w.look((input.look + input.steer * 1.65) * dt, (input.throttle + (input.tilt ?? 0)) * dt);
     }
     if (this.mode === "jam") {
       this.jam.tick(w.view.light.pressed.value);

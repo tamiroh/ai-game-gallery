@@ -1,3 +1,4 @@
+import { loadingBay } from "./workshops";
 import { type Kit, Fx, type V } from "./kit";
 import { dice, dist, height, type Point } from "./map";
 
@@ -42,8 +43,13 @@ export function pavement(k: Kit, a: Point, b: Point, width: number, major: boole
     const span = length - 2 * corner;
     if (span > 2) {
       const segments = Math.ceil(span / 1.392);
-      const lift = (q: number) =>
-        0.051 + 0.11 * Math.max(0, Math.min((q - corner) / 2.66, (length - q - corner) / 2.66, 1));
+      const lift = (q: number) => {
+        if (core) {
+          const [x, , z] = point(q, sign * half, 0);
+          if (loadingBay(x, z)) return 0.033;
+        }
+        return 0.051 + 0.11 * Math.max(0, Math.min((q - corner) / 2.66, (length - q - corner) / 2.66, 1));
+      };
       const color = core ? 0xcbbeb2 : 0xb3ada9;
       const lip = half + (core ? 0.019 : 0.031);
       for (let i = 0; i < segments; i++) {

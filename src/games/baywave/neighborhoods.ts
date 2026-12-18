@@ -1,46 +1,52 @@
+import { doorsteps } from "./doorsteps";
+import { crane, siteDetails } from "./construction";
+import { drying } from "./cloth";
+import { entranceLevel, entranceLights } from "./apartment-halls";
 import { helipads } from "./airspace";
 import { facade, frontage, type Parcel } from "./facades";
-import { Fx, Kit, pick, tone } from "./kit";
+import { Fx, Kit, pick } from "./kit";
 import { dice, grid, height, places, TAU, type City, type Region } from "./map";
 import { rooftop } from "./roofs";
-import { cream, iron, shrub, vending, type Scenery } from "./scenery";
+import { cream, iron, shrub, type Scenery } from "./scenery";
 import { develop, dimensions, type Amenity, type Lot } from "./streetlife";
 
 type Zone = "heights" | "suburb" | "campus" | "harbor" | "beach" | "downtown";
 interface Block extends Region {
   zone: Zone;
+  random: () => number;
 }
 interface Structure extends Parcel {
   style: "flats" | "house" | "tower" | "building" | "site";
 }
 const silver = 0x949395,
-  clay = 0xb87450,
   cement = 0xbeb8b3,
   navy = 0x294362;
 const plots = (): Block[] => {
   const result: Block[] = [];
-  const row = (zone: Zone, xs: number[], zs: number[]) => {
+  const row = (zone: Zone, seed: number, xs: number[], zs: number[]) => {
+    const random = dice(seed);
     for (let j = 1; j < zs.length; j++)
       for (let i = 1; i < xs.length; i++) {
         const a = xs[i - 1],
           b = xs[i],
           c = zs[j - 1],
           d = zs[j];
-        result.push({ x: (a + b) / 2, z: (c + d) / 2, w: b - a, d: d - c, zone });
+        result.push({ x: (a + b) / 2, z: (c + d) / 2, w: b - a, d: d - c, zone, random });
       }
   };
-  row("campus", [374, 507, 651], [-804, -686, -584, -482, -336]);
-  row("downtown", [374, 507, 651], [-336, -188, -40, 34]);
-  row("harbor", [651, 746], [-686, -584, -482, -336, -188, -40, 34]);
-  row("downtown", [78, 226, 374], [-804, -686, -584, -482, -404, -352]);
-  row("heights", [-374, -226, -152, -78, -4], [-804, -686, -584, -482, -404, -352]);
-  row("heights", [-686, -583, -490, -390], [-804, -686, -584, -461, -336]);
-  row("suburb", [-686, -583, -490, -390], [-336, -188, -40, 108, 256, 330]);
-  row("beach", [-686, -583, -490, -374, -300, -226], [346, 443, 544, 626]);
-  row("beach", [651, 746, 842, 952], [34, 119, 245, 321]);
-  row("downtown", [704, 842, 952], [321, 443, 556]);
-  row("beach", [-43, 72, 122, 201, 292], [1124, 1280]);
-  row("harbor", [292, 397, 544, 653], [1034, 1124]);
+  row("campus", 220983, [374, 507, 651], [-804, -686, -584, -482]);
+  row("campus", 1791032929, [374, 507, 651], [-482, -336]);
+  row("downtown", 3799867768, [374, 507, 651], [-336, -188, -40, 34]);
+  row("harbor", 685105815, [651, 746], [-686, -584, -482, -336, -188, -40, 34]);
+  row("downtown", 1823997615, [78, 226, 374], [-804, -686, -584, -482, -404, -352]);
+  row("heights", 3961090611, [-374, -226, -152, -78, -4], [-804, -686, -584, -482, -404, -352]);
+  row("heights", 818041071, [-686, -583, -490, -390], [-804, -686, -584, -461, -336]);
+  row("suburb", 1076632098, [-686, -583, -490, -390], [-336, -188, -40, 108, 256, 330]);
+  row("beach", 3233432826, [-686, -583, -490, -374, -300, -226], [346, 443, 544, 626]);
+  row("beach", 820996343, [651, 746, 842, 952], [34, 119, 245, 321]);
+  row("downtown", 2614923083, [704, 842, 952], [321, 443, 556]);
+  row("beach", 1552173130, [-43, 72, 122, 201, 292], [1124, 1280]);
+  row("harbor", 1280790810, [292, 397, 544, 653], [1034, 1124]);
   return result;
 };
 
@@ -104,12 +110,7 @@ function streetscape(k: Kit, q: Structure) {
   k.local(x, y, z, angle, () => {
     k.box(0, -q.drop * 0.5, 0, w + 0.291, q.drop + 0.174, d + 0.273, 0x908c8a, Fx.stone);
     k.box(0, 1.963, 0, w, 3.934, d, office ? navy : wall, Fx.concrete);
-    k.front(0, 1.887, face + 0.036, w - 0.573, 3.467, light, office ? Fx.shop + (q.seed % 8) : Fx.window + 13, bay, 1);
-    const door = office ? 0 : w * 0.231;
-    k.box(door, 1.595, face + 0.124, 3.564, 3.12, 0.342, iron);
-    k.front(door, 1.534, face + 0.324, 3.257, 2.881, 0x266987, Fx.glass);
-    k.box(door, 3.261, face + 0.926, 4.493, 0.196, 2.377, light);
-    k.box(door, 3.156, face + 1.614, 3.413, 0.057, 0.271, 0xffdb87, Fx.lamp);
+    entranceLevel(k, q, office, false);
     k.box(0, 3.932, 0, w + 0.674, 0.514, d + 0.457, trim);
     for (let i = 0; i < 4; i++) {
       const l = i % 2 ? d : w,
@@ -183,20 +184,54 @@ function construction(k: Kit, q: Structure) {
         }
         k.box(0, v + 1.058, edge * (b / 2), l, 0.102, 0.102, hazard);
         k.box(0, v + 0.591, edge * (b / 2), l, 0.091, 0.102, hazard);
-        if (i === floors) k.box(edge * l * 0.491, v + 0.522, 0, 0.103, 1.041, b, 0xf59b17);
+        for (const y of [0.581, 1.071]) k.box(edge * l * 0.491, v + y, 0, 0.091, 0.089, b, hazard);
+        for (const z of [-0.286, 0, 0.286]) k.box(edge * l * 0.491, v + 0.631, b * z, 0.081, 1.082, 0.078, iron);
       }
+      if (i < floors)
+        k.box(
+          -0.042 * l,
+          v + 3.31,
+          0.159 * b,
+          1.734,
+          0.087,
+          0.145,
+          i % 3 === 1 ? 0xffdc86 : silver,
+          i % 3 === 1 ? Fx.lamp : Fx.paint,
+        );
       if (i > floors - 3) {
-        for (const sign of [-1, 1]) k.box(sign * l * 0.497, v + 1.77, 0, 0.216, 3.628, b, 0x3c768b, Fx.panel);
+        for (const sign of [-1, 1]) {
+          k.box(sign * l * 0.497, v + 1.77, 0, 0.215, 3.628, b, 0x3e778f, Fx.panel);
+          k.box(sign * (l * 0.497 + 0.12), v + 3.46, 0, 0.093, 0.124, b + 0.055, iron, Fx.chrome);
+          for (let j = -1; j <= 1; j++) {
+            const x = sign * (l * 0.497 + 0.119);
+            k.rod(
+              [x, v + 0.046, j * b * 0.326 - b * 0.154],
+              [x, v + 3.467, j * b * 0.326 + b * 0.154],
+              0.037,
+              silver,
+              Fx.chrome,
+              5,
+            );
+            k.rod(
+              [x, v + 0.046, j * b * 0.326 + b * 0.154],
+              [x, v + 3.467, j * b * 0.326 - b * 0.154],
+              0.037,
+              silver,
+              Fx.chrome,
+              5,
+            );
+          }
+        }
       }
     }
     for (let i = 0; i < 4; i++) {
       const len = i % 2 ? d : w,
-        front = (i % 2 ? w : d) * 0.5;
+        front = (i % 2 ? w : d) * 0.5 - (i === 0 ? 0.587 : 0.086);
       k.local(0, 0, 0, (i * TAU) / 4, () => {
         k.box(0, 1.19, front, len, 2.379, 0.134, 0x6a8392, Fx.panel);
         k.box(0, 2.389, front, len, 0.17, 0.199, cream);
-        for (let j = 0; j < 5; j++)
-          k.front((j - 2) * len * 0.2, 1.421, front + 0.079, 1.422, 0.924, cream, Fx.poster + 6 + (j % 3));
+        for (const e of [-1, 1]) k.box(e * (len * 0.5 - 0.073), 1.199, front, 0.154, 2.413, 0.179, iron);
+        if (i === 0) k.box(0, 1.185, front + 0.04, 6.913, 2.364, 0.101, iron, Fx.panel);
       });
     }
     k.local(-0.245 * w, 0, -0.221 * d, 0, () => {
@@ -207,25 +242,8 @@ function construction(k: Kit, q: Structure) {
           for (let j = 0; j < top / 1.74 - 1; j++)
             k.box(0, (j + 0.5) * 1.74, 0.857, 0.103, 2.422, 0.103, hazard, Fx.paint, 0, 0, (j % 2 ? 1 : -1) * 0.776);
         });
-      k.box(0.84, top - 0.57, 0, 3.143, 1.894, 2.771, hazard);
-      k.box(1.773, top - 0.621, 0, 1.462, 1.274, 2.85, navy, Fx.glass);
-      k.local(0, top, 0, (q.seed % 7) * 0.897, () => {
-        for (let i = 0; i < 2; i++) {
-          const z = i ? -0.702 : 0.702;
-          k.box(7.904, 0, z, 31.974, 0.151, 0.139, hazard);
-          k.box(7.904, 1.31, z, 31.974, 0.125, 0.132, hazard);
-          for (let j = 0; j < 22; j++)
-            k.box(-7.37 + j * 1.452, 0.651, z, 0.092, 1.946, 0.091, hazard, Fx.paint, 0, 0, (j % 2 ? 1 : -1) * 0.83);
-        }
-        k.box(0, 3.497, 0, 0.331, 6.981, 0.314, hazard);
-        k.box(0, 6.986, 0, 0.262, 0.271, 0.261, 0xff4c35, Fx.neon);
-        k.box(-6.9, -0.16, 0, 3.6, 2.62, 1.838, cement);
-        k.rod([-7, 1.31, 0], [0, 6.922, 0], 0.067, iron);
-        k.rod([0, 6.922, 0], [21.793, 1.32, 0], 0.064, iron);
-        k.box(15.1, -0.247, 0, 1.41, 0.621, 1.71, iron);
-        k.box(15.1, -3.097, 0, 0.073, 5.7, 0.069, iron);
-        k.box(15.1, -5.876, 0, 0.942, 1.119, 0.699, hazard);
-      });
+      for (let j = 1; j < top / 3.61; j++) k.box(0, j * 3.61, 0, 1.977, 0.116, 1.978, iron, Fx.panel);
+      k.post(0, top - 0.637, 0, 1.426, 0.487, hazard, Fx.panel, 12);
     });
   });
 }
@@ -239,22 +257,10 @@ function decoration(k: Kit, q: Structure) {
   const r = dice(q.seed + 1219);
   k.local(x, y, z, angle, () => {
     if (q.style === "site") {
-      for (let i = 0; i < 7; i++) {
-        const x = (i - 3) * w * 0.15;
-        k.box(x, 0.045, d / 2 + 0.646, 0.56, 0.093, 0.56, iron);
-        k.post(x, 0.083, d / 2 + 0.646, 0.256, 0.827, 0xf14e25, Fx.paint, 6, 0.052);
-        k.post(x, 0.458, d / 2 + 0.646, 0.178, 0.147, cream, Fx.paint, 6, 0.135);
-        if (i < 6) k.box(x + w * 0.075, 0.816, d / 2 + 0.646, w * 0.15, 0.101, 0.11, 0xffba34);
-      }
+      siteDetails(k, q);
       return;
     }
-    for (const sign of [-1, 1]) {
-      const u = w * 0.386 * sign,
-        v = d * 0.5 + 0.791;
-      k.box(u, 0.22, v, 2.344, 0.51, 1.233, clay, Fx.brick);
-      shrub(k, u, 0.437, v, 2.664, 0.81, 1.298);
-      if (sign === -1 && r() > 0.733) vending(k, u + 2.337, 0, v, 0, true);
-    }
+    entranceLevel(k, q, q.style === "tower", true);
     if (q.style === "tower") return;
     for (const sign of [-1, 1])
       k.local(0, 0, 0, sign === 1 ? 0 : Math.PI, () => {
@@ -271,7 +277,11 @@ function decoration(k: Kit, q: Structure) {
               for (let i = 0; i < 5; i++) {
                 const c = pick(r, [0xe65939, 0x2a687e, 0xf8efe5, 0xffd43b, 0x708198, 0xf5c8d7, 0x4279b1]);
                 const h = 0.673 + 0.578 * r();
-                k.box(mid + (i - 2) * 0.651, floor + 2.368 - h * 0.5, v, 0.546, h, 0.078, tone(c, 0.983), Fx.flag);
+                const x = mid + (i - 2) * 0.651,
+                  shirt = (q.seed + j + i) % 3 === 0;
+                drying(k, x, floor + 2.35, v, shirt ? 0.419 : 0.549, h, c, shirt);
+                for (const sign of [-1, 1])
+                  k.box(x + 0.138 * sign, floor + 2.346, v, 0.039, 0.113, 0.084, sign === -1 ? iron : cream);
               }
             } else if (r() > 0.5) {
               k.box(mid, floor + 1.087, d * 0.5 + 1.451, 1.987, 0.426, 0.341, 0xcd9b83, Fx.brick);
@@ -284,12 +294,11 @@ function decoration(k: Kit, q: Structure) {
 }
 
 function subdivide(s: Scenery, land: Land) {
-  const r = dice(220983),
-    plotsBuilt: Structure[] = [],
+  const plotsBuilt: Structure[] = [],
     yards: Lot[] = [];
   const sites: Region[] = [];
   for (const block of plots()) {
-    const { x, z, w, d, zone } = block;
+    const { x, z, w, d, zone, random: r } = block;
     const small = zone === "suburb" || zone === "heights";
     const tall = zone === "downtown";
     const office = tall || zone === "harbor";
@@ -437,9 +446,13 @@ export function neighborhoods(s: Scenery, reserved: Region[], roads: Region[], l
   for (const sector of blocks.values()) {
     const { homes, yards } = sector;
     for (const house of homes) {
-      if (house.style === "house" || house.style === "building") facade(s.kit, house);
+      if (house.style !== "site") doorsteps(s, house, false);
+      if (house.style === "house" || house.style === "building") facade(s.kit, house, s.view.lamps);
       else if (house.style === "site") construction(s.kit, house);
-      else streetscape(s.kit, house);
+      else {
+        streetscape(s.kit, house);
+        entranceLights(house, house.style === "tower", s.view.lamps);
+      }
     }
     if (homes.length) {
       s.flush(667);
@@ -451,4 +464,6 @@ export function neighborhoods(s: Scenery, reserved: Region[], roads: Region[], l
     for (const yard of yards) develop(s, yard);
     s.flush(317);
   }
+  const cranes = plotsBuilt.filter((q) => q.style === "site").map((q) => crane(s, q));
+  return { homes: plotsBuilt.filter((q) => q.style === "house"), cranes };
 }

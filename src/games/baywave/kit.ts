@@ -1,6 +1,7 @@
 import * as T from "three";
 import { TAU } from "./map";
 
+export const primaryLayer = 6;
 export type V = [number, number, number];
 export const enum Fx {
   paint,
@@ -122,6 +123,30 @@ export const enum Fx {
   cobble,
   sail,
   jib,
+  streamer,
+  florets,
+  washi,
+  celadon,
+  kiln,
+  wash,
+  rink,
+  mirror,
+  koinobori,
+  frost,
+  ivory,
+  tideTile,
+  moonBell,
+  moonSilk,
+  fishTile,
+  molten,
+  ricePaper,
+  seaBream,
+  tanzaku,
+  fukinagashi,
+  hillKey,
+  facet,
+  satin,
+  wisteria,
 }
 const cube: V[] = [
   [-1, -1, 1],
@@ -198,6 +223,88 @@ function ovalProfile(n: number, m: number, power: number) {
 const matrix = new T.Matrix4();
 const euler = new T.Euler();
 export class Kit {
+  constructor(private readonly adaptive = false) {}
+  private edits: number[] = [];
+  distantIndex() {
+    const edits = this.edits;
+    if (this.indices < 5400 || !edits.length) return;
+    let length = this.indices;
+    for (let i = 0; i < edits.length; i += 3 + edits[i + 2]) length += edits[i + 2] - edits[i + 1] + edits[i];
+    if (!length || length > this.indices * 0.81) return;
+    const small = this.vertices > 65535 ? new Uint32Array(length) : new Uint16Array(length);
+    let read = 0,
+      write = 0;
+    for (let i = 0; i < edits.length;) {
+      const a = edits[i++],
+        b = edits[i++],
+        n = edits[i++];
+      for (; read < a; read++) small[write++] = this.triangles[read];
+      for (let j = 0; j < n; j++) small[write++] = edits[i++];
+      read = b;
+    }
+    small.set(this.triangles.subarray(read, this.indices), write);
+    return new T.BufferAttribute(small, 1);
+  }
+  private trimBox(w: number, h: number, d: number) {
+    const start = this.indices - 36;
+    const longest = Math.max(w, h, d),
+      shortest = Math.min(w, h, d);
+    const mid = w + h + d - shortest - longest;
+    if (longest < 0.351 || (mid < 0.191 && longest < 4.263)) this.edits.push(start, this.indices, 0);
+    else if (shortest < Math.min(0.195, mid * 0.394)) {
+      const left = shortest === w ? 1 : shortest === h ? 4 : 0;
+      this.edits.push(start, this.indices, 12);
+      for (const face of [left, left === 4 ? 5 : left + 2])
+        for (let j = 0; j < 6; j++) this.edits.push(this.triangles[start + face * 6 + j]);
+    }
+  }
+  private trimRod(start: number, r: number, end: number, segments: number, caps: boolean, a: V, b: V, round: boolean) {
+    const radius = Math.max(r, end);
+    if (radius > 1.162 || !end) return;
+    if (radius < 0.097 && (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 < 15.363) {
+      this.edits.push(start, this.indices, 0);
+      return;
+    }
+    const n = Math.min(segments, radius < 0.18 ? 4 : radius < 0.56 ? 6 : 10);
+    const close = caps && radius >= 0.132;
+    if (n === segments && close === caps) return;
+    const base = this.triangles[start];
+    this.edits.push(start, this.indices, 6 * (close ? 2 * n - 2 : n));
+    const stride = round ? 2 : 4;
+    for (let j = 0; j < n; j++) {
+      const u = Math.round((j * segments) / n),
+        v = Math.round(((j + 1) * segments) / n) % segments;
+      const x = base + u * stride,
+        y = base + v * stride;
+      this.edits.push(x, y, y + stride - 1, x, y + stride - 1, x + stride - 1);
+      if (close && j > 0 && j < n - 1) {
+        const first = base + stride * segments,
+          last = first + segments;
+        this.edits.push(first, first + u, first + v, last, last + u, last + v);
+      }
+    }
+  }
+  private trimOval(first: number, start: number, size: number, n: number, m: number) {
+    if (size < 0.359) {
+      this.edits.push(first, this.indices, 0);
+      return;
+    }
+    if (size > 12) return;
+    const cols = Math.min(n, size < 1.323 ? 4 : size < 5.5 ? 6 : 8),
+      rows = Math.min(m, size < 1.323 ? 2 : size < 5.5 ? 4 : 5);
+    if (cols === n && rows === m) return;
+    this.edits.push(first, this.indices, 6 * cols * (rows - 1));
+    for (let j = 0; j < rows; j++) {
+      const a = start + n * Math.round((m * j) / rows),
+        b = start + n * Math.round((m * (j + 1)) / rows);
+      for (let p = 0; p < cols; p++) {
+        const x = Math.round((n * p) / cols),
+          z = Math.round((n * (p + 1)) / cols) % n;
+        if (j > 0) this.edits.push(a + x, a + z, b + x);
+        if (j < rows - 1) this.edits.push(b + x, a + z, b + z);
+      }
+    }
+  }
   private positions = new Float32Array(768);
   private normals = new Int8Array(768);
   private uv = new Uint16Array(512);
@@ -258,6 +365,33 @@ export class Kit {
     this.z = oz;
     this.cos = c;
     this.sin = s;
+  }
+  scale(factor: number, action: () => void) {
+    const first = this.vertices * 3;
+    action();
+    for (let i = first; i < this.vertices * 3; i += 3) {
+      this.positions[i] = this.x + (this.positions[i] - this.x) * factor;
+      this.positions[i + 1] = this.y + (this.positions[i + 1] - this.y) * factor;
+      this.positions[i + 2] = this.z + (this.positions[i + 2] - this.z) * factor;
+    }
+  }
+  pitch(y: number, angle: number, action: () => void) {
+    const first = this.vertices * 3;
+    action();
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    const rotate = (buffer: Float32Array | Int8Array, x: number, level: number, z: number) => {
+      for (let j = first; j < this.vertices * 3; j += 3) {
+        const vertical = buffer[j + 1] - level;
+        const depth = (buffer[j] - x) * this.sin + (buffer[j + 2] - z) * this.cos;
+        const delta = depth * (c - 1) + s * vertical;
+        buffer[j] += delta * this.sin;
+        buffer[j + 1] = level + vertical * c - depth * s;
+        buffer[j + 2] += delta * this.cos;
+      }
+    };
+    rotate(this.positions, this.x, this.y + y, this.z);
+    rotate(this.normals, 0, 0, 0);
   }
   private point(p: V, n: V, color: number, fx: number, u: number, v: number) {
     const i = this.vertices,
@@ -412,8 +546,14 @@ export class Kit {
       ];
     });
     for (const [a, b, c, d] of faces) this.quad(points[a], points[b], points[c], points[d], color, fx);
+    if (
+      this.adaptive &&
+      (fx < Fx.lamp || fx === Fx.brick || fx === Fx.panel || fx === Fx.chrome || fx === Fx.woodgrain)
+    )
+      this.trimBox(w, h, d);
   }
   rod(a: V, b: V, r: number, color: number, fx: number = Fx.paint, segments = 7, end = r, caps = true) {
+    const first = this.indices;
     const axis = unit(sub(b, a));
     const u = unit(cross(axis, Math.abs(axis[1]) < 0.95 ? [0, 1, 0] : [0, 0, 1])),
       v = cross(axis, u);
@@ -423,28 +563,62 @@ export class Kit {
         j = ring[step * 2 + 1] * dir * s;
       return [p[0] + i * u[0] + j * v[0], p[1] + i * u[1] + j * v[1], p[2] + i * u[2] + j * v[2]];
     };
-    let l = around(a, r, 0),
-      h = around(b, end, 0);
-    for (let i = 1; i <= segments; i++) {
-      const lo = around(a, r, i),
-        hi = around(b, end, i);
-      if (end) this.quad(l, lo, hi, h, color, fx);
-      else this.tri(l, lo, b, color, fx);
-      l = lo;
-      h = hi;
+    const round =
+      segments >= 7 &&
+      end > 0 &&
+      r > 0 &&
+      (fx === Fx.paint ||
+        fx === Fx.chrome ||
+        fx === Fx.lamp ||
+        fx === Fx.neon ||
+        fx === Fx.lacquer ||
+        fx === Fx.white ||
+        fx === Fx.glass ||
+        fx === Fx.rubber ||
+        fx === Fx.wire ||
+        fx === Fx.bronze);
+    if (round) {
+      const base = this.vertices;
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const slope = (r - end) / (length || 1);
+      const scale = 1 / Math.sqrt(1 + slope * slope);
+      const offset: V = [axis[0] * slope * scale, axis[1] * slope * scale, axis[2] * slope * scale];
+      for (let i = 0; i < segments; i++) {
+        const normal = around(offset, scale, i);
+        this.point(around(a, r, i), normal, color, fx, i / segments, 0);
+        this.point(around(b, end, i), normal, color, fx, i / segments, 1);
+        const x = base + 2 * i,
+          y = base + 2 * ((i + 1) % segments);
+        this.append(x, y, y + 1);
+        this.append(x, y + 1, x + 1);
+      }
+    } else {
+      let l = around(a, r, 0),
+        h = around(b, end, 0);
+      for (let i = 1; i <= segments; i++) {
+        const lo = around(a, r, i),
+          hi = around(b, end, i);
+        if (end) this.quad(l, lo, hi, h, color, fx);
+        else this.tri(l, lo, b, color, fx);
+        l = lo;
+        h = hi;
+      }
     }
-    if (!caps) return;
+    if (!caps) {
+      if (this.adaptive) this.trimRod(first, r, end, segments, false, a, b, round);
+      return;
+    }
     const cap = (p: V, rad: number, dir: number) => {
       const start = this.vertices;
       const n: V = [axis[0] * dir, axis[1] * dir, axis[2] * dir];
-      this.point(p, n, color, fx, 0.5, 0.5);
       for (let i = 0; i < segments; i++) {
         this.point(around(p, rad, i, dir), n, color, fx, 0.5 + 0.5 * ring[i * 2], 0.5 + 0.5 * ring[i * 2 + 1] * dir);
-        this.append(start, start + 1 + i, start + 1 + ((i + 1) % segments));
+        if (i > 1) this.append(start, start + i - 1, start + i);
       }
     };
     cap(a, r, -1);
     if (end) cap(b, end, 1);
+    if (this.adaptive && fx !== Fx.lamp) this.trimRod(first, r, end, segments, true, a, b, round);
   }
   post(x: number, y: number, z: number, r: number, h: number, col: number, fx: number = Fx.paint, n = 8, r2 = r) {
     this.rod([x, y, z], [x, y + h, z], r, col, fx, n, r2);
@@ -473,6 +647,7 @@ export class Kit {
       i * a[1] + j * a[5] + k * a[9],
       i * a[2] + j * a[6] + k * a[10],
     ];
+    const first = this.indices;
     const profile = ovalProfile(n, m, power);
     let offset = 0;
     for (let j = 0; j <= m; j++) {
@@ -492,6 +667,7 @@ export class Kit {
         }
       }
     }
+    if (this.adaptive && fx !== Fx.lamp) this.trimOval(first, start, Math.max(w, h, d), n, m);
   }
   tube(
     path: T.Curve<T.Vector3>,
@@ -556,6 +732,7 @@ export class Kit {
     g.setIndex(new T.BufferAttribute(n > 65535 ? idx.slice() : new Uint16Array(idx), 1));
     g.computeBoundingSphere();
     this.vertices = this.indices = 0;
+    this.edits.length = 0;
     this.extended = false;
     return g;
   }

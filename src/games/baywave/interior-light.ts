@@ -2,16 +2,27 @@ import { roomRows } from "./interiors";
 
 export const roomShader = `
 uniform sampler2D roomImage;
-vec4 roomArt(int tile,vec2 uv,float lod){
-  vec2 grid=vec2(8.,${roomRows}.);
+const vec2 roomGrid=vec2(8.,${roomRows}.);
+const vec2 roomInset=vec2(.011,.018);
+const vec2 roomScale=(1.-roomInset*2.)/roomGrid;
+vec2 roomCoord(int tile,vec2 uv){
   vec2 origin=vec2(float(tile%8),float(${roomRows - 1}-tile/8));
-  return textureLod(roomImage,(origin+vec2(.011,.018)+vec2(.978,.964)*clamp(uv,0.,1.))/grid,lod);
+  return (origin+roomInset)/roomGrid+roomScale*clamp(uv,0.,1.);
+}
+vec4 roomArt(int tile,vec2 uv,float lod){
+  return textureLod(roomImage,roomCoord(tile,uv),lod);
+}
+vec3 decalArt(int tile,vec2 uv){
+  vec2 p=roomCoord(tile,fract(uv));
+  vec2 dx=dFdx(uv)*roomScale,dy=dFdy(uv)*roomScale;
+  float limit=min(.97,.0092/max(.0001,max(length(dx),length(dy))));
+  return textureGrad(roomImage,p,dx*limit,dy*limit).rgb;
 }
 float gap(vec2 p){
   vec2 q=abs(p-.5)*2.;
   return 1.-max(q.x,q.y);
 }
-vec3 interior(int tile,vec2 st,vec3 view,float lod,bool shop,float roll,float night){
+vec3 interior(int tile,vec2 st,vec3 view,float lod,bool shop,float roll,float night,int bay){
   vec2 ds=view.xy/max(.005,view.z);
   vec2 next=(step(vec2(.0),ds)-st)/(ds+mix(vec2(-.0003),vec2(.0003),step(vec2(0.),ds)));
   float extent=shop?1.39:1.12+roll*.32;
@@ -28,6 +39,18 @@ vec3 interior(int tile,vec2 st,vec3 view,float lod,bool shop,float roll,float ni
   }else if(lateral){
     color=mix(decor,vec3(.515,.419,.384),.412)*(.43+.471*d);
     color*=.682+.296*smoothstep(.04,.34,gap(sampleAt));
+  }else if(point.y>.5&&tile>=72&&tile<76){
+    vec2 ceiling=sampleAt-vec2(.42+.21*roll,.454);
+    float r=length(ceiling*vec2(.847,1.));
+    float seam=smoothstep(.016,.055,abs(fract(sampleAt.y*5.)-.5));
+    float beam=1.-smoothstep(.029,.051,abs(ceiling.x)-.346);
+    float light=1.-smoothstep(.073,.094,r);
+    float cap=1.-smoothstep(.083,.105,r);
+    vec3 paint=mix(vec3(.359,.274,.232),vec3(.737,.636,.536),roll)*(.83+.17*seam);
+    color=mix(paint,vec3(.587,.384,.237),1.-beam);
+    color+=vec3(1.,.784,.49)*exp(-r*5.47)*.448;
+    color=mix(color,vec3(.438,.308,.169),cap);
+    color+=vec3(.994,.859,.643)*light;
   }else if(point.y>.5){
     vec2 ceiling=fract(sampleAt*vec2(5.,3.));
     float bulb=1.-smoothstep(.119,.167,length(ceiling-.5));
@@ -44,16 +67,29 @@ vec3 interior(int tile,vec2 st,vec3 view,float lod,bool shop,float roll,float ni
     color=mix(vec3(.533,.392,.289),decor,.43)*(.713+.18*seam);
   }
   color*=.657+.343*smoothstep(.002,.248,gap(sampleAt));
+  if(shop&&bay>=1&&lod<4.2){
+    float seed=float((tile+bay*3)%8);
+    float sway=time*.79+seed*7.19;
+    vec2 visitor=st+ds*.847;
+    visitor.x+=.009*sin(sway)*smoothstep(.01,.56,visitor.y);
+    visitor.y+=.006*cos(sway*1.71)*visitor.y;
+    vec4 clerk=roomArt(152+int(seed),visitor,lod+.19);
+    float visible=step(.847,d)*smoothstep(.0,.035,gap(visitor))*(1.-smoothstep(3.4,4.2,lod));
+    color=mix(color,clerk.rgb,clerk.a*visible);
+  }
   float shift=shop?.642:.429;
   vec2 p=st+ds*shift;
   vec4 mid=roomArt(tile+(shop?24:8),p,lod+.137);
   float mask=step(shift,d)*smoothstep(.0,.04,gap(p));
   color=mix(color,mid.rgb,mask*mid.a);
   if(shop){
-    vec2 q=st+ds*.183;
-    vec4 display=roomArt(tile+48,q,lod);
-    color=color*.823;
-    color=mix(color,display.rgb,display.a*step(.183,d)*smoothstep(.0,.019,gap(q)));
+    if(bay!=2){
+      vec2 q=st+ds*.183;
+      int target=bay==0?tile+48:tile+128;
+      vec4 display=roomArt(target,q,lod);
+      color=color*.823;
+      color=mix(color,display.rgb,display.a*step(.183,d)*smoothstep(.0,.019,gap(q)));
+    }
     color*=1.09+.193*smoothstep(.08,.54,point.y);
   }
   return color;
@@ -68,9 +104,14 @@ vec3 displayWindow(int id,vec2 uv,vec3 sight,float night,float depth,float glass
   float transom=1.-smoothstep(.005,.02,abs(st.y-.819));
   float width=min(.043,fwidth(uv.x));
   float frame=1.-smoothstep(.008,.013+width,abs(fract(uv.x*3.+.5)-.5));
-  int adjacent=subject==8?14:subject==10?22:subject==3?15:subject==4?16:subject==6?2:subject==21?18:subject;
-  if(mod(floor(uv.x),2.)>0.)subject=adjacent;
-  vec3 room=interior(subject,st,sight*vec3(.442,1.,1.),lod,true,roll,night);
+  int bay=(int(floor(uv.x))+id-160)%3;
+  bool lobby=row>=25&&row<=32;
+  int tile=lobby?72+row-25:subject;
+  vec3 room=interior(tile,st,sight*vec3(lobby?.832:.442,1.,1.),lod,!lobby,roll,night,bay);
+  if(lobby) {
+    frame=0.;
+    room*=mix(vec3(.806,.842,.831),vec3(1.102,.857,.719),night);
+  }
   float side=1.-smoothstep(.026,.243,gap(st));
   vec3 background=room*mix(vec3(.794,.759,.726),vec3(1.19,1.072,1.116),night);
   background*=.68+.32*(1.-side);
@@ -95,7 +136,7 @@ void apartmentWindow(int id,vec2 uv,vec3 sight,float night,float depth,float gla
   float h=hash(floor(uv*vec2(2.,1.))+vec2(roll*9.,.941));
   int subject=72+int(floor(h*4.))+(office?4:0);
   float lit=smoothstep(.52,.59,h+night*(office?.184:.137));
-  vec3 room=interior(subject,clamp(st,0.,1.),sight*vec3(office?.994:.783,1.,1.),lod,false,roll,night);
+  vec3 room=interior(subject,clamp(st,0.,1.),sight*vec3(office?.994:.783,1.,1.),lod,false,roll,night,0);
   vec3 walls=color*tex.rgb;
   vec2 nearEdge=min(st,1.-st);
   vec2 close=min(local,1.-local)*vec2(1.,1.3);

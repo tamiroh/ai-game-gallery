@@ -1,3 +1,4 @@
+import { sightFromHash } from "./sights";
 import { reverseEntry } from "./side-b/memory";
 export class Opening {
   private readonly screen: HTMLDialogElement;
@@ -92,7 +93,8 @@ export class Opening {
       { signal },
     );
     signal.addEventListener("abort", () => this.close(), { once: true });
-    const direct = !!reverseEntry(location.hash) || /^#tape-\d+$/.test(location.hash);
+    const direct =
+      !!reverseEntry(location.hash) || sightFromHash(location.hash) >= 0 || /^#tape-\d+$/.test(location.hash);
     if (!direct && !this.reduce.matches) this.play(false);
     root.removeAttribute("data-curtain");
   }

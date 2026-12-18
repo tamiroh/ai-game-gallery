@@ -1,3 +1,8 @@
+import { boardingTime, runTime } from "./pelican-line";
+import { PlaceSearch } from "./place-search";
+import { atBao } from "./square-sites";
+import { walkStart } from "./coast-route";
+import { lanternDeck } from "./lantern-pond";
 import { chartCourse } from "./sea-chart";
 import { durationText, knots, teamNames, marks, type Regatta } from "./regatta";
 import { bunker, type Putting } from "./putt";
@@ -17,7 +22,7 @@ import { district, height, inside, shore, places, venues, dist, type Point } fro
 import { platforms as transitStops, transitLines } from "./transit";
 import { busStops } from "./cityloop";
 import { platforms } from "./cable";
-import { destinations, mapPin, shopIndex, tours, marinaIndex, firstTransit, firstBus } from "./guide";
+import { destinations, mapPin, sightIndex, shopIndex, tours, marinaIndex, firstTransit, firstBus } from "./guide";
 import { stations } from "./railway";
 import type { World } from "./world";
 import { marinas } from "./water";
@@ -33,9 +38,11 @@ export class Hud {
   private frame = overview();
   private preview: Point[] = [];
   private manual = false;
+  private touring = false;
   private radar: HTMLCanvasElement;
   private bars: HTMLElement[];
   private rows: HTMLButtonElement[];
+  readonly search: PlaceSearch;
   private last = -1;
   private edge = false;
   private compass = new Vector3();
@@ -64,7 +71,16 @@ export class Hud {
     this.rows = destinations.map((place, i) => {
       const row = template.content.firstElementChild!.cloneNode(true) as HTMLButtonElement;
       row.dataset.place = String(i);
-      const offset = i >= shopIndex ? shopIndex : i >= firstBus ? firstBus : i >= places.length ? places.length : 0;
+      const offset =
+        i >= sightIndex
+          ? sightIndex
+          : i >= shopIndex
+            ? shopIndex
+            : i >= firstBus
+              ? firstBus
+              : i >= places.length
+                ? places.length
+                : 0;
       row.querySelector(".number")!.textContent =
         i >= firstTransit && i < shopIndex
           ? transitStops[i - firstTransit].code
@@ -75,6 +91,7 @@ export class Hud {
       return row;
     });
     this.el("list").replaceChildren(...this.rows);
+    this.search = new PlaceSearch(root, signal, () => this.sim.p, select);
     const touches = new Map<number, Point>();
     let dragged = false;
     const zoom = (factor: number, x = 0, z = 0) => {
@@ -158,7 +175,20 @@ export class Hud {
       (e) => {
         if (!touches.delete(e.pointerId) || dragged) return;
         const route = this.sim.route;
-        const { id, point } = mapHit(this.map, e.clientX, e.clientY, this.frame, route.pin, this.selected);
+        const { id, point, zoom } = mapHit(
+          this.map,
+          e.clientX,
+          e.clientY,
+          this.frame,
+          route.pin,
+          this.selected,
+          this.touring,
+        );
+        if (zoom) {
+          this.frame = zoom;
+          this.redraw();
+          return;
+        }
         const pin = id < 0 ? route.guide.snap(point) : id === mapPin ? route.pin : undefined;
         if (id < 0 && !pin) return;
         this.manual = true;
@@ -169,8 +199,18 @@ export class Hud {
     );
     this.map.addEventListener("lostpointercapture", (e) => touches.delete(e.pointerId), { signal });
   }
-  private redraw() {
-    drawMap(this.map, this.background, this.sim, this.w.heading, false, this.selected, this.preview, this.frame);
+  redraw() {
+    drawMap(
+      this.map,
+      this.background,
+      this.sim,
+      this.w.heading,
+      false,
+      this.selected,
+      this.preview,
+      this.frame,
+      this.touring,
+    );
   }
   el(id: string) {
     return this.ids.get(id)!;
@@ -200,8 +240,9 @@ export class Hud {
           detail: "Follow the yellow route to this spot. Tap another street to move the pin.",
         }
       : destinations[index];
-    const tabs = ["tape-tab", "tour-tab", "bus-tab", "shop-tab"].map((id) => this.el(id));
+    const tabs = ["tape-tab", "tour-tab", "bus-tab", "shop-tab", "sight-tab"].map((id) => this.el(id));
     const tab = this.pin ? tabs.findIndex((t) => t.getAttribute("aria-pressed") === "true") : tabFor(index);
+    this.touring = tab === 4;
     const isPlace = tab === 0;
     const station = index >= firstTransit && index < shopIndex ? transitStops[index - firstTransit] : null;
     const found = sim.collected.has(index);
@@ -227,7 +268,7 @@ export class Hud {
         east = Math.max(...xs),
         north = Math.min(...zs),
         south = Math.max(...zs);
-      const span = Math.max(916, (east - west) * 1.338, (south - north) * 1.338);
+      const span = Math.max(tab === 4 && !this.pin ? 396 : 916, (east - west) * 1.338, (south - north) * 1.338);
       this.frame = train?.change
         ? frame(1794, 73, 2946)
         : station
@@ -247,13 +288,15 @@ export class Hud {
           ? "Recorded"
           : isPlace
             ? "Sound tape"
-            : tab === 3
-              ? "Music spot"
-              : station
-                ? transitLines[station.line].name
-                : tab === 2
-                  ? "City Loop"
-                  : "Ride") +
+            : tab === 4
+              ? "City sight"
+              : tab === 3
+                ? "Music spot"
+                : station
+                  ? transitLines[station.line].name
+                  : tab === 2
+                    ? "City Loop"
+                    : "Ride") +
         "  ·  " +
         meter(length),
     );
@@ -289,7 +332,8 @@ export class Hud {
       );
     }
     this.el("playback").hidden = !found;
-    const stop = !found && isPlace && !this.pin && length > 127 ? sim.route.guide.taxi(index) : undefined;
+    const stop =
+      !found && (isPlace || tab === 4) && !this.pin && length > 127 ? sim.route.guide.taxi(index) : undefined;
     const taxi = stop && stop.meters + 35 < length;
     this.el("travel").hidden = !found && !taxi;
     this.text("travel-name", taxi ? "Taxi nearby · " + meter(stop.meters) + " left" : "Fast travel here");
@@ -776,8 +820,13 @@ export class Hud {
     this.root.dataset.flight = String(s.flying || s.diving || s.gliding);
     this.root.dataset.first = String(w.first && s.riding && !tour);
     this.root.dataset.trip = String(tour && !s.sailing && !s.racing && !s.diving && !s.gliding && !s.floating);
+    this.root.dataset.coaster = String(s.trip === "pelican");
     this.root.dataset.spectator = String(
-      s.trip === "stands" ||
+      s.trip === "airliner" ||
+        s.trip === "otters" ||
+        s.trip === "fetch" ||
+        s.trip === "pelican" ||
+        s.trip === "stands" ||
         s.trip === "fireworks" ||
         s.trip === "beacon" ||
         s.trip === "spa" ||
@@ -786,7 +835,15 @@ export class Hud {
         (!!s.visiting && !s.floating),
     );
     this.el("bus-wait").hidden = !s.boarding;
-    this.root.dataset.transit = String(s.trip === "transit");
+    this.root.dataset.transit = String(
+      s.trip === "transit" ||
+        s.trip === "rail" ||
+        s.trip === "cable" ||
+        s.trip === "deck" ||
+        s.trip === "terrace" ||
+        s.trip === "control",
+    );
+    this.root.dataset.deck = String(s.onDeck);
     const fishing = s.trip === "fishing";
     this.root.dataset.fishing = String(fishing);
     this.el("angling").hidden = !fishing;
@@ -828,7 +885,9 @@ export class Hud {
     if (waypoint) {
       const p = waypoint;
       const camera = w.view.camera;
-      this.compass.set(p.x, height(p.x, p.z) + (s.flying ? 8.6 : 2.977), p.z).project(camera);
+      this.compass
+        .set(p.x, (lanternDeck(p.x, p.z) || height(p.x, p.z)) + (s.flying ? 8.6 : 2.977), p.z)
+        .project(camera);
       const point = this.compass;
       if (
         dist(s.p, p) < (s.flying ? 1141 : 72) &&
@@ -887,7 +946,11 @@ export class Hud {
     this.el("north").style.transform = "rotate(" + -w.heading + "rad)";
     this.el("north").querySelector("b")!.style.transform = "rotate(" + w.heading + "rad)";
     const nearby = s.nearestTour();
-    this.el("trip").hidden = !tour || s.sailing || s.floating || s.trip === "flock";
+    const liftNotice =
+      (s.trip === "control" && s.tripTime > 3.714) ||
+      (s.trip === "terrace" && s.tripTime >= 1.392 && (s.tripTime < walkStart || s.tripTime > walkStart + 2.955));
+    this.el("trip").hidden =
+      !tour || s.sailing || s.floating || s.trip === "flock" || liftNotice || t < this.toastUntil;
     this.el("interact").hidden =
       !s.canPost &&
       !s.canAnswer &&
@@ -923,18 +986,64 @@ export class Hud {
             : "Drag to look around",
       );
       this.text("action", s.visiting.exit);
+    } else if (s.trip === "fetch") {
+      this.text("trip-name", s.viewpoints![s.seat]);
+      this.text("trip-text", "Pawprint Park  ·  Drag to look");
+      this.text("action", "Back to the park");
+    } else if (s.trip === "otters") {
+      this.text("trip-name", s.viewpoints![s.seat]);
+      this.text("trip-text", "Otter Point  ·  Drag to look");
+      this.text("action", "Leave telescope");
     } else if (s.trip === "stars") {
       this.text("trip-name", "Star Hill");
       this.text("trip-text", "Drag to scan the sky");
       this.text("action", "Leave telescope");
     } else if (s.trip === "tea") {
-      this.text("trip-name", "Tea Valley");
+      this.text("trip-name", atBao(s.p) ? "Bao Court" : "Tea Valley");
       this.text("trip-text", "Drag to look around");
-      this.text("action", "Leave teahouse");
+      this.text("action", atBao(s.p) ? "Leave table" : "Leave teahouse");
     } else if (s.trip === "spa") {
       this.text("trip-name", "Cedar Springs");
       this.text("trip-text", "Drag to look around");
       this.text("action", "Leave footbath");
+    } else if (s.trip === "pelican") {
+      const t = s.tripTime - boardingTime;
+      const y = s.railHeight,
+        speed = s.trainSpeed;
+      this.text("trip-name", "Pelican Run  ·  " + s.viewpoints![s.seat]);
+      this.text(
+        "trip-text",
+        t < 0
+          ? "Departing in " + Math.ceil(-t) + " s"
+          : t > runTime
+            ? "Back at the station"
+            : Math.round(y) + " m  ·  " + Math.round(speed * 3.6) + " km/h",
+      );
+      this.text("action", "Get off");
+    } else if (s.trip === "carousel") {
+      this.text("trip-name", "Bay Carousel");
+      this.text("trip-text", "Drag to look around");
+      this.text("action", "Get off");
+    } else if (s.trip === "airliner") {
+      const q = w.air.jet;
+      this.text("trip-name", "SB 36 · " + s.viewpoints![s.seat]);
+      this.text(
+        "trip-text",
+        Math.round(q.y) +
+          " m  ·  " +
+          Math.round(q.speed * 3.6) +
+          " km/h  ·  " +
+          (q.remaining < 0 ? "Landed" : countdown(q.remaining)),
+      );
+      this.text("action", "Back to gate");
+    } else if (s.trip === "control") {
+      this.text("trip-name", "Skyport Tower");
+      this.text("trip-text", "43 m · Walk around · Drag to look");
+      this.text("action", "Back to apron");
+    } else if (s.trip === "terrace") {
+      this.text("trip-name", "Coast Hotel");
+      this.text("trip-text", s.tripTime < walkStart ? "Rooftop lift" : "Walk the roof · Drag to look around");
+      this.text("action", "Back to lobby");
     } else if (s.trip === "beacon") {
       this.text("trip-name", "Cypress Light");
       this.text("trip-text", "Drag to look around");
@@ -975,19 +1084,26 @@ export class Hud {
         wheel = s.trip === "wheel",
         cable = s.trip === "cable";
       const moving = cable ? w.cable.stopped < 0 : s.trip === "rail" && w.train.stopped < 0;
-      const station = moving ? "Next stop · " + platforms[1 - s.stop]?.name : platforms[s.stop]?.name;
+      const station = moving
+        ? (s.exitRequested ? "Getting off · " : "Next stop · ") + platforms[1 - s.stop]?.name
+        : platforms[s.stop]?.name;
       this.text("trip-name", sky ? "Sky Deck" : wheel ? "Bay Wheel" : cable ? "Ridge Cableway" : "Sky Line");
       this.text(
         "trip-text",
         cable
           ? station
-          : s.trip !== "rail"
-            ? "Drag to look around"
-            : w.train.stopped === -1
-              ? "Next stop · " + stations[w.train.next]
-              : stations[w.train.stopped],
+          : s.onDeck
+            ? "106 m  ·  Walk around"
+            : s.trip !== "rail"
+              ? "Drag to look around"
+              : w.train.stopped === -1
+                ? (s.exitRequested ? "Exit · " : "Next stop · ") + stations[w.train.next]
+                : stations[w.train.stopped],
       );
-      this.text("action", moving ? (s.exitRequested ? "Stay aboard" : "Exit at next stop") : "Get off");
+      this.text(
+        "action",
+        sky ? "Return to street" : moving ? (s.exitRequested ? "Stay aboard" : "Exit at next stop") : "Get off",
+      );
     } else if (s.flight) {
       const landing = helipads[s.landingPad];
       this.text(
@@ -1003,10 +1119,17 @@ export class Hud {
     else if (nearby >= 0) this.text("action", tours[nearby].action);
     else if (s.nearbySite) this.text("action", s.nearbySite.enter);
     else if (s.attraction === "falls") this.text("action", "Ride down to falls");
+    else if (s.attraction === "fetch") this.text("action", "Watch Mugi play");
+    else if (s.attraction === "otters") this.text("action", "Watch sea otters");
     else if (s.attraction === "stars") this.text("action", "Look through telescope");
     else if (s.attraction === "tea") this.text("action", "Take a tea break");
     else if (s.attraction === "spa") this.text("action", "Sit at the footbath");
     else if (s.attraction === "paddle") this.text("action", "Ride a swan boat");
+    else if (s.attraction === "pelican") this.text("action", "Ride Pelican Run");
+    else if (s.attraction === "carousel") this.text("action", "Ride the carousel");
+    else if (s.attraction === "airliner") this.text("action", "Board flight SB 36");
+    else if (s.attraction === "control") this.text("action", "Visit control room");
+    else if (s.attraction === "terrace") this.text("action", "Ride to the roof");
     else if (s.attraction === "beacon") this.text("action", "Climb the lighthouse");
     else if (s.attraction === "stands") this.text("action", "Sit in the stands");
     else if (s.attraction === "fireworks") this.text("action", "Watch fireworks");

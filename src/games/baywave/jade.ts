@@ -22,7 +22,7 @@ const navy = 0x243956,
   coffee = 0x52302c;
 const angles = TAU / 4;
 
-function lantern(k: Kit, x: number, y: number, z: number, r: number, c: number) {
+export function lantern(k: Kit, x: number, y: number, z: number, r: number, c: number) {
   k.oval(x, y, z, r * 2.21, r * 1.893, r * 2.188, c, Fx.lamp, 12, 8, 0, 0, 0, 0.937);
   for (const d of [-1, 1]) {
     k.post(x, y + d * r * 0.837 - r * 0.096, z, r * 0.652, r * 0.163, gold, Fx.chrome, 12);
@@ -31,7 +31,7 @@ function lantern(k: Kit, x: number, y: number, z: number, r: number, c: number) 
   k.post(x, y - r * 1.762, z, r * 0.154, r * 0.824, yellow, Fx.paint, 7, r * 0.063);
   k.post(x, y - r * 1.352, z, r * 0.089, r * 0.135, ruby);
 }
-function strings(k: Kit, w: number, y: number, dip: number, n: number, scheme: number) {
+export function strings(k: Kit, w: number, y: number, dip: number, n: number, scheme: number) {
   const p = (t: number): V => [w * (t - 0.5), y - 4 * dip * t * (1 - t), 0];
   for (let i = 0; i < n; i++) {
     k.rod(p(i / n), p((i + 1) / n), 0.036, navy, Fx.wire, 4, 0.036, false);
@@ -41,7 +41,7 @@ function strings(k: Kit, w: number, y: number, dip: number, n: number, scheme: n
     lantern(k, x, h - 0.469, z, (i + scheme) % 3 === 0 ? 0.349 : 0.28, c);
   }
 }
-function roof(k: Kit, w: number, d: number, h: number, c: number, flourish = 1) {
+export function roof(k: Kit, w: number, d: number, h: number, c: number, flourish = 1) {
   const goldEdge = flourish > 1;
   const reach = Math.min(w * 0.412, d * 0.472);
   const eaves = w * 0.5 - reach;

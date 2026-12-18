@@ -1,3 +1,5 @@
+import { loftHeight } from "./machine";
+import { rumble } from "./coral-path";
 import type { Putting } from "./putt";
 import { ballNotes } from "./pool";
 import { tambourine } from "./mandolin";
@@ -16,17 +18,46 @@ import { bridge, turbines } from "./water";
 import { blocked, combustion, crossingSound, footsteps, rotorSound, walls, wingbeats } from "./foley";
 import { compose, festivalRhythm, soundOfPlace } from "./field";
 import { Music } from "./music";
+import { insideJet } from "./air-tour";
+import { bark } from "./bark";
+import { mew } from "./mew";
+import { controlDeck, targetPhase } from "./control-deck";
+import { inCoastLift } from "./coast-route";
+import { atBao, squares } from "./square-sites";
+import { foilMix } from "./foil-mix";
+import { pelicanMix } from "./pelican-mix";
+import { boardingTime } from "./pelican-line";
+import {
+  type PlayField,
+  rideStart,
+  foilStart,
+  sportsLevel,
+  teaPour,
+  clockChime,
+  soundwalk,
+  salonLevel,
+  vinylLevel,
+  boutiqueLevel,
+} from "./soundwalk";
 import {
   bandstand,
+  cinemaCourt,
   clamp,
   dice,
   dist,
   height,
   lakeRadius,
+  lockStops,
+  merry,
   places,
   rail,
   sheltered,
+  signalHeight,
+  drillHeight,
   shoreline,
+  splashCourt,
+  rollerRink,
+  windOrgan,
   stage,
   smooth,
   type Point,
@@ -80,6 +111,8 @@ export class GameAudio {
   private rotor: Loop;
   private transmission: Loop;
   private jetDistance = 0;
+  private beforeLanding = 0;
+  private lastSweep = 0;
   private motor: GainNode;
   private parts: OscillatorNode[] = [];
   private lastBounce = -1;
@@ -120,6 +153,7 @@ export class GameAudio {
   private recorded = -1;
   private liveStage = 0;
   private nextRing = 0;
+  private lastHour = -1;
   private lastUpdate = -1;
   private mix: Mix;
   private state = "menu";
@@ -324,7 +358,7 @@ export class GameAudio {
   }
   private field(id: number, shift = 0) {
     let loop = this.fields.get(id);
-    if (loop && Math.abs((loop.shift ?? 0) - shift) > 0.002) {
+    if (loop && Math.abs((loop.shift ?? 0) - shift) > (id === teaPour ? 0.097 : 0.002)) {
       this.quiet(id);
       loop = undefined;
     }
@@ -342,7 +376,7 @@ export class GameAudio {
         clip,
         11900,
         0.071,
-        (id === festivalRhythm || id >= 19) && id !== this.listening
+        (id <= festivalRhythm || id >= 19) && id !== this.listening
           ? (this.ctx.currentTime + shift) % clip.duration
           : 0,
       );
@@ -608,6 +642,11 @@ export class GameAudio {
     );
   }
   private pianoSerial = 0;
+  private hillSerial = 0;
+  private pitchBounce = 0;
+  private dogCall = 0;
+  private dogStep = 0;
+  private catCall = 0;
   private greenBeat = 0;
   private puttSound(q: Putting, now: number) {
     if (q.pulse === this.greenBeat) return;
@@ -633,11 +672,8 @@ export class GameAudio {
   }
   private matchSerial = -1;
   private courtClips = new Map<CourtSample, AudioBuffer>();
-  private tennis(q: Tennis, now: number) {
-    if (this.matchSerial === q.serial) return;
-    this.matchSerial = q.serial;
-    if (q.eventTime < 0 || q.time - q.eventTime > 0.214) return;
-    const play = (id: CourtSample, level: number, pan: number, pitch = 1, delay = 0) => {
+  private courtVoice(now: number) {
+    return (id: CourtSample, level: number, pan: number, pitch = 1, delay = 0) => {
       if (!this.courtClips.has(id)) this.courtClips.set(id, sample(this.ctx, duration[id], courtSound(id, this.rng)));
       const src = this.ctx.createBufferSource();
       src.buffer = this.courtClips.get(id)!;
@@ -649,6 +685,25 @@ export class GameAudio {
       src.connect(amp).connect(stereo).connect(this.studio.fx);
       src.start(now + delay);
     };
+  }
+  private supporters(now: number, weight: number, pan: number) {
+    const play = this.courtVoice(now);
+    play("crowd", weight * 0.178, pan, 0.991 + 0.143 * this.rng(), 0.116);
+    const claps = 9 + Math.floor(this.rng() * 7);
+    for (let j = 0; j < claps; j++)
+      play(
+        "clap",
+        weight * (0.096 + 0.173 * this.rng()),
+        clamp(pan + 0.533 * (this.rng() - 0.5), -0.917, 0.917),
+        0.714 + 0.554 * this.rng(),
+        0.17 + 0.617 * this.rng(),
+      );
+  }
+  private tennis(q: Tennis, now: number) {
+    if (this.matchSerial === q.serial) return;
+    this.matchSerial = q.serial;
+    if (q.eventTime < 0 || q.time - q.eventTime > 0.214) return;
+    const play = this.courtVoice(now);
     const pan = clamp(0.146 * q.effect.x, -0.89, 0.89),
       gain = q.effect.z > 0 ? 1 : 0.761;
     const rate = 0.942 + 0.137 * this.rng();
@@ -848,9 +903,28 @@ export class GameAudio {
     const player = s.p,
       trip = s.afloat ? "sea" : s.flying ? "sky" : s.trip;
     this.call.update(this.ctx, this.studio.route, s, world.heading, playing);
-    if (playing) this.survey(player, s.route.target);
+    const airliner = trip === "airliner";
+    const inCabin = airliner && insideJet(s.seat);
+    if (playing && !airliner) this.survey(player, s.route.target);
     if (s.gliding) this.soaring(world, now, playing);
     else this.previousRing = 0;
+    const chimes = world.hillChimes;
+    if (chimes.strike !== this.hillSerial) {
+      if (playing)
+        chimes.play(this.hillSerial, world.time, (pitch, velocity, delay) => {
+          this.studio.note(
+            "vibes",
+            pitch,
+            now + delay,
+            1.876 - 0.99 * velocity,
+            0.297 - 0.142 * velocity,
+            clamp((pitch - 72) * 0.016, -0.445, 0.445),
+            0,
+            this.studio.fx,
+          );
+        });
+      this.hillSerial = chimes.strike;
+    }
     const keys = world.streetPiano;
     if (keys.strike !== this.pianoSerial) {
       this.pianoSerial = keys.strike;
@@ -892,13 +966,29 @@ export class GameAudio {
       if (venue >= 0 && this.state === "play") this.effect("bell");
     }
     const altitude = s.trip !== "none" ? view.camera.position.y : s.ground + 1.57;
-    const lift = Math.max(0, altitude - height(player.x, player.z) - 1.74);
+    const lift = Math.max(
+      0,
+      altitude -
+        height(player.x, player.z) -
+        signalHeight(player.x, player.z) -
+        drillHeight(player.x, player.z) -
+        loftHeight(player.x, player.z) -
+        1.74,
+    );
     const underpass = s.afloat ? bridge(player.x, player.z) : player.under ? 0.96 : 0;
     let nearbyMusic = Math.min(
       dist(bandstand, player),
+      dist(merry, player),
+      dist(rollerRink, player) * 0.871,
+      dist(windOrgan, player) * 0.883,
+      dist(cinemaCourt, player) * 0.83,
       dist(places[19], player),
       dist(places[25], player),
       dist(places[29], player),
+    );
+    nearbyMusic = Math.min(
+      nearbyMusic,
+      (1 - Math.max(salonLevel(player), vinylLevel(player), boutiqueLevel(player), sportsLevel(player))) * 36 + 2,
     );
     const visit = s.visiting;
     for (const q of eastRecordings) if (q.music) nearbyMusic = Math.min(nearbyMusic, dist(q, player));
@@ -922,7 +1012,11 @@ export class GameAudio {
       this.levels();
     }
     if (now >= this.nextProbe || this.lastUpdate < 0) {
-      this.shelter = lift < 1.56 && (sheltered(player) || underpass > 0.4);
+      this.shelter = airliner
+        ? inCabin
+        : trip === "terrace"
+          ? inCoastLift(player, altitude)
+          : s.onDeck || (lift < 1.56 && (sheltered(player) || underpass > 0.4));
       const reflection = walls(life.city, player, altitude);
       this.studio.acoustics(Math.max(reflection, this.shelter ? 0.624 : underpass * 0.915));
       this.shade.clear();
@@ -933,7 +1027,7 @@ export class GameAudio {
     }
     const tick = now - this.lastUpdate;
     this.lastUpdate = now;
-    this.score.energy = clamp(speed / 16);
+    this.score.energy = airliner ? jet.power * 0.622 : clamp(speed / 16);
     this.score.tick();
     this.analyser.getByteFrequencyData(this.bins);
     let from = 1;
@@ -954,12 +1048,13 @@ export class GameAudio {
     const mountain = smooth(-1027, -1234, player.z);
     const lake = near(Math.max(0, lakeRadius(player.x, player.z) - 1) * 188, 45) * near(lift, 53);
     const ride = (trip === "none" || water) && riding && this.state === "play";
-    const walk = trip === "none" && !riding && this.state === "play";
+    const walk = ((trip === "none" && !riding) || s.onDeck) && this.state === "play";
     const v = ride ? Math.abs(speed) : (s.bus?.speed ?? 0);
     const rush = clamp(v / 18);
+    const listener = trip === "fetch" ? view.camera.position : player;
     const dir = (p: Point) =>
       clamp(
-        ((p.x - player.x) * Math.cos(yaw) + (p.z - player.z) * Math.sin(yaw)) / Math.max(2, dist(p, player)),
+        ((p.x - listener.x) * Math.cos(yaw) + (p.z - listener.z) * Math.sin(yaw)) / Math.max(2, dist(p, listener)),
         -1,
         1,
       );
@@ -978,13 +1073,13 @@ export class GameAudio {
     const gull = life.gulls.call;
     if (gull.id !== this.lastGull) {
       this.lastGull = gull.id;
-      if (playing && world.time - gull.time < 0.24) {
+      if (!airliner && playing && world.time - gull.time < 0.24) {
         this.liftOff ??= wingbeats(this.studio);
         this.liftOff(now, dir(gull), level * near(dist(gull, player), 18));
       }
     }
     this.motorClub(world, now, playing, level, dir);
-    const interior = trip === "symphony" || s.inClub || s.diving ? 0.044 : s.racing ? 0.417 : 1;
+    const interior = airliner ? 0.064 : trip === "symphony" || s.inClub || s.diving ? 0.044 : s.racing ? 0.417 : 1;
     const apply = (loop: Loop, vol: number, pan = 0, filter?: number, local = false) => {
       set(loop.gain.gain, vol * level * (local ? 1 : interior), now);
       set(loop.pan.pan, pan, now);
@@ -1033,11 +1128,94 @@ export class GameAudio {
         }
       }
     }
+    if (playing && this.state === "play" && venue < 0 && trip === "none") {
+      for (const step of world.footfalls) {
+        const d = Math.hypot(dist(player, step), lift);
+        if (d >= 14) continue;
+        const gain = (level * 0.513 * near(d, 14)) / (1 + d * 0.232);
+        if (gain > 0.007) this.foot("road", wet * 0.752, step.beat, 3.563, gain, 0.872 * dir(step));
+      }
+      clockChime(this.lastHour, s.hour, player, lift, (site, key, offset, gain) => {
+        this.studio.note("carillon", key, now + offset, 3.196, gain * level, dir(site) * 0.672, 0.263, this.studio.fx);
+      });
+    }
+    const { call, stepSound } = world.air.dog;
+    if (this.dogCall !== call.id) {
+      this.dogCall = call.id;
+      const d = dist(player, call);
+      if (playing && trip === "none" && d < 6.842) bark(this.studio.fx, now + 0.039, dir(call) * 0.64, near(d, 8.991));
+    }
+    if (this.dogStep !== stepSound.id) {
+      this.dogStep = stepSound.id;
+      const d = dist(player, stepSound);
+      if (playing && trip === "none" && d < 16) {
+        const pan = dir(stepSound) * 0.819;
+        const gain = ((stepSound.jump ? 0.374 : 0.168) * near(d, 16)) / (1 + d * 0.141);
+        this.tap(598, gain, stepSound.jump ? 0.141 : 0.089, now, pan);
+        this.tap(1629, 0.371 * gain, 0.079, now + 0.053, pan);
+      }
+    }
+    const cat = world.cats.call;
+    if (cat.id !== this.catCall) {
+      this.catCall = cat.id;
+      if (playing && trip === "none" && dist(player, cat) < 6.2)
+        mew(this.studio.fx, now + 0.047, dir(cat) * 0.641, cat.coat);
+    }
+    const bounce = world.football.sound;
+    if (bounce.id !== this.pitchBounce) {
+      this.pitchBounce = bounce.id;
+      const d = Math.hypot(dist(player, bounce), lift);
+      if (playing && d < 34 && trip === "none") {
+        const power = (bounce.volume * (1 - smooth(2, 34, d))) / (1 + d * 0.06),
+          pan = 0.771 * dir(bounce);
+        this.tap(713, 0.244 * power, 0.107, now, pan);
+        this.tap(288, 0.534 * power, 0.182, now, pan);
+        this.studio.hit("tom", now, 0.137 * power, pan, 0.713, 0, this.studio.fx);
+      }
+    }
+    this.lastHour = s.hour;
     const musicDistance = Math.hypot(lift, dist(bandstand, player));
     if (musicDistance < 86) {
       const strength = near(musicDistance, 86),
         loop = this.field(festivalRhythm);
       if (loop) apply(loop, strength * 0.681, 0.623 * dir(bandstand), 883 + 7101 * strength);
+    }
+    if (playing && trip === "tea" && atBao(player)) {
+      const loop = this.field(teaPour, s.tripTime - now);
+      if (loop) apply(loop, 0.248, 0, 8396, true);
+    } else if (this.fields.has(teaPour)) this.quiet(teaPour);
+    const control = trip === "control";
+    const coaster = trip === "pelican";
+    if (
+      (trip === "none" || trip === "terrace" || trip === "fetch" || trip === "otters" || control || coaster) &&
+      venue < 0 &&
+      this.state !== "dream" &&
+      this.state !== "menu"
+    ) {
+      const play: PlayField = (id, p, level, filter, spread, shift, rate) => {
+        const loop = this.field(id, shift);
+        if (!loop) return;
+        if (rate !== undefined) set(loop.src.playbackRate, rate, now, 0.059);
+        apply(loop, level, spread * dir(p), filter);
+      };
+      const track = coaster ? s.tripTime - boardingTime : world.time - s.pelicanLaunch;
+      if (playing && (coaster || trip === "none"))
+        pelicanMix(player, altitude, track, coaster ? s.seat : -1, rideStart, play);
+      if (playing && trip === "none") foilMix(player, altitude, world.time, foilStart, play);
+      if (!coaster)
+        soundwalk(
+          listener,
+          lift,
+          s.hour,
+          wet,
+          speed,
+          play,
+          this.ctx.currentTime,
+          trip === "terrace" ? s.tripTime : undefined,
+          s.baggage,
+          control,
+          world.carhop,
+        );
     }
     const edge = life.city.shoreDistance(player);
     const sea = water || s.sailing ? 1 : near(Math.hypot(edge, lift), 79);
@@ -1046,16 +1224,61 @@ export class GameAudio {
       near(dist(player, places[4]), 75),
       near(dist(player, places[3]), 86),
       near(dist(player, places[11]), 88),
+      near(Math.hypot(player.x + 145, player.z - 443), 108),
+      near(Math.hypot(player.x - 611, player.z - 443), 93),
+      near(Math.hypot(player.x + 121, player.z - 1055), 127),
+      near(Math.hypot(player.x - 37, Math.max(0, Math.abs(player.z + 1004) - 146)), 61),
       smooth(-649, -862, player.x) * smooth(548, 222, player.z),
     );
     const dJet = Math.hypot(jet.x - player.x, jet.y - altitude, jet.z - player.z);
     const radial = clamp((this.jetDistance - dJet) / tick, -jet.speed - 22, jet.speed + 22);
-    const doppler = 343 / (343 - radial);
+    const doppler = airliner ? 1 : 343 / (343 - radial);
     this.jetDistance = dJet;
-    const strength = (jet.power * near(dJet, 583)) / (1 + (dJet * dJet) / (152 * 152));
-    const jetPan = dir(jet) * 0.834;
-    apply(this.rumble, strength * 0.797, jetPan, 221 + 324 * jet.power + 826 * near(dJet, 138));
-    apply(this.turbine, strength * 0.719, jetPan, 521 + 1328 * near(dJet, 373));
+    const phaseNow = control && playing ? targetPhase(world.time, jet) : 0;
+    if (control && playing && this.lastSweep > 5.71 && phaseNow < 0.413) {
+      const power = 0.044 + 0.061 * near(dist(player, controlDeck), 5.742);
+      this.studio.note("vibes", 83, now, 0.489, power, dir(controlDeck) * 0.724, 0, this.studio.fx);
+    }
+    this.lastSweep = phaseNow;
+    const rolling = smooth(2.3, 0.076, jet.y) * clamp(jet.speed / 55);
+    const thrust = jet.power;
+    if (airliner) {
+      const rush = clamp(jet.speed / 67);
+      const pan = s.seat === 1 ? -0.39 : s.seat === 3 ? 0.39 : 0;
+      const tilt = clamp(jet.roll * 1.73, -1, 1);
+      const rumble = 1 + 0.08 * Math.sin(now * 7.64) + 0.042 * Math.sin(now * 15.12);
+      apply(
+        this.rumble,
+        (0.12 + 0.273 * thrust + 0.212 * rolling) * rumble,
+        pan * 0.45,
+        inCabin ? 251 + 188 * thrust : 578 + 447 * thrust,
+        true,
+      );
+      apply(
+        this.turbine,
+        (inCabin ? 0.188 : 0.361) * thrust,
+        pan,
+        inCabin ? 450 + 239 * thrust : 1190 + 567 * thrust,
+        true,
+      );
+      apply(this.breeze, (inCabin ? 0.081 : 0.139) * rush, tilt * 0.28, (inCabin ? 533 : 1217) + 1022 * rush, true);
+      apply(this.tires, rolling * (0.119 + Math.sin(jet.z * 0.881) * 0.018), 0.06, 358 + 668 * rolling, true);
+      if (playing && this.beforeLanding > 0 && jet.remaining <= 0) {
+        this.tap(298, 0.621, 0.541, now, -0.134);
+        this.tap(2164, 0.133, 0.299, now + 0.04, 0.253);
+        this.tap(476, 0.394, 0.247, now + 0.108, 0.171);
+      }
+      if (playing && this.beforeLanding > 12 && jet.remaining <= 12) {
+        for (const [i, n] of [76, 71].entries())
+          this.studio.note("vibes", n, now + 0.325 * i, 0.916, 0.143, 0.128, 0.077, this.studio.fx);
+      }
+    } else {
+      const strength = ((control ? 0.52 : 1) * jet.power * near(dJet, 583)) / (1 + (dJet * dJet) / (152 * 152));
+      const jetPan = dir(jet) * 0.834;
+      apply(this.rumble, strength * 0.797, jetPan, 221 + 324 * jet.power + 826 * near(dJet, 138));
+      apply(this.turbine, strength * 0.719, jetPan, control ? 777 : 521 + 1328 * near(dJet, 373));
+    }
+    this.beforeLanding = airliner ? jet.remaining : 0;
     set(this.turbine.src.playbackRate, (0.689 + 0.581 * jet.power) * doppler, now);
     set(this.rumble.src.playbackRate, doppler, now);
     let wind = 0,
@@ -1094,7 +1317,10 @@ export class GameAudio {
     const airspeed = flight
       ? rpm * (0.058 + 0.186 * windSpeed + 0.103 * recirculation + 0.04 * Math.abs(strain)) * (cockpit ? 0.51 : 1)
       : 0;
-    if (s.sailing) {
+    if (s.chute > 0 && playing) {
+      const flow = s.chute * clamp(speed / 6.66);
+      apply(this.breeze, 0.043 + flow * (0.284 + 0.046 * Math.cos(phase * 2)), 0, 573 + 1601 * flow);
+    } else if (s.sailing) {
       const q = s.regatta.player;
       const flutter = 0.814 + 0.091 * Math.sin(now * 32.19) + 0.113 * Math.cos(now * 14.737);
       const rush = clamp(speed / 12);
@@ -1116,14 +1342,23 @@ export class GameAudio {
         -0.518 * g.bank + 0.107 * Math.sin(now * 0.91),
         576 + 1722 * speed + 438 * strain,
       );
-    } else
+    } else if (coaster) {
+      const rush = clamp(s.trainSpeed / 16.85);
+      const flutter = 0.864 + 0.089 * Math.sin(world.time * 17) + 0.047 * Math.cos(world.time * 27);
+      apply(
+        this.breeze,
+        (0.041 + 0.208 * rush ** 1.57) * flutter,
+        0.194 * Math.sin(world.time * 1.752),
+        557 + 2647 * rush,
+      );
+    } else if (!airliner)
       apply(
         this.breeze,
         0.013 +
           airspeed +
           mountain * (0.032 + 0.016 * Math.sin(0.57 * now)) +
           (0.091 + 0.019 * Math.sin(now * 1.79)) * rush +
-          (trip === "wheel" || trip === "deck" || trip === "cable" ? 0.041 : 0),
+          (trip === "wheel" || trip === "deck" || trip === "cable" || trip === "terrace" ? 0.041 : 0),
         sideslip * 0.277,
         733 + rush * 1480 + windSpeed * 1681,
       );
@@ -1148,7 +1383,7 @@ export class GameAudio {
         0.491 * Math.sin(s.phase * 1.69),
         941 + 893 * turn + 522 * pedal,
       );
-    } else
+    } else if (!airliner)
       apply(
         this.tires,
         water ? rush * (0.16 + 0.063 * Math.cos(5 * now)) : 0.198 * rush,
@@ -1160,15 +1395,16 @@ export class GameAudio {
       grass = ground === "grass";
     const surf = sandy && player.z > shoreline(player.x) - 6 && s.ground < -1.24;
     const soil = sandy || grass;
+    const tread = ride && rush > 0 ? rumble(player.x, player.z) : 0;
     const chop = 0.713 + 0.162 * Math.sin(now * 31.273) + 0.124 * Math.cos(now * 17.791);
-    const splash = venue >= 0 ? 0 : surf ? 1 : wet;
+    const splash = venue >= 0 ? 0 : surf || (dist(player, splashCourt) < 8.404 && !s.flying) ? 1 : wet;
     apply(
       this.gravel,
-      ride && !water ? rush * chop * (soil ? 0.216 : wood ? 0.076 : 0.014) + rush * splash * 0.125 : 0,
+      ride && !water ? rush * chop * (soil ? 0.216 : wood ? 0.076 : 0.014 + tread * 0.191) + rush * splash * 0.125 : 0,
       0.217,
-      splash > 0.271 ? 3725 : sandy ? 2356 : grass ? 1495 : 827,
+      splash > 0.271 ? 3725 : sandy ? 2356 : grass ? 1495 : 827 - 463 * tread,
     );
-    set(this.gravel.src.playbackRate, 0.776 + 1.176 * rush, now);
+    set(this.gravel.src.playbackRate, 0.776 + 1.176 * rush - 0.416 * tread, now);
     apply(
       this.street,
       (0.119 - 0.047 * sea - 0.067 * green) * near(lift, 140) * (1 - mountain * 0.84),
@@ -1204,7 +1440,8 @@ export class GameAudio {
     this.parts.forEach((osc, i) => set(osc.frequency, pitch * [1, 2.002, 3.013, 4.008, 7.004][i], now, 0.071));
     if (walk && speed > 0.6 && Math.floor(phase / Math.PI) !== this.lastStep) {
       this.lastStep = Math.floor(phase / Math.PI);
-      this.foot(ground, splash, this.lastStep, speed);
+      if (s.chute > 0.231) this.tap(1457, 0.153 * s.chute, 0.132, now, 0.112 * Math.sin(phase * 0.5));
+      else this.foot(ground, splash, this.lastStep, speed);
     }
     const onboard = trip === "transit";
     const main = { x: skyLine.x, z: rail };
@@ -1244,7 +1481,7 @@ export class GameAudio {
       this.previousStop = train.stopped;
     }
     const cycle = world.cycling.source;
-    if (playing && cycle.id >= 0 && now >= this.nextRing) {
+    if (!airliner && playing && cycle.id >= 0 && now >= this.nextRing) {
       this.nextRing = now + 4.111;
       const stereo = dir(cycle) * 0.821;
       for (const [delay, volume] of [
@@ -1259,10 +1496,16 @@ export class GameAudio {
     if (playing && ball.visible && ball.strike !== -1 && ball.strike !== this.lastBounce) {
       this.lastBounce = ball.strike;
       const reach = near(Math.hypot(lift, dist(player, ball)), 46);
-      if (reach > 0.017) this.bounce(reach, 0.853 * dir(ball), ball.strike % 5 === 2);
+      const swish = ball.strike % 5 === 2;
+      if (reach > 0.017) this.bounce(reach, 0.853 * dir(ball), swish);
+      if (swish && dist(ball, squares.hoops) < 14) {
+        const seats = { x: squares.hoops.x, z: squares.hoops.z - 16.948 };
+        const crowd = near(Math.hypot(lift, dist(player, seats)), 38);
+        if (crowd > 0.021) this.supporters(now, crowd, 0.641 * dir(seats));
+      }
     }
     const traffic =
-      lift > 39
+      airliner || lift > 39
         ? []
         : life.cars
             .filter((car) => Math.abs(car.p.x - player.x) < 42 && Math.abs(car.p.z - player.z) < 42)
@@ -1309,14 +1552,27 @@ export class GameAudio {
       set(voice.noise.src.playbackRate, shift, now);
     }
     places.forEach((p, id) => {
+      if (airliner) return;
       const east = eastRecordings[id - firstEasternTape];
-      const source = id === 26 ? world.ducks.location : east?.id === "falls" ? { x: 2931, z: -872 } : p;
+      const tin = id === 5 && wet > 0.008 && Math.abs(player.z - lockStops[1]) < 37;
+      const source =
+        id === 15
+          ? { x: clamp(player.x, 22, 52), z: -753 }
+          : tin
+            ? { x: 7, z: lockStops[1] }
+            : id === 8 && dist(merry, player) < dist(p, player)
+              ? merry
+              : id === 26
+                ? world.ducks.location
+                : east?.id === "falls"
+                  ? { x: 2931, z: -872 }
+                  : p;
       const distance =
         id === 26
           ? Math.min(dist(p, player), dist(player, source) + 4)
           : id === 17
             ? Math.min(dist(p, player), Math.hypot(player.x - 546, Math.max(0, Math.abs(player.z - 247) - 36)))
-            : dist(p, player);
+            : dist(id === 8 || id === 15 || tin ? source : p, player);
       if (s.sailing && east?.id === "regatta" && s.regatta.elapsed > 11) return;
       if (
         (east?.id === "circuit" && s.racing) ||
@@ -1324,7 +1580,7 @@ export class GameAudio {
         (east?.id === "tennis" && s.playingTennis)
       )
         return;
-      const live = !!visit && east === visit;
+      const live = (id === 8 && trip === "carousel") || (!!visit && east === visit);
       if ((east?.id === "temple" && live) || (east?.id === "glide" && live && s.tripTime > 8)) return;
       if (s.inClub && (!live || (!playing && s.jazz.playing))) return;
       const reach = east
@@ -1358,17 +1614,21 @@ export class GameAudio {
       const f = this.field(id, s.inClub && live ? s.jazz.shift : 0);
       if (!f) return;
       const close = id === this.recorded && now < this.hushUntil;
-      const muffled = !live && !close && this.shade.has(id);
+      const muffled = !live && !close && source !== merry && this.shade.has(id);
       const crossing = id === 14 && (world.time + 2) % 36 < 20;
       const day = id === 23 && world.view.light.dark.value < 0.23;
       const local = day ? 0 : gain * (0.541 - 0.153 * rush) * (muffled ? 0.432 : 1) * (crossing ? 0.137 : 1);
-      const level = cascades
-        ? 0.853 * Math.sqrt(gain)
-        : live
-          ? east?.id === "glide"
-            ? 0.52 * (1 - smooth(3, 8, s.tripTime))
-            : 0.794
-          : local;
+      const rainfall = tin ? wet * 0.934 : 0.471 + wet * 0.737;
+      const level =
+        id === 5
+          ? local * rainfall
+          : cascades
+            ? 0.853 * Math.sqrt(gain)
+            : live
+              ? east?.id === "glide"
+                ? 0.52 * (1 - smooth(3, 8, s.tripTime))
+                : 0.794
+              : local;
       const start = s.sailing && live ? 1 - smooth(4, 11, s.regatta.elapsed) : 1;
       apply(
         f,

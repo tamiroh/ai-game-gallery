@@ -20,9 +20,83 @@ function panels(k: Kit, x: number, y: number, z: number, w: number, d: number, r
   );
 }
 
-export function gable(k: Kit, w: number, depth: number, y: number, h: number, seed: number) {
+export function roofRise(depth: number, seed: number) {
+  return (1.374 + depth * 0.087) * [1.34, 0.813, 1.19, 1.27, 0.873, 1.06, 0.731][seed % 7];
+}
+function attic(
+  k: Kit,
+  x: number,
+  y: number,
+  z: number,
+  b: number,
+  rise: number,
+  width: number,
+  roof: number,
+  glass: number,
+  paint: number,
+) {
+  const step = rise * 0.493,
+    crown = rise * 0.872;
+  const len = (b * crown) / rise;
+  const span = width / 2;
+  const peak = crown - step;
+  const angle = Math.atan2(peak, span);
+  const ramp = Math.hypot(peak, span);
+  k.local(x, y, z, 0, () => {
+    k.box(0, step / 2, -len / 2, width, step, len, paint, Fx.siding);
+    k.tri([-span, step, 0.01], [span, step, 0.01], [0, crown, 0.01], cream);
+    k.front(0, step * 0.531, 0.048, width * 0.871, step * 0.91, paint, glass);
+    k.box(0, step * 0.187, 0.133, width * 0.93, 0.116, 0.228, cream, Fx.woodgrain);
+    k.box(0, step * 0.57, 0.093, 0.084, step * 0.756, 0.136, cream);
+    for (const d of [-1, 1]) {
+      k.box(
+        d * span * 0.5,
+        step + peak * 0.5,
+        -len * 0.5 + 0.075,
+        ramp + 0.367,
+        0.141,
+        len + 0.437,
+        roof,
+        Fx.roof,
+        0,
+        0,
+        -d * angle,
+      );
+      k.box(
+        d * span * 0.5,
+        step + peak * 0.5 - 0.033,
+        0.309,
+        ramp + 0.452,
+        0.143,
+        0.115,
+        cream,
+        Fx.woodgrain,
+        0,
+        0,
+        -d * angle,
+      );
+    }
+    k.box(0, crown + 0.044, -len * 0.5 + 0.147, 0.171, 0.124, len + 0.449, roof);
+  });
+}
+export function gable(
+  k: Kit,
+  w: number,
+  depth: number,
+  y: number,
+  h: number,
+  seed: number,
+  roof: number,
+  glass: number,
+  paint: number,
+) {
   const r = dice(seed * 813 + 101);
-  if (r() < 0.267) {
+  if (seed % 7 === 0 || seed % 7 === 3) {
+    const pair = w > 11.113 && seed % 3 !== 1;
+    const width = pair ? w * 0.238 : Math.min(w * 0.371, 4.044);
+    for (const x of pair ? [-w * 0.243, w * 0.243] : [seed % 2 ? w * 0.118 : 0])
+      attic(k, x, y + 0.072, depth * 0.469, depth / 2, h, width, roof, glass, paint);
+  } else if (r() < 0.267) {
     const d = depth * 0.52;
     panels(k, 0, y + h * 0.21 + 0.085, d * 0.53, w * 0.647, d * 0.53, h * 0.53);
   }

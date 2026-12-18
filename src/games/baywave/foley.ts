@@ -67,11 +67,17 @@ export function footsteps(studio: Studio) {
     src.connect(gain).connect(p).connect(studio.route);
     src.start(t);
   };
-  return (ground: Surface, wet: number, step: number, speed: number) => {
+  return (
+    ground: Surface,
+    wet: number,
+    step: number,
+    speed: number,
+    gain = 1,
+    pan = step % 2 === 0 ? 0.188 : -0.188,
+  ) => {
     const t = ctx.currentTime;
-    const pan = step % 2 === 0 ? 0.188 : -0.188;
     const rate = 0.938 + 0.086 * r() + 0.051 * clamp(speed / 6);
-    const volume = 0.49 + 0.207 * clamp(speed / 6);
+    const volume = gain * (0.49 + 0.207 * clamp(speed / 6));
     play(clips.get(ground)![step % 4], t, pan, volume, rate);
     if (wet > 0.051) play(splash, t + 0.043, pan, volume * wet * 0.551, 0.813 + 0.62 * r());
   };

@@ -1,13 +1,23 @@
+import { flightView, insideJet } from "./air-tour";
+import { HillChimes } from "./music-hill";
+import { inCoastLift, overlook } from "./coast-route";
+import { lionGate } from "./lion-dance";
 import { publicPhone } from "./side-b/telephone";
 import { galleryView } from "./rosa";
 import { puttingLevel } from "./links";
 import { bluePool } from "./pearl-rise";
 import { reefCenter } from "./reef";
+import { campfire, comet } from "./coast-walk";
 import { trackPose } from "./circuit";
-import { ridingLevel } from "./map";
+import { controlDeck, scopeLean } from "./control-deck";
+import { ridingLevel, sheltered } from "./map";
 import { depot } from "./terminal";
-import { foundry } from "./machine";
+import { foundry, elephant, loftHeight, singingEngine } from "./machine";
 import { keep } from "./canal";
+import { fetchView, discPark, runAt } from "./disc-run";
+import { otterView } from "./otter-point";
+import { pelicanView } from "./pelican-camera";
+import { pony } from "./carousel";
 import { specialRoom, clockTower, crownTower, jadeCircle, opera } from "./visits";
 import * as T from "three";
 import { Meadow } from "./meadow";
@@ -15,11 +25,16 @@ import { Cockpit } from "./cockpit";
 import { Helicopter } from "./helicopter";
 import { Channels } from "./guide";
 import { busStops } from "./cityloop";
+import { atBao, baoSeat } from "./square-sites";
 import { teaSeat } from "./tea";
-import { bridge, createFleet, moveFleet } from "./water";
+import { waterLevel, bridge, createFleet, moveFleet } from "./water";
 import {
   City,
+  bunnyLane,
   ballpark,
+  bandstand,
+  cinemaCourt,
+  civicHalls,
   cape,
   wharf,
   starHill,
@@ -32,20 +47,24 @@ import {
   wrap,
   approach,
   rail,
+  tower,
   wheelAngle,
 } from "./map";
 import { Scenery } from "./scenery";
 import { cabinAt } from "./harbor";
-import { tower } from "./squares";
+
 import { Rider } from "./rider";
 import { Life } from "./life";
 import { View } from "./renderer";
 import { Trails } from "./trails";
 import { tapes } from "./tapes";
 import { Simulation, startHour, type Action, type Control, type Settings } from "./simulation";
+import type { Point } from "./map";
 import { districts, type Progress } from "./districts";
 
-const landmarks = [
+const landmarks: (Point & { h: number; lift?: number })[] = [
+  { x: 580.686, z: -1052.418, h: 8.384, lift: 1.674 },
+  { ...bunnyLane, h: 12.496, lift: 1.658 },
   { x: 3098, z: -984, h: 48, lift: 1.941 },
   { x: 3051, z: -982, h: 26, lift: 1.476 },
   { x: 3124, z: -960, h: 24, lift: 1.39 },
@@ -70,12 +89,55 @@ const landmarks = [
   { x: jadeCircle.x + 89, z: jadeCircle.z, h: 15 },
   { x: jadeCircle.x - 89, z: jadeCircle.z, h: 15 },
   { x: depot.x, z: depot.z + 37, h: 54 },
+  ...civicHalls.map((site) => ({ ...site, h: 61, lift: 1.076 })),
+  { x: cinemaCourt.x, z: cinemaCourt.z + cinemaCourt.screen, h: 18.961, lift: 1.574 },
   { ...tower, h: 117 },
+  { ...bandstand, h: 16.877, lift: 1.64 },
+  { ...lionGate, h: 13.463, lift: 2.391 },
   { x: 186, z: 97, h: 58 },
   { x: -152, z: -584, h: 57 },
 ];
 function skylineView(x: number, z: number, dx: number, dz: number) {
   let strength = 0;
+  if (Math.abs(x - comet.x) < 17 && Math.abs(z - comet.z) < 28) {
+    const u = comet.x - x,
+      v = comet.z - z,
+      along = u * dx + v * dz;
+    if (along > 3.86)
+      strength =
+        1.691 *
+        smooth(3.86, 9.713, along) *
+        smooth(28, 18, along) *
+        smooth(along * 0.778, along * 0.231, Math.abs(u * dz - v * dx));
+  }
+  if (z > -637 && z < -563 && Math.abs(x - elephant.x) < 41 && loftHeight(x, z) < 0.18) {
+    const u = elephant.x - x,
+      v = elephant.z - 4.342 - z;
+    const along = u * dx + v * dz,
+      lateral = Math.abs(v * dx - u * dz);
+    if (along > 6.37) {
+      const gate = Math.max(smooth(-603, -599, z), smooth(15, 8, Math.abs(x - elephant.x)));
+      strength =
+        2.691 *
+        smooth(6.37, 16.073, along) *
+        smooth(47, 26, along) *
+        smooth(along * 0.714, along * 0.233, lateral) *
+        gate;
+    }
+  }
+  if (x > 1653 && x < 1678 && z < -557 && z > -602 && dx > 0.237) {
+    const u = singingEngine.x - 2.048 - x,
+      v = singingEngine.z - z;
+    const along = u * dx + v * dz,
+      across = Math.abs(u * dz - v * dx);
+    if (along > 5) {
+      const edge = smooth(1653, 1659, x) * smooth(-602, -597, z) * smooth(-557, -563, z);
+      strength = Math.max(
+        strength,
+        edge * 2.343 * smooth(5, 13, along) * smooth(36, 21, along) * smooth(along * 0.776, along * 0.239, across),
+      );
+    }
+  }
   for (const q of landmarks) {
     const u = q.x - x,
       v = q.z - z;
@@ -94,6 +156,7 @@ function skylineView(x: number, z: number, dx: number, dz: number) {
 type Districts = Awaited<ReturnType<typeof districts>>;
 
 export class World {
+  readonly hillChimes = new HillChimes();
   view: View;
   city: City;
   scenery: Scenery;
@@ -121,6 +184,7 @@ export class World {
   private liftView = 0;
   private height = 1;
   private roll = 0;
+  private overPitch = 0;
   private orbit = 0;
   private bias = 0;
   private desiredYaw = 0;
@@ -131,6 +195,10 @@ export class World {
   private titleLook = new T.Quaternion();
   private dragging = false;
   readonly race: Districts["race"];
+  readonly cats: Districts["cats"];
+  readonly football: Districts["football"];
+  carhop?: Point;
+  readonly footfalls: Districts["training"]["steps"];
   readonly streetPiano: Districts["streetPiano"];
   private trip = "none";
   private horizon = 0;
@@ -180,6 +248,9 @@ export class World {
     this.cable = districts.cable;
     this.race = districts.race;
     this.streetPiano = districts.streetPiano;
+    this.football = districts.football;
+    this.footfalls = districts.training.steps;
+    this.cats = districts.cats;
     this.cycling = districts.cycling;
     this.ducks = districts.ducks;
     this.hoops = districts.hoops;
@@ -208,7 +279,7 @@ export class World {
   }
   resetCamera(intro = false) {
     const p = this.sim;
-    this.orbit = this.bias = this.pitch = this.cooldown = this.roll = 0;
+    this.orbit = this.bias = this.pitch = this.cooldown = this.roll = this.overPitch = 0;
     this.yaw = this.desiredYaw = p.yaw;
     this.dragging = false;
     this.height = p.ground + 1.37;
@@ -223,6 +294,7 @@ export class World {
     const s = this.sim;
     if (s.viewpoints) s.seat = (s.seat + 1) % s.viewpoints.length;
     else s.cabView = !s.cabView;
+    if (s.trip === "deck") s.changeDeck(s.tripTime * 0.114 + this.orbit);
     if (s.trip === "fishing") s.fish.records = s.seat === 1;
     this.orbit = this.bias = 0;
   }
@@ -319,6 +391,37 @@ export class World {
       this.trip = kind;
       this.horizon = this.train.direction > 0 ? Math.PI * 0.5 : Math.PI * 1.5;
     }
+    if (kind === "fetch") {
+      const limit = sim.seat === 3 ? 0.544 : 0.264;
+      this.orbit = clamp(this.orbit, -limit, limit);
+      this.bias = clamp(this.bias, -limit * 0.744, limit * 0.744);
+      this.yaw = fetchView(c, this.performanceTime, sim.seat, this.orbit, this.bias, this.photoZoom);
+      return;
+    }
+    if (kind === "otters") {
+      const limit = sim.seat === 3 ? 0.716 : 0.232;
+      this.orbit = clamp(this.orbit, -limit, limit);
+      this.bias = clamp(this.bias, -limit * 0.76, limit * 0.76);
+      this.yaw = otterView(c, this.performanceTime, sim.seat, this.orbit, this.bias, this.photoZoom, waterLevel);
+      return;
+    }
+    if (kind === "pelican") {
+      if (sim.seat !== 3) {
+        this.orbit = clamp(this.orbit, -1.691, 1.691);
+        this.bias = clamp(this.bias, -0.821, 0.776);
+      }
+      this.yaw = pelicanView(c, t, sim.seat, this.orbit, this.bias, this.photoZoom);
+      return;
+    }
+    if (kind === "airliner") {
+      if (insideJet(sim.seat)) {
+        const a = sim.seat === 2 ? 0.592 : 0.324;
+        this.orbit = clamp(this.orbit, -a, a);
+        this.bias = clamp(this.bias, -0.358, 0.347);
+      }
+      this.yaw = flightView(c, this.air.jet, sim.seat, t, this.orbit, this.bias, this.photoZoom, sim.airspace);
+      return;
+    }
     const seat =
       kind === "rosa"
         ? galleryView(t, sim.seat, c.aspect)
@@ -378,9 +481,11 @@ export class World {
       c.position.set(starHill.x, starHill.y + 78.469, starHill.z - 17.8);
       this.pitch = 0.494 + this.bias;
     } else if (kind === "tea") {
-      this.yaw = this.orbit + teaSeat.yaw;
-      c.position.set(teaSeat.x, teaSeat.y + 0.014 * Math.sin(t * 1.472), teaSeat.z);
-      this.pitch = this.bias - 0.294;
+      const pavilion = atBao(sim.p),
+        seat = pavilion ? baoSeat : teaSeat;
+      this.yaw = this.orbit + seat.yaw;
+      c.position.set(seat.x, seat.y + 0.014 * Math.sin(t * 1.472), seat.z);
+      this.pitch = this.bias - (pavilion ? 0.439 : 0.294);
     } else if (kind === "spa") {
       this.yaw = this.orbit - 0.582;
       c.position.set(
@@ -406,7 +511,7 @@ export class World {
     } else if (kind === "fireworks") {
       c.position.set(wharf.x, 2.073, wharf.z + 19);
       this.yaw = this.orbit + Math.PI;
-      this.pitch = this.bias + 0.222;
+      this.pitch = this.bias + 0.238;
     } else if (kind === "bus") {
       const bus = sim.bus;
       if (bus) {
@@ -430,6 +535,11 @@ export class World {
         this.yaw = Math.atan2(-dx, dz);
         this.pitch = 0;
       }
+    } else if (kind === "carousel") {
+      const ride = pony(sim.cart, time);
+      c.position.set(ride.x, ride.y, ride.z);
+      this.yaw = ride.yaw + this.orbit + 0.136;
+      this.pitch = this.bias - 0.189;
     } else if (kind === "wheel") {
       const seat = cabinAt(sim.cart, time);
       const angle = wheelAngle + this.orbit + 0.23 * Math.sin(t * 0.18);
@@ -442,6 +552,17 @@ export class World {
       this.yaw = dir * Math.PI * 0.5 + this.orbit + dir * 0.387;
       this.pitch = this.bias - (dir === 1 ? 0.356 : 0.013);
       c.position.set(cable.x + dir * 2.411, cable.y + 1.69, cable.z + 0.57);
+    } else if (sim.onDeck) {
+      this.yaw = sim.yaw + this.orbit;
+      this.pitch = this.bias - 0.212;
+      const scope = kind === "control" ? scopeLean(sim.p, this.yaw, this.pitch) : 0;
+      const lean = kind === "terrace" ? overlook(sim.p, this.yaw, this.pitch) : scope;
+      this.pitch -= 0.111 * scope * (1 - smooth(0.781, 1.207, -this.pitch));
+      c.position.set(
+        sim.p.x + lean * Math.sin(this.yaw),
+        sim.ground + 1.632 + 0.23 * lean + 0.209 * scope + 0.029 * Math.sin(sim.phase) * clamp(sim.speed * 0.25),
+        sim.p.z - lean * Math.cos(this.yaw),
+      );
     } else if (kind === "deck") {
       const rise = smooth(0, 3.14, t);
       const a = t * 0.114 + this.orbit;
@@ -450,11 +571,23 @@ export class World {
       this.pitch = this.bias - 0.4 * rise;
     } else {
       this.horizon = approach(this.horizon, this.train.direction > 0 ? Math.PI * 0.5 : Math.PI * 1.5, 1.834, dt);
-      this.yaw = this.horizon + this.orbit + 0.42 * this.train.direction;
-      this.pitch = this.bias - 0.153;
       const end = Math.sin(this.horizon);
-      const up = 1.472 * (1 - smooth(0.951, 0.999, Math.abs(end)));
-      c.position.set(this.train.x + end * 19.423, 11.217 + up + Math.cos(time * 3.677) * 0.041, rail + 1.16);
+      const sway = (Math.cos(time * 3.677) * 0.041 * this.train.speed) / 23;
+      if (sim.seat === 1) {
+        this.yaw = this.orbit + 0.157;
+        this.pitch = this.bias - 0.061;
+        c.position.set(this.train.x + 0.242, 10.283 + sway * 0.494, rail - 0.281);
+      } else if (sim.seat === 2) {
+        const side = 9.081 + 3.794 * (1 - end * end);
+        this.yaw = this.orbit + Math.atan2(end * 22.471, side);
+        this.pitch = this.bias - Math.atan2(7.535, Math.hypot(end * 22.471, side));
+        c.position.set(this.train.x - 33.802 * end, 17.783, rail + side);
+      } else {
+        this.yaw = this.horizon + this.orbit + 0.42 * end;
+        this.pitch = this.bias - 0.153;
+        const up = 1.472 * (1 - smooth(0.951, 0.999, Math.abs(end)));
+        c.position.set(this.train.x + end * 19.423, 11.217 + up + sway, rail + 1.16);
+      }
     }
     c.rotation.set(this.pitch, -this.yaw, 0, "YXZ");
     c.fov =
@@ -486,15 +619,17 @@ export class World {
                               : kind === "butterfly"
                                 ? Math.max(seat.fov, (360 / Math.PI) * Math.atan(0.321 / c.aspect))
                                 : seat.fov + 11 * smooth(0.89, 0.418, c.aspect)
-        : kind === "transit"
+        : kind === "transit" || (kind === "rail" && sim.seat === 1) || sim.onDeck
           ? Math.max(78, (360 / Math.PI) * Math.atan(0.629 / c.aspect))
-          : kind === "stars"
-            ? 61.5 + 24 * smooth(1, 0.405, c.aspect)
-            : kind === "stands"
-              ? 42
-              : kind === "fireworks"
-                ? 51 + 24 * smooth(1.05, 0.45, c.aspect)
-                : 66) / this.photoZoom;
+          : kind === "tea" && atBao(sim.p)
+            ? 73 + 27 * smooth(1.13, 0.411, c.aspect)
+            : kind === "stars"
+              ? 61.5 + 24 * smooth(1, 0.405, c.aspect)
+              : kind === "stands"
+                ? 42
+                : kind === "fireworks"
+                  ? Math.min(119, Math.max(55.986, (360 / Math.PI) * Math.atan(0.695 / c.aspect)))
+                  : 66) / this.photoZoom;
   }
   private regattaView(dt: number) {
     const s = this.sim,
@@ -725,10 +860,15 @@ export class World {
       z = -Math.cos(this.yaw);
     const rise = sim.afloat ? 0 : ridingLevel(p, p.x + x * 3.77, p.z + z * 3.77) - ridingLevel(p);
     const slope = Math.atan2(rise, 3.77);
+    const frame = !this.photo && !this.dragging && this.cooldown <= 0 ? this.football.framing(p.x, p.z) : 0;
+    this.overPitch = this.photo ? 0 : approach(this.overPitch, frame, 4.861, dt);
     const tall = fp && riding ? smooth(1.03, 0.445, cam.aspect) : 0;
     this.pitch = approach(
       this.pitch,
-      this.bias + slope * (fp ? 0.946 : 0.54) + (fp ? (riding ? -0.146 + 0.089 * tall : -0.067) : -0.154 - 0.054 * v),
+      this.bias -
+        this.overPitch * (fp ? 0.219 : 0.437) +
+        slope * (fp ? 0.946 : 0.54) +
+        (fp ? (riding ? -0.146 + 0.089 * tall : -0.067) : -0.154 - 0.054 * v),
       this.dragging ? 24 : fp ? 18.628 : 9.77,
       dt,
     );
@@ -738,7 +878,12 @@ export class World {
       : riding
         ? Math.sin(this.time * 10.37) * 0.004 * Math.min(1, speed / 3)
         : Math.sin(sim.phase * 2) * 0.037 * clamp(speed / 2);
-    const y = ground + (fp ? 1.617 : sim.afloat ? 1.436 : riding ? 1.366 : 1.392) + bob;
+    const bend = sim.chute;
+    const y =
+      ground +
+      (fp ? 1.617 : sim.afloat ? 1.436 : riding ? 1.366 : 1.392) +
+      bob * (1 - bend) -
+      bend * (fp ? 0.623 : 0.313);
     this.height = approach(this.height, y, 24, dt);
     this.roll = approach(this.roll, -sim.steering * v * (fp ? 0.065 : 0.033), 5.8, dt);
     let tight = 0,
@@ -758,12 +903,12 @@ export class World {
         const side = lean * (sim.afloat ? 0.137 : 0.226);
         const h = 1.591 * Math.cos(grade) - 0.127 * Math.sin(grade) + bob - 0.042 * lean * lean;
         cam.position.set(p.x - dx * shift - dz * side, ground + h, p.z - dz * shift + dx * side);
-      } else cam.position.set(p.x + 0.079 * x, Math.max(this.height, ground + 1.421), p.z + 0.079 * z);
+      } else cam.position.set(p.x + 0.079 * x, Math.max(this.height, ground + 1.421 - 0.61 * bend), p.z + 0.079 * z);
     } else {
       const range = this.photo ? 4.12 : sim.afloat ? 6.56 + 0.826 * v : riding ? 5.682 + 0.426 * v : 4.381;
       const horizontal = Math.cos(this.pitch);
-      const dx = -x * horizontal,
-        dz = -z * horizontal;
+      const dx = -x * horizontal - z * 0.289 * this.overPitch,
+        dz = -z * horizontal + x * 0.289 * this.overPitch;
       let dy = -Math.sin(this.pitch) + (sim.afloat ? 0.021 : 0.095);
       if (!sim.afloat && p.x > 2810) {
         const ray = dy;
@@ -828,16 +973,22 @@ export class World {
     if (byBus && playing) this.time += sim.catchBus(this.time, !settings.time);
     this.time += step;
     const time = this.time;
+    if (step || clock === undefined) this.performanceTime = clock ?? time;
     if (byBus && step) this.life.drive(step, time);
     view.light.focus.value.w = 0;
     view.focusDepth = sim.trip === "butterfly" ? 0.561 : 0;
-    this.train.tick(time);
+    this.train.tick(time, sim.trip === "rail" && sim.seat === 1);
     sim.transit.tick(time);
     this.cable.tick(time);
     this.air.update(time);
+    sim.baggage.advance(step, sim.p, sim.ride ? 0.692 : 0.357);
+    this.districts.toyPlanes(time);
+    this.districts.platter(time);
+    this.districts.juicer(time);
+    this.districts.swallows(time);
     moveFleet(this.fleet, time);
     if (playing) {
-      if (input.look) this.look(input.look * dt, 0);
+      if (input.look || input.tilt) this.look(input.look * dt, (input.tilt ?? 0) * dt);
       if (
         sim.trip !== "none" &&
         !sim.paddling &&
@@ -849,9 +1000,11 @@ export class World {
         !sim.gliding &&
         !sim.floating &&
         !sim.sailing &&
+        !sim.onDeck &&
         (input.steer || input.throttle)
       )
         this.look(input.steer * dt * 1.617, input.throttle * dt);
+      if (sim.onDeck) sim.deckLook = this.orbit;
       sim.update(input, settings, dt, time, clock);
       if (sim.inClub) sim.jazz.update(clock ?? time);
     }
@@ -930,6 +1083,7 @@ export class World {
         sim.wheelSpin,
         sim.afloat,
         sim.parked,
+        sim.chute,
       );
     }
     const v = view.light;
@@ -980,13 +1134,20 @@ export class World {
       !sim.flying &&
       (sim.trip === "none" || sim.racing) &&
       this.photoSubject
-        ? 0.18 + v.dark.value * 0.89
+        ? (0.18 + v.dark.value * 0.89) * (sheltered(p) && !sim.racing ? 0.414 : 1)
         : 0;
     v.lampAt.value.set(p.x, sim.ground + (sim.racing ? 0.827 : 1.164), p.z);
     v.lampDir.value.set(Math.sin(sim.yaw), -0.189, -Math.cos(sim.yaw)).normalize();
     v.observatory.value = !menu && sim.trip === "stars" ? smooth(0.0, 0.62, sim.tripTime) : 0;
     v.wet.value = menu || sim.trip === "stars" || sim.trip === "symphony" || sim.inClub || sim.diving ? 0 : sim.wet;
-    if (sim.trip === "lounge") {
+    const cabin = !menu && sim.trip === "airliner" && insideJet(sim.seat);
+    this.air.cabin.seat(cabin ? sim.seat : 0, time, this.air.jet);
+    view.inCabin = cabin;
+    if (cabin) {
+      v.readingLight.value.set(eye.x, eye.y + 0.538, eye.z, 0.388 + v.dark.value * 0.491);
+    } else if (sim.trip === "control") {
+      v.readingLight.value.set(controlDeck.x, controlDeck.level + 3.608, controlDeck.z, 1.624 + v.dark.value * 1.689);
+    } else if (sim.trip === "lounge") {
       const angle = sim.visiting!.view(sim.tripTime).yaw;
       v.readingLight.value.set(
         eye.x + 0.57 * Math.sin(angle),
@@ -1012,6 +1173,8 @@ export class World {
         foundry.z + 10.273,
         1.217 + v.dark.value * 1.862,
       );
+    else if (sim.trip === "terrace" && inCoastLift(eye, eye.y))
+      v.readingLight.value.set(eye.x, eye.y + 1.279, eye.z, 0.923 + v.dark.value * 1.216);
     else if (sim.trip === "transit") v.readingLight.value.set(eye.x, eye.y + 0.92, eye.z, 0.53 + v.dark.value * 0.461);
     else if (sim.sailing) v.readingLight.value.set(p.x + 1.551, 3.017, p.z - 1.477, 0.546 + 1.714 * v.dark.value);
     else if (sim.floating) v.readingLight.value.set(p.x + 1.014, sim.pool.y + 2.761, p.z - 1.465, 1.076 * v.dark.value);
@@ -1022,20 +1185,53 @@ export class World {
         sim.golf.green.z + sim.golf.ball.z,
         v.dark.value * 0.941,
       );
+    else if (sim.trip === "fetch") {
+      const q = runAt(this.performanceTime);
+      v.readingLight.value.set(
+        discPark.x + q.x + 0.593,
+        1.453 + q.height,
+        discPark.z + q.z + 1.537,
+        0.101 + v.dark.value * 0.618,
+      );
+    } else if (sim.trip === "otters")
+      v.readingLight.value.set(
+        eye.x - 0.674,
+        0.733,
+        sim.seat === 0 ? 445.46 : 447.17,
+        0.298 + (sim.seat === 3 ? 2.554 : 1.546) * v.dark.value,
+      );
+    else if (Math.abs(eye.x - campfire.x) < 16 && Math.abs(eye.z - campfire.z) < 16)
+      v.readingLight.value.set(
+        campfire.x,
+        1.29,
+        campfire.z,
+        (0.197 + v.dark.value * (0.646 + 0.162 * Math.sin(11 * time) + 0.091 * Math.sin(25 * time))) *
+          (1 - 0.691 * sim.wet),
+      );
     else if (sim.playingTennis) v.readingLight.value.set(p.x, 5.987, p.z - 11, 0.751 * v.dark.value);
     else if (sim.racing) v.readingLight.value.set(p.x, 3.887, p.z + 1.174, v.dark.value * 0.817);
     else if (this.jam === 3) v.readingLight.value.set(eye.x, eye.y + 1.66, eye.z - 3.726, 0.791 + v.dark.value * 0.896);
     else v.readingLight.value.w = 0;
     const clearance = eye.y - height(eye.x, eye.z);
-    view.camera.near = sim.gliding
-      ? sim.seat === 1
-        ? 0.087
-        : 0.87
-      : sim.playingTennis
-        ? 0.781
-        : sim.visiting || sim.trip === "transit" || this.jam >= 3
-          ? 0.082
-          : clamp((clearance - 4) * 0.024, 0.085, this.first && !this.photo ? 0.454 : sim.flying ? 5.67 : 0.811);
+    view.camera.near =
+      sim.trip === "airliner"
+        ? insideJet(sim.seat)
+          ? 0.166
+          : 1.498
+        : sim.gliding
+          ? sim.seat === 1
+            ? 0.087
+            : 0.87
+          : sim.playingTennis
+            ? 0.781
+            : sim.onDeck ||
+                sim.visiting ||
+                sim.trip === "transit" ||
+                (sim.trip === "pelican" && sim.seat !== 3) ||
+                (sim.trip === "rail" && sim.seat === 1) ||
+                this.jam >= 3
+              ? 0.082
+              : clamp((clearance - 4) * 0.024, 0.085, this.first && !this.photo ? 0.454 : sim.flying ? 5.67 : 0.811);
     view.musicStand(sim.inClub && !this.photo, sim.jazz.playing, dt);
     view.camera.updateProjectionMatrix();
     const shades = view.contacts;
@@ -1050,6 +1246,8 @@ export class World {
       }
     }
     this.helicopter.shadows(shades, sim);
+    this.air.shadows(time);
+    this.air.tug(sim.baggage, time, eye);
     this.districts.crowd(time, p);
     this.districts.carp(time, p);
     this.districts.funicular(sim);
@@ -1067,19 +1265,48 @@ export class World {
     this.districts.putting(sim, time, this.photo);
     this.districts.court(sim, time, this.photo);
     this.districts.athletics(time, p);
+    this.districts.training(time, p);
+    this.districts.sunfin(time);
+    this.districts.weatherVane(time);
+    this.districts.ballgame(this.performanceTime, p);
+    this.districts.practice(this.performanceTime, p);
+    this.districts.kingfisher(this.performanceTime);
+    this.districts.blower(this.performanceTime);
+    this.districts.welding(this.performanceTime, eye, shades);
+    this.districts.rink(time, p, this.performanceTime);
+    for (const update of this.districts.penguins) update(this.performanceTime, p);
     this.streetPiano.tick(time, sim);
+    this.hillChimes.tick(time, sim, this.view.light.hillNotes.value, playing);
+    this.cats.tick(sim, playing ? step : 0, time);
+    this.air.dog.tick(sim, playing ? step : 0, time);
+    this.football.tick(sim, playing ? step : 0);
     this.call(sim);
     this.districts.portside(time, sim.clockHour);
     this.race.tick(sim, time, !menu && this.photoSubject, this.photo);
     this.cycling.tick(time, p, sim.wet, sim.clockHour);
-    this.life.tick(step, time, p, menu, byBus, sim.flying || sim.afloat || !!sim.p.under || sim.trip !== "none");
-    shades.finish();
+    this.life.tick(
+      step,
+      time,
+      p,
+      menu,
+      byBus,
+      sim.flying || sim.afloat || !!sim.p.under || !!sim.p.overpass || sim.trip !== "none",
+    );
     this.scenery.prepare(view.camera.position, this.blend < 0.1);
-    this.districts.updateHarbor(time, sim.trip === "wheel" ? sim.cart : undefined);
-    this.districts.spray(time);
-    if (step || clock === undefined) this.performanceTime = clock ?? time;
+    this.districts.updateHarbor(time, sim.clockHour, sim.trip === "wheel" ? sim.cart : undefined);
+    this.districts.spray(time, p);
+    this.districts.fountains(time);
+    this.districts.orrery(time);
+    this.districts.birds(time);
     view.light.rhythm.value = this.performanceTime;
+    this.districts.starlight.tick(this.performanceTime);
+    this.districts.locomotive(this.performanceTime, sim.clockHour);
+    this.districts.akebono(this.performanceTime);
+    this.districts.squareClock(this.performanceTime, sim.clockHour);
+    this.districts.roaster(this.performanceTime);
+    this.districts.freight(this.performanceTime);
     this.districts.harborCranes(this.performanceTime);
+    this.districts.mobiles(time, p);
     this.districts.stevedores(this.performanceTime);
     this.districts.reef(time, p);
     this.districts.orchard(time);
@@ -1092,30 +1319,83 @@ export class World {
     this.districts.campus(sim, time, this.jam === 3);
     this.districts.hothouse(sim, time);
     this.districts.commuter(sim, time, sim.cabView);
-    this.districts.terminal(sim);
+    this.districts.terminal(sim, this.performanceTime);
     this.districts.albaClock(sim.clockHour);
+    this.districts.hallClocks(sim.clockHour);
+    this.districts.luna(time);
+    this.districts.sweets(this.performanceTime);
+    this.districts.records(this.performanceTime);
+    this.districts.fm(this.performanceTime);
+    this.districts.hotel(sim.clockHour);
+    this.districts.terrace(sim, this.performanceTime);
+    this.districts.signalClock(this.performanceTime, sim.clockHour);
+    this.districts.schoolClock(sim.clockHour);
+    this.districts.spinner(time);
+    this.districts.mural.tick();
+    this.air.interior(time, sim.hour);
+    this.districts.gears(this.performanceTime);
+    this.districts.umbrellas(time, sim.wet);
+    this.districts.bells(time, sim.wet);
+    this.districts.gramophone(time);
+    this.districts.models(time);
+    this.districts.quay(time);
+    this.districts.schooner(time, this.train.x);
+    this.districts.engine(this.performanceTime);
+    this.air.drill(this.performanceTime);
+    for (const crane of this.districts.cranes) crane(time, sim.clockHour);
+    this.districts.splash(time, p, Math.abs(sim.speed));
+    this.districts.turnVases(time);
+    this.districts.washers(time);
+    this.districts.freewheel(time);
+    this.districts.sprinklers(time, sim.clockHour, sim.wet);
     this.districts.moorings(time);
     this.districts.sailboats(sim, time, this.photo, this.photoSubject && !menu);
     this.districts.orchestra(sim, this.performanceTime);
     this.districts.balloons(sim, this.performanceTime);
+    this.districts.motors(this.performanceTime, p.x, p.z);
+    this.districts.coaster(sim, time);
+    this.districts.otters(this.performanceTime);
+    this.districts.guitar(this.performanceTime);
+    this.districts.wedding(this.performanceTime);
+    this.districts.bunny(this.performanceTime);
+    this.districts.beetle(this.performanceTime);
+    this.districts.fetchDog(this.performanceTime);
+    this.districts.fireflies();
+    this.districts.slalom(time);
+    this.districts.polish(this.performanceTime);
     this.districts.park(time, p.x, p.z);
     this.districts.signals(sim.racing ? sim.trial.countdown : 0, !sim.racing || sim.trial.phase === "lap");
     this.districts.line(!menu && sim.trip === "fishing", sim.fish, sim.tripTime);
     this.districts.recital(!menu && sim.trip === "symphony", this.performanceTime);
     this.districts.club(!menu && sim.inClub, sim.jazz.time);
     this.districts.blueWater(!menu && sim.diving, sim.dive);
-    this.districts.lounge(sim);
+    this.districts.lounge(sim, this.performanceTime);
+    this.districts.dimSum(this.performanceTime, sim);
+    this.districts.kicks(this.performanceTime, time, sim.wet);
+    this.districts.blossoms(this.performanceTime, p);
+    this.districts.swing(this.performanceTime);
+    this.carhop = this.districts.softServe(this.performanceTime, sim.p);
+    this.districts.story(this.performanceTime, sim.p);
+    this.districts.angler(this.performanceTime, sim.p);
+    this.districts.floatSquare(this.performanceTime, sim.wet);
+    this.districts.kinetic(this.performanceTime);
+    this.districts.gardens(this.performanceTime, sim.clockHour, p, playing ? step : 0);
     this.districts.telescope(time);
     this.districts.bamboo(this.performanceTime);
     this.ducks.tick(sim, time, this.performanceTime);
-    this.districts.ballgame(this.performanceTime, p);
     this.districts.wharfShow(this.performanceTime, p);
     this.districts.windFarm(time);
+    this.districts.organ(this.performanceTime);
+    this.districts.gallery.tick(time);
+    this.districts.toss(this.performanceTime);
+    this.districts.bloom(time);
     this.districts.lightStation(time);
     this.hoops.tick(time, p, sim.wet);
     this.trails.update(view, sim, step, menu);
     this.meadow.update(eye);
     this.rings(p, sim.collected, time, menu || this.photo || this.jam >= 0 || sim.trip !== "none");
+    shades.surroundings(this.city);
+    shades.finish();
     const mirrors =
       !menu &&
       this.jam < 0 &&
@@ -1133,6 +1413,10 @@ export class World {
   dispose() {
     this.channels.dispose();
     this.districts.studio.dispose();
+    this.districts.gallery.dispose();
+    this.districts.starlight.dispose();
+    this.districts.mural.dispose();
+    this.air.dispose();
     this.cockpit.dispose();
     this.hero.dispose();
     this.life.dispose();

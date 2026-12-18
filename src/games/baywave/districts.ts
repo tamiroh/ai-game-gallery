@@ -1,3 +1,10 @@
+import { pawprintGrove } from "./pawprint-grove";
+import { pawprint } from "./pawprint";
+import { poppyGarden } from "./poppy-hill";
+import { beachLanes } from "./beach-lanes";
+import { bunnyWalk } from "./bunny-lane";
+import { harborWedding } from "./harbor-wedding";
+import { kineticGallery } from "./kinetic-gallery";
 import { fishingHarbor } from "./alba-boats";
 import { catamarans } from "./catamaran";
 import { portLife } from "./alba-court";
@@ -32,6 +39,16 @@ import { trackField } from "./trackfield";
 import { tennisClub } from "./courts";
 import { koi } from "./koi";
 import { mapleWalk } from "./maple";
+import { sailLoft } from "./foil-shop";
+import { windfoils } from "./windfoils";
+import { campsite } from "./campfire";
+import { canvasHouse } from "./camp-canvas";
+import { woodland } from "./woodland";
+import { covePaths } from "./cove-paths";
+import { otterDeck } from "./otter-deck";
+import { otterReef } from "./otter-reef";
+import { seaOtters } from "./otters";
+import { pelicanPark } from "./pelican-park";
 import { motorClub } from "./paddock";
 import { grandstands } from "./grandstand";
 import { speedster } from "./speedster";
@@ -55,12 +72,22 @@ import { college } from "./college";
 import { jadeMarket } from "./jade";
 import { castlePark } from "./castle";
 import { crownCenter } from "./crown";
+import { tideTrio } from "./tide-trio";
+import { sodaCourt } from "./soda-square";
+import { paperMarket } from "./paper-market";
+import { coralCircuit } from "./coral-circuit";
+import { tideMarket } from "./tide-market";
+import { petalPassage } from "./petal-passage";
+import { skyKicks } from "./sky-kicks";
+import { baoCourt } from "./bao-court";
 import { eastCity } from "./eastcity";
 import { bridges } from "./bridges";
 import { observatory } from "./observatory";
 import { roadside } from "./roadside";
 import { basketball } from "./basketball";
 import { vermilion } from "./vermilion";
+import { vermilionBanks } from "./vermilion-banks";
+import { shoalPavilion } from "./shoal-pavilion";
 import { summerFestival } from "./festival";
 import { teaValley } from "./tea";
 import { cedarSprings } from "./springs";
@@ -74,12 +101,100 @@ import { fanPark } from "./fanpark";
 import { stadium } from "./stadium";
 import { port } from "./port";
 import { coast } from "./coast";
+import { domeGardens } from "./dome-gardens";
+import { colony } from "./colony";
+import { breakersWay } from "./breakers-way";
+import { teamShop } from "./team-shop";
+import { battingClub } from "./batting-club";
+import { airPark } from "./air-park";
+import { seaGlass } from "./sea-glass";
+import { southPromenade } from "./south-promenade";
+import { floatHall } from "./float-hall";
+import { railWorks } from "./rail-works";
+import { roastCourt } from "./roast-court";
+import { coffeeHall } from "./coffee-hall";
+import { customsYard } from "./customs-yard";
+import { freightHall } from "./freight-hall";
+import { portSheds } from "./port-sheds";
+import { worksQuay } from "./works-quay";
+import { travelLift } from "./travel-lift";
+import { tideGlass } from "./tide-glass";
+import { jellyAvenue } from "./jelly-avenue";
+import { moonLights } from "./moon-lights";
+import { islandTerminal } from "./island-terminal";
+import { clockworkBird } from "./kingfisher";
+import { floatplane } from "./floatplane";
+import { stadiumFlights } from "./stadium-air";
+import { stadiumCoast } from "./stadium-coast";
+import { signalStation } from "./signal-station";
+import { basinWalk } from "./basin-walk";
+import { baleenGallery } from "./whale-hall";
+import { penguinPool } from "./penguin-pool";
+import { domeWalks } from "./dome-walks";
 import { oceanarium } from "./aquarium";
+import { chimeWalk } from "./chime-walk";
+import { oceanHeights } from "./ocean-heights";
+import { artWalk } from "./art-walk";
+import { windTerrace } from "./terrace-garden";
+import { olivePizza } from "./olive-pizza";
+import { windCoast } from "./wind-coast";
+import { oceanWalk } from "./ocean-walk";
+import { sunsetRoll } from "./sunset-roll";
+import { marinePark } from "./marine-park";
+import { luminaQuay } from "./lumina-quay";
+import { boatHouse } from "./boatworks";
+import { sailPond } from "./model-yachts";
+import { oceanLiner } from "./lumina";
+import { splashPark } from "./splash-park";
+import { eastLanes } from "./east-lanes";
+import { harborHeliport } from "./harbor-heliport";
+import { opalGalleria } from "./opal-galleria";
+import { airportWalk } from "./airport-walk";
 import { airport } from "./airport";
 import { promenade } from "./promenade";
 import { beach } from "./beach";
 import { ridge } from "./ridge";
+import { artQuad } from "./art-quad";
+import { library } from "./library";
+import { collegeKitchen } from "./food-trucks";
+import { rocketYard } from "./rocket-yard";
+import { neighborhoodCats } from "./street-cats";
+import { coveWays } from "./cove-ways";
+import { coveBaths } from "./cove-baths";
+import { farmShop } from "./farm-shop";
+import { coinLaundry } from "./coin-laundry";
+import { cedarLanes } from "./cedar-lanes";
+import { kickabout } from "./kickabout";
+import { twinMills } from "./twin-mills";
+import { millGardens } from "./mill-gardens";
+import { kilnRow } from "./kiln-row";
+import { rainGarden } from "./rain-garden";
+import { rainbowLane } from "./rainbow-lane";
+import { pottery } from "./pottery";
+import { schoolyard } from "./schoolyard";
+import { cinema } from "./cinema";
+import { midtown } from "./midtown";
+import { tramCafe } from "./tram-cafe";
+import { civicGreen } from "./civic-green";
+import { fountainCourt } from "./fountain-court";
+import { townClocks } from "./civic-halls";
 import { north } from "./north";
+import { musicGardens } from "./music-gardens";
+import { musicHorn } from "./music-horn";
+import { musicHill } from "./music-hill";
+import { orangeWalk } from "./orange-walk";
+import { mikan } from "./mikan";
+import { hydrangeaSteps } from "./hillside-gardens";
+import { prismGardens } from "./prism-gardens";
+import { coastTerrace } from "./coast-terrace";
+import { coastHotel } from "./coast-hotel";
+import { prismStudio } from "./prism-studio";
+import { prismRecords } from "./prism-records";
+import { PrismHall } from "./prism-hall";
+import { prismSites } from "./prism-plan";
+import { lunaCafe } from "./luna-cafe";
+import { lunaDisplay } from "./luna-display";
+import { frontGardens } from "./front-gardens";
 import { boroughs } from "./boroughs";
 import { avenues } from "./avenues";
 import type { createFleet } from "./water";
@@ -107,6 +222,16 @@ export async function districts(s: Scenery, fleet: ReturnType<typeof createFleet
   vermilion(s);
   await progress("Opening the harbor", 25);
   const harborCranes = port(s);
+  const welding = travelLift(s);
+  worksQuay(s);
+  portSheds(s);
+  const freight = freightHall(s);
+  customsYard(s);
+  const roaster = coffeeHall(s);
+  roastCourt(s);
+  const locomotive = railWorks(s);
+  const squareClock = floatHall(s);
+  const akebono = southPromenade(s);
   const reef = oceanarium(s);
   await progress("Raising the stands", 27);
   const ballgame = stadium(s);
@@ -114,17 +239,33 @@ export async function districts(s: Scenery, fleet: ReturnType<typeof createFleet
   const wharfShow = summerFestival(s);
   await progress("Lighting the old town", 29);
   north(s);
+  const luna = lunaDisplay(s);
+  const sweets = lunaCafe(new PrismHall(s, prismSites[0]));
+  const terrace = coastTerrace(s);
+  const hotel = coastHotel(new PrismHall(s, prismSites[3]));
+  const fm = prismStudio(new PrismHall(s, prismSites[2]));
+  const records = prismRecords(new PrismHall(s, prismSites[1]));
+  const hallClocks = townClocks(s);
   const air = airport(s);
   const cable = new Cableway(s);
   ridge(s);
   beach(s);
   const windFarm = coast(s);
-  promenade(s);
+  const schooner = promenade(s);
   shelters(s);
   await progress("Building the west side", 34);
-  await boroughs(s, avenuesInTown, progress);
+  const { homes, cranes } = await boroughs(s, avenuesInTown, progress);
   await progress("Raising the skyline", 42);
-  eastCity(s);
+  const gardens = eastCity(s);
+  const dimSum = baoCourt(s);
+  const kicks = skyKicks(s);
+  const blossoms = petalPassage(s);
+  const floatSquare = tideMarket(s);
+  const angler = coralCircuit(s);
+  const swing = tideTrio(s);
+  const softServe = sodaCourt(s);
+  const story = paperMarket(s);
+  const kinetic = kineticGallery(s);
   await progress("Bringing in the trains", 46);
   viaduct(s);
   riverside(s);
@@ -143,7 +284,17 @@ export async function districts(s: Scenery, fleet: ReturnType<typeof createFleet
   const signals = speedway(s);
   const race = speedster(s);
   const crowd = grandstands(s);
-  motorClub(s);
+  const motors = motorClub(s);
+  const coaster = pelicanPark(s);
+  const cove = covePaths(s);
+  otterDeck(s);
+  woodland(s, cove);
+  const guitar = canvasHouse(s);
+  const fireflies = campsite(s);
+  otterReef(s);
+  const otters = seaOtters(s);
+  const polish = sailLoft(s);
+  const slalom = windfoils(s);
   await progress("Filling the parks", 55);
   mapleWalk(s);
   const carp = koi(s);
@@ -212,32 +363,183 @@ export async function districts(s: Scenery, fleet: ReturnType<typeof createFleet
   buildings(s);
   const updateHarbor = harbor(s, fleet);
   const marinas = docks(s);
+  const mobiles = shoalPavilion(s);
+  vermilionBanks(s);
+  domeWalks(s);
+  basinWalk(s);
+  const training = stadiumCoast(s);
+  stadiumFlights(s);
+  const sunfin = floatplane(s);
+  const kingfisher = clockworkBird(s);
+  const weatherVane = islandTerminal(s);
+  airPark(s);
+  moonLights(s);
+  jellyAvenue(s);
+  const blower = tideGlass(s);
+  seaGlass(s);
+  breakersWay(s);
+  teamShop(s);
+  const practice = battingClub(s);
+  const signalClock = signalStation(s);
+  domeGardens(s);
+  penguinPool(s);
+  baleenGallery(s);
+  const penguins = [colony(s, 1), colony(s, -1)];
   const spray = squares(s);
+  civicGreen(s);
+  tramCafe(s);
+  midtown(s);
+  const umbrellas = rainbowLane(s);
+  rainGarden(s);
+  const gears = twinMills(s);
+  millGardens(s);
+  const toyPlanes = airportWalk(s);
+  const swallows = opalGalleria(s);
+  harborHeliport(s);
+  const bells = chimeWalk(s);
+  const splash = splashPark(s);
+  const gramophone = oceanLiner(s);
+  const models = sailPond(s);
+  const engine = boatHouse(s);
+  const quay = luminaQuay(s);
+  marinePark(s);
+  const rink = sunsetRoll(s);
+  const freewheel = oceanHeights(s);
+  oceanWalk(s);
+  const organ = windCoast(s);
+  const gallery = artWalk(s);
+  const toss = olivePizza(s);
+  const bloom = windTerrace(s);
+  eastLanes(s);
+  const turnVases = pottery(s);
+  kilnRow(s);
+  const schoolClock = schoolyard(s);
+  const football = kickabout(s);
+  cedarLanes(s);
+  const washers = coinLaundry(s);
+  const sprinklers = farmShop(s);
+  coveWays(s);
+  const mural = coveBaths(s);
+  const cats = neighborhoodCats(s);
+  const spinner = rocketYard(s);
+  const starlight = cinema(s);
+  collegeKitchen(s);
+  const birds = artQuad(s);
+  const orrery = library(s);
+  const fountains = fountainCourt(s);
   const train = new Railway(s);
   await progress("Putting up street signs", 81);
   roadside(s);
+  frontGardens(s, homes);
+  prismGardens(s);
+  hydrangeaSteps(s);
+  musicHill(s);
+  const platter = musicHorn(s);
+  musicGardens(s);
+  orangeWalk(s);
+  const juicer = mikan(s);
+  const wedding = harborWedding(s);
+  const bunny = bunnyWalk(s);
+  beachLanes(s);
+  const beetle = poppyGarden(s);
+  const fetchDog = pawprint(s);
+  pawprintGrove(s);
   return {
     harborCranes,
+    welding,
+    freight,
+    roaster,
+    akebono,
+    squareClock,
+    locomotive,
+    sunfin,
+    blower,
+    kingfisher,
+    weatherVane,
+    signalClock,
+    training,
+    practice,
+    penguins,
+    cranes,
+    hallClocks,
+    luna,
+    sweets,
+    records,
+    fm,
+    hotel,
+    terrace,
+    starlight,
+    gears,
+    umbrellas,
+    bells,
+    splash,
+    gramophone,
+    models,
+    schooner,
+    rink,
+    freewheel,
+    quay,
+    engine,
+    turnVases,
+    schoolClock,
+    football,
+    washers,
+    sprinklers,
+    mural,
+    cats,
+    spinner,
+    orrery,
+    birds,
+    mobiles,
     reef,
     ballgame,
     wharfShow,
     air,
+    toyPlanes,
+    swallows,
     cable,
     windFarm,
+    organ,
+    gallery,
+    toss,
+    bloom,
     stevedores,
     commuter,
     terminal,
     lounge,
+    kinetic,
+    dimSum,
+    kicks,
+    blossoms,
+    swing,
+    softServe,
+    story,
+    angler,
+    floatSquare,
+    gardens,
     skiff,
     dragonDance,
     campus,
     signals,
+    motors,
+    coaster,
+    otters,
+    guitar,
+    fireflies,
+    slalom,
+    polish,
     race,
     crowd,
     carp,
     court,
     athletics,
     streetPiano,
+    platter,
+    juicer,
+    wedding,
+    bunny,
+    beetle,
+    fetchDog,
     portside: portsideScene,
     line,
     recital: recitalScene,
@@ -271,6 +573,7 @@ export async function districts(s: Scenery, fleet: ReturnType<typeof createFleet
     updateHarbor,
     marinas,
     spray,
+    fountains,
     train,
   };
 }

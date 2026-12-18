@@ -2,6 +2,7 @@ import { Fx, Kit, pick, type V } from "./kit";
 import { TAU, dice, type Region, type City } from "./map";
 import { bench, cream, foliage, iron, lantern, shrub, vending, wood, type Scenery } from "./scenery";
 import { person } from "./life";
+import { catering } from "./lunch-van";
 import { car } from "./vehicles";
 
 export const dimensions = {
@@ -242,6 +243,7 @@ function lunch(s: Scenery, k: Kit, p: Lot) {
   solid(s.city, p, 3.101, 1.641, 1.484, 1.482, 1.217);
   s.view.lamps.lamp(p.x, p.z, 10.686, 0xff9845, 1.081);
   return (k: Kit) => {
+    k.local(-1.38, 0, -1.826, 0, () => catering(k, tint, sign, theme, p.seed));
     k.local(-0.712, 0.489, -1.07, Math.PI, () => person(k, p.seed, "serve"));
     k.local(-0.154, 0.019, 0.857, 0.185, () => person(k, p.seed + 174, "stand"));
     k.local(2.899, 0.021, 2.992, -0.169, () => person(k, p.seed + 508, "stand"));
@@ -302,15 +304,12 @@ function court(s: Scenery, k: Kit, p: Lot) {
       k.box(-10.211, 3.327, 0, 0.043, 0.463, 0.657, white);
       k.box(-10.096, 3.049, 0, 0.313, 0.082, 0.103, 0xf25831);
       for (let i = 0; i < 14; i++) {
-        const rim = (j: number, h = 3.05, r = 0.263): V => [
-          -9.811 + Math.cos((j * TAU) / 14) * r,
-          h,
-          Math.sin((j * TAU) / 14) * r,
+        const rim = (j: number): V => [
+          -9.811 + Math.cos((j * TAU) / 14) * 0.263,
+          3.05,
+          Math.sin((j * TAU) / 14) * 0.263,
         ];
-        const a = rim(i);
-        k.rod(a, rim(i + 1), 0.026, 0xf15832, Fx.paint, 6, 0.026, false);
-        k.rod(a, rim(i + 1, 2.672, 0.174), 0.009, cream, Fx.paint, 3, 0.009, false);
-        k.rod(a, rim(i - 1, 2.672, 0.174), 0.009, cream, Fx.paint, 3, 0.009, false);
+        k.rod(rim(i), rim(i + 1), 0.026, 0xf15832, Fx.paint, 7, 0.026, false);
       }
     });
     solid(s.city, p, side * 11.603, 0, 0.305, 0.305, 3.543);

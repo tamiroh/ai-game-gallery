@@ -1,3 +1,23 @@
+import {
+  boarding,
+  boardingTime,
+  pelican,
+  pelicanRun,
+  pelicanPose,
+  runTime,
+  pelicanViews,
+  carDistance,
+} from "./pelican-line";
+import { byFetch, fetchViews } from "./disc-run";
+import { byOtters, otterViews } from "./otter-point";
+import { loftHeight } from "./machine";
+import { atBao, baoSeat } from "./square-sites";
+import { BaggageRun } from "./baggage-run";
+import { cycleBarrier, onCycleBridge } from "./cycleway";
+import { pierAt } from "./pier-access";
+import { controlDeck, controlEntry, towerEntrance, walkControlDeck } from "./control-deck";
+import { byLift, liftOrigin, liftStart, reachedRoof, walkStart, terraceHeight, walkTerrace } from "./coast-route";
+import { beaconWall, onTower, stairTurn } from "./beacon-path";
 import { type Memory, memory } from "./side-b/memory";
 import { blueBox, telephone } from "./side-b/telephone";
 import { Putting, greenViews, type GolfSave } from "./putt";
@@ -16,7 +36,6 @@ import { JazzSet, jazzViews, jazzSeat, recap, type Recap } from "./bluehour";
 import { Tennis, tennisViews, tennisRecord, type TennisRecord } from "./tennis";
 import { circuitClub, insideCourse, TimeTrial, lapViews, validReplay } from "./circuit";
 import { onPromenade, riverPass } from "./eastbank";
-import { ridingLevel } from "./map";
 import { Angling, logbook, type Logbook } from "./fishing";
 import { airTour, balloonViews, balloonPose } from "./aerostat";
 import { Transit, platforms as transitStops } from "./transit";
@@ -42,7 +61,16 @@ import {
   inside,
   mix,
   places,
+  ridingLevel,
+  shrineHeight,
+  signalHeight,
+  inShuttle,
+  drill,
+  drillHeight,
+  merry,
+  type GroundPoint,
   rail,
+  tower,
   shore,
   smooth,
   spawn,
@@ -52,6 +80,9 @@ import {
   floorAt,
   type Point,
 } from "./map";
+import { bySeabird, jetViews } from "./air-tour";
+import { lanternDeck } from "./lantern-pond";
+import { sights } from "./sights";
 import { Flight, helipads, nearestPad, validFlight, type Airspace, type FlightSave } from "./airspace";
 import {
   Guide,
@@ -59,6 +90,7 @@ import {
   Route,
   lookAhead,
   mapPin,
+  sightIndex,
   shopIndex,
   tours,
   marinaIndex,
@@ -75,8 +107,10 @@ import type { Car } from "./junctions";
 import type { Life } from "./life";
 import { platforms, type Cableway } from "./cable";
 import type { Railway } from "./railway";
+import { saddle, pony } from "./carousel";
 import { cabinAt, nearestCabin } from "./harbor";
-import { lift } from "./squares";
+import { lift, deckFloor, deckViews } from "./sky-deck";
+import { nearLoop, loopHeight } from "./coral-path";
 import type { Ground } from "./surfaces";
 import type { Mix } from "./audio";
 
@@ -85,6 +119,10 @@ export type Tour =
   | "transit"
   | "none"
   | "wheel"
+  | "carousel"
+  | "pelican"
+  | "fetch"
+  | "otters"
   | "deck"
   | "rail"
   | "cable"
@@ -92,6 +130,9 @@ export type Tour =
   | "stands"
   | "fireworks"
   | "beacon"
+  | "terrace"
+  | "control"
+  | "airliner"
   | "paddle"
   | "spa"
   | "tea"
@@ -123,11 +164,14 @@ export interface Control {
   brake: boolean;
   tapped?: boolean;
   look: number;
+  tilt?: number;
   lift?: number;
 }
 export type LoopNote = { beat: number; shop: number; key: number };
 export interface Save {
+  overpass?: boolean;
   under?: boolean;
+  ascent?: boolean;
   loop?: LoopNote[];
   fishing?: Logbook;
   reef?: Album;
@@ -153,8 +197,9 @@ export interface Save {
   padCount?: number;
   air?: FlightSave;
   pin?: Point;
+  sight?: string;
   marina?: number;
-  parked?: Point & { yaw: number };
+  parked?: GroundPoint & { yaw: number };
 }
 export interface Settings extends Mix {
   sky: number;
@@ -202,7 +247,7 @@ export function read() {
       state &&
       [state.meters, state.hour, state.x, state.z, state.yaw].every(Number.isFinite) &&
       Array.isArray(state.collected) &&
-      (shore.some((o) => inside(state, o)) || validLaunch(state) || validFlight(state, state.air))
+      (shore.some((o) => inside(state, o)) || pierAt(state) || validLaunch(state) || validFlight(state, state.air))
     ) {
       const tapes = state.tapeCount ?? 12;
       if (state.goal >= tapes) state.goal += places.length - tapes;
@@ -217,6 +262,10 @@ export function read() {
       if (state.goal >= firstTransit + stops) state.goal += transitStops.length - stops;
       state.transitCount = transitStops.length;
       if (state.pin) state.goal = mapPin;
+      else if (state.sight) {
+        const index = sights.findIndex((s) => s.id === state.sight);
+        state.goal = index < 0 ? -1 : sightIndex + index;
+      }
       state.busCount = busStops.length;
       state.tapeCount = places.length;
       state.marinaCount = marinas.length;
@@ -233,7 +282,7 @@ export function save(state: Save | undefined, settings: Settings) {
   } catch {}
 }
 export class Simulation {
-  p: Point = { ...spawn };
+  p: GroundPoint = { ...spawn };
   yaw = 0;
   phase = 0;
   wheelSpin = 0;
@@ -243,7 +292,14 @@ export class Simulation {
   marina = -1;
   parked?: Save["parked"];
   get surface() {
-    return this.terrain.at(this.p);
+    if (this.trip === "control" || drillHeight(this.p.x, this.p.z) > 0) return "stone";
+    if (this.trip === "terrace" || loftHeight(this.p.x, this.p.z) > 0) return "wood";
+    if (nearLoop(this.p.x, this.p.z) && loopHeight(this.p.x, this.p.z) > 0) return "road";
+    return this.p.overpass
+      ? "road"
+      : pierAt(this.p) || lanternDeck(this.p.x, this.p.z) > 0
+        ? "wood"
+        : this.terrain.at(this.p);
   }
   flight?: Flight;
   get flying() {
@@ -284,6 +340,9 @@ export class Simulation {
   get racing() {
     return this.trip === "circuit";
   }
+  pelicanLaunch = 0;
+  railHeight = 0;
+  trainSpeed = 0;
   seat = 0;
   bell = new TempleBell();
   shakes = 0;
@@ -292,7 +351,70 @@ export class Simulation {
   jingle = -1;
   meter = 0;
   carSwap = 0;
+  get onDeck() {
+    return (this.trip === "deck" && this.seat === 1) || this.trip === "terrace" || this.trip === "control";
+  }
+  private deckRadius = 8.123;
+  private deckAngle = 0;
+  deckLook = 0;
+  changeDeck(angle: number) {
+    this.speed = this.steering = 0;
+    this.deckRadius = 8.123;
+    this.deckAngle = angle;
+    this.deckLook = 0;
+    if (this.onDeck) this.placeOnDeck();
+  }
+  private placeOnDeck() {
+    this.p = {
+      x: tower.x + this.deckRadius * Math.sin(this.deckAngle),
+      z: tower.z + this.deckRadius * Math.cos(this.deckAngle),
+    };
+    this.yaw = wrap(Math.PI - this.deckAngle);
+  }
+  private upperFloor(input: Control, dt: number) {
+    const deck = this.trip === "control";
+    if (!deck) {
+      const t = this.tripTime;
+      if (t >= reachedRoof && t - dt < reachedRoof) this.emit("bell");
+      if (t < walkStart) {
+        this.yaw = Math.PI * (1 - smooth(liftStart, reachedRoof - 0.038, t));
+        return;
+      }
+    }
+    this.yaw = wrap(this.yaw + input.steer * dt * 2.459);
+    const a = this.yaw + this.deckLook;
+    const x = this.p.x,
+      z = this.p.z;
+    const walk = (input.fast ? 6.78 : 4.467) * input.throttle * dt * (deck ? 0.694 : 1);
+    const move = deck ? walkControlDeck : walkTerrace;
+    move(this.p, Math.sin(a) * walk, -Math.cos(a) * walk);
+    const moved = Math.hypot(this.p.x - x, this.p.z - z);
+    this.speed = moved / Math.max(0.001, dt);
+    this.meters += moved;
+    this.phase += moved * 4.007;
+  }
+  private promenade(input: Control, dt: number) {
+    const rate = (input.fast ? 5.87 : 3.77) / Math.max(1, Math.hypot(input.throttle, input.steer));
+    const x = Math.cos(this.deckLook),
+      z = Math.sin(this.deckLook);
+    const walk = input.throttle * x - input.steer * z;
+    const turn = input.steer * x + input.throttle * z;
+    const start = this.p;
+    this.deckRadius = clamp(this.deckRadius + walk * dt * rate, 6.192, 9.661);
+    this.deckAngle = wrap(this.deckAngle - (turn * dt * rate) / this.deckRadius);
+    this.placeOnDeck();
+    const moved = dist(this.p, start);
+    this.meters += moved;
+    this.speed = moved / Math.max(dt, 0.001);
+    this.phase += moved * 4.007;
+  }
   get viewpoints() {
+    if (this.trip === "fetch") return fetchViews;
+    if (this.trip === "otters") return otterViews;
+    if (this.trip === "pelican") return pelicanViews;
+    if (this.trip === "airliner") return jetViews;
+    if (this.trip === "deck") return deckViews;
+    if (this.trip === "rail") return ["Front view", "Window seat", "Follow train"];
     if (this.trip === "rosa") return atelierViews;
     if (this.trip === "flock") return farmViews;
     if (this.trip === "windmill") return millViews;
@@ -339,13 +461,21 @@ export class Simulation {
   }
   get attraction(): Tour {
     if (this.trip !== "none" || this.afloat || this.flying) return "none";
+    if (atBao(this.p)) return "tea";
     if (Math.abs(this.p.x - leafHouse.x - 7.93) < 16.737 && Math.abs(this.p.z - leafHouse.z - 3.792) < 13.343)
       return "tea";
     if (dist(this.p, hillStation) < 10.623) return "falls";
     if (dist(this.p, starHill) < 22) return "stars";
     if (dist(this.p, springs) < 9.19) return "spa";
     if (dist(this.p, boatRamp) < 9.87) return "paddle";
+    if (byFetch(this.p)) return "fetch";
+    if (byOtters(this.p)) return "otters";
+    if (boarding(this.p)) return "pelican";
+    if (dist(this.p, merry) < 14.3) return "carousel";
     if (dist(this.p, ballpark) < 71) return "stands";
+    if (byLift(this.p)) return "terrace";
+    if (towerEntrance(this.p)) return "control";
+    if (bySeabird(this.p) && this.airspace.aircraft) return "airliner";
     if (dist(this.p, cape) < 15.39) return "beacon";
     if (Math.abs(this.p.x - wharf.x) < 26 && this.p.z >= wharf.z - 13) return "fireworks";
     return this.nearbySite?.id ?? "none";
@@ -366,7 +496,15 @@ export class Simulation {
   get trailhead() {
     return this.trip === "transit" && this.stop >= 0
       ? transitStops[this.stop]
-      : (this.paddling || this.racing || this.gliding || this.sailing || this.floating) && this.beforeTrip
+      : (this.paddling ||
+            this.racing ||
+            this.gliding ||
+            this.sailing ||
+            this.floating ||
+            this.trip === "control" ||
+            this.trip === "pelican" ||
+            this.trip === "airliner") &&
+          this.beforeTrip
         ? this.beforeTrip
         : this.p;
   }
@@ -375,6 +513,11 @@ export class Simulation {
   }
   wave = 0;
   get ground() {
+    if (this.trip === "pelican") return this.railHeight;
+    if (this.trip === "terrace") return terraceHeight(this.tripTime);
+    if (this.trip === "control") return controlDeck.level;
+    if (this.trip === "airliner") return this.airspace.aircraft!.y + 3.87;
+    if (this.onDeck) return deckFloor;
     return this.sailing
       ? waterLevel + 0.717 + this.wave
       : this.floating
@@ -413,6 +556,7 @@ export class Simulation {
   collected = new Set<number>();
   route: Route;
   transit = new Transit();
+  readonly baggage = new BaggageRun();
   cabView = true;
   bus?: Car;
   private waiting = 0;
@@ -461,6 +605,7 @@ export class Simulation {
       reverse: this.reverse.nights ? this.reverse : undefined,
       parked: this.parked,
       pin: this.route.pin,
+      sight: sights[goal - sightIndex]?.id,
       tapeCount: places.length,
       marinaCount: marinas.length,
       padCount: helipads.length,
@@ -491,6 +636,8 @@ export class Simulation {
     this.glider.best = glideBest(data?.soaring);
     this.trial.best = validReplay(data?.lap) ? data.lap : undefined;
     this.p = data ? { x: data.x, z: data.z } : { ...spawn };
+    if (data && onCycleBridge(data)) this.p.overpass = true;
+    if (data && onTower(data)) this.p.ascent = true;
     if (data?.under && riverPass(data.x, data.z) !== undefined) this.p.under = true;
     this.yaw = data?.yaw ?? 0;
     this.ride = data ? data.ride !== false : true;
@@ -499,8 +646,15 @@ export class Simulation {
       !this.ride &&
       bike &&
       [bike.x, bike.z, bike.yaw].every(Number.isFinite) &&
-      shore.some((area) => inside(bike, area))
-        ? { x: bike.x, z: bike.z, yaw: bike.yaw, under: bike.under && riverPass(bike.x, bike.z) !== undefined }
+      (shore.some((area) => inside(bike, area)) || pierAt(bike))
+        ? {
+            x: bike.x,
+            z: bike.z,
+            yaw: bike.yaw,
+            ascent: onTower(bike) || undefined,
+            overpass: onCycleBridge(bike) || undefined,
+            under: bike.under && riverPass(bike.x, bike.z) !== undefined,
+          }
         : undefined;
     this.collected = new Set(data?.collected.filter((i) => Number.isInteger(i) && !!places[i]) || []);
     this.meters = data ? Math.max(0, data.meters) : 0;
@@ -589,7 +743,10 @@ export class Simulation {
       const dock = nearestMarina(this.p, true);
       return dock.distance <= 17 ? marinaIndex + dock.id : -1;
     }
+    const pier = pierAt(this.p);
+    if (pier) return marinaIndex + pier.i;
     return tours.findIndex((q, i) => {
+      if (i === 1 && dist(this.p, tower) < 9.53) return true;
       if (i >= padIndex && i < busIndex) {
         const pad = helipads[i - padIndex];
         return Math.hypot(this.p.x - pad.px, this.p.z - pad.pz) < 11.47;
@@ -713,11 +870,25 @@ export class Simulation {
       n >= transitIndex ? n - transitIndex : n >= busIndex ? n - busIndex : n >= cableIndex ? n - cableIndex : n - 2;
     this.speed = this.steering = 0;
     this.tripTime = 0;
+    if (this.trip === "pelican") this.pelicanLaunch = t + boardingTime;
+    if (this.trip === "airliner") this.airspace.aircraft!.departure = t;
     if (this.trip === "serenade") {
       this.shakes = 0;
       this.shakerBeat = -1;
       this.shakerDown = false;
       this.jingle = -1;
+    }
+    if (this.trip === "control") {
+      this.p = { ...controlEntry };
+      this.deckLook = 0;
+      this.ride = false;
+      this.yaw = Math.PI / 2;
+    }
+    if (this.trip === "terrace") {
+      this.p = liftOrigin();
+      this.deckLook = 0;
+      this.ride = false;
+      this.yaw = Math.PI;
     }
     if (this.trip === "temple") this.bell = new TempleBell();
     if (this.trip === "falls") this.stop = Number(dist(this.p, hillStation) < 10.623);
@@ -763,6 +934,7 @@ export class Simulation {
     }
     if (this.trip === "rail") this.train.board(this.stop, t);
     if (this.trip === "cable") this.cable.board(this.stop, t);
+    if (this.trip === "carousel") this.cart = saddle(this.p, t);
     if (this.trip === "wheel") this.cart = nearestCabin(t);
   }
   catchBus(t: number, live: boolean) {
@@ -788,7 +960,8 @@ export class Simulation {
     } else if (this.trip === "transit") {
       const q = transitStops[this.stop];
       this.p = { x: q.x, z: q.z };
-      this.yaw = q.line === 0 ? (q.side * Math.PI) / 2 : q.side === 1 ? Math.PI : 0;
+      this.yaw =
+        q.title === "Skyport Shore" ? -2.304 : q.line === 0 ? (q.side * Math.PI) / 2 : q.side === 1 ? Math.PI : 0;
       if (this.route.target === firstTransit + this.stop) this.setTarget(-1);
     } else if (this.trip === "bus") {
       const { x, z, dx, dz } = busStops[this.stop];
@@ -796,8 +969,8 @@ export class Simulation {
       this.yaw = Math.atan2(dx, -dz);
     } else if (this.trip === "rail") {
       const last = this.train.stopped >= 0 ? this.train.stopped : this.stop;
-      this.p = { x: stops[last], z: rail + 3.11 };
-      this.yaw = Math.PI;
+      this.p = { x: stops[last], z: rail - 4.073 };
+      this.yaw = 0;
     } else if (this.trip === "cable") {
       const { x, z } = platforms[this.cable.stopped >= 0 ? this.cable.stopped : this.stop];
       this.p = { x, z };
@@ -893,7 +1066,7 @@ export class Simulation {
     this.meters += moved;
     this.phase = wrap(this.phase + moved * 2.81 * reverse);
   }
-  private cruise(input: Control, dt: number) {
+  private cruise(input: Control, dt: number, t: number) {
     this.steering = approach(this.steering, input.steer, 6.8, dt);
     const top = input.fast ? 22.6 : 15.713;
     const v = clamp(Math.abs(this.speed) / top);
@@ -905,10 +1078,21 @@ export class Simulation {
     const before = { ...this.p },
       d = this.speed * dt;
     sail(this.p, Math.sin(this.course) * d, -Math.cos(this.course) * d);
-    avoidShips(this.p, this.fleet);
+    avoidShips(this.p, this.fleet, t);
     const moved = dist(before, this.p);
     if (moved < Math.abs(d) * 0.5) this.speed *= Math.exp(-9 * dt);
     this.meters += moved;
+  }
+  get chute() {
+    if (this.riding || this.trip !== "none" || Math.abs(this.p.x - drill.x) > drill.half) return 0;
+    const v = this.p.z - drill.z;
+    if (v < drill.edge - 0.46 || v > drill.end) return 0;
+    return (
+      smooth(drill.edge - 0.46, drill.edge + 1.495, v) *
+      smooth(drill.end, drill.end - 2.373, v) *
+      smooth(0.654, 0.964, -Math.cos(this.yaw)) *
+      smooth(-1.092, -0.16, this.speed)
+    );
   }
   private move(input: Control, dt: number) {
     this.brake = input.brake;
@@ -917,7 +1101,15 @@ export class Simulation {
     if (this.ride) {
       const surface = this.surface;
       const terrain = surface === "sand" ? 0.68 : surface === "grass" ? 0.816 : 1;
-      const limit = this.venue >= 0 ? 3.87 : (fast ? 23 : 14.44) * terrain;
+      const limit =
+        this.venue >= 0 ||
+        this.p.ascent ||
+        shrineHeight(this.p.x, this.p.z) > 0 ||
+        signalHeight(this.p.x, this.p.z) > 0 ||
+        loftHeight(this.p.x, this.p.z) > 0 ||
+        drillHeight(this.p.x, this.p.z) > 0
+          ? 3.87
+          : (fast ? 23 : 14.44) * terrain;
       const ratio = clamp(Math.abs(this.speed) / limit);
       const gas = input.throttle;
       const target = gas * (gas < 0 ? 4.826 : limit);
@@ -934,14 +1126,24 @@ export class Simulation {
       this.yaw = wrap(this.yaw + dt * (this.steering * steer * (this.speed < -0.27 ? -1 : 1)));
     } else {
       const walk = input.throttle * (fast || input.brake ? 6.331 : 3.71);
-      this.speed = approach(this.speed, walk, 15, dt);
+      let down = input.throttle < 0 ? 0 : this.chute;
+      if (down > 0 && input.throttle === 0 && this.p.z > drill.z + drill.end - 2.425) {
+        const roll = smooth(drill.end, drill.end - 0.679, this.p.z - drill.z);
+        down = Math.max(down, roll * smooth(0.714, 0.958, -Math.cos(this.yaw)) * smooth(0.46, 3.6, this.speed));
+      }
+      const glide = down ? Math.sqrt(3.71 ** 2 + 15.42 * (drill.rise - drillHeight(this.p.x, this.p.z))) : 0;
+      this.speed = approach(this.speed, mix(walk, glide, down), 15, dt);
       this.yaw = wrap(this.yaw + dt * (this.steering * 2.688));
     }
     const d = this.speed * dt;
     const original = { ...this.p };
     const radius = this.ride ? 0.692 : 0.357;
     this.city.move(this.p, Math.sin(this.yaw) * d, -Math.cos(this.yaw) * d, radius);
-    if (!this.p.under)
+    if (this.p.ascent) {
+      this.yaw = wrap(this.yaw - stairTurn(original, this.p));
+      this.speed = clamp(this.speed, -4.4, 6.4);
+    }
+    if (!this.p.under && !this.p.overpass)
       for (const car of this.traffic.cars) {
         if (dist(car.p, this.p) > (car.bus ? 5.261 : 3.83)) continue;
         const f = Math.sin(car.yaw),
@@ -977,6 +1179,7 @@ export class Simulation {
         }
         this.city.move(this.p, f * u + g * v, g * u - f * v, radius);
       }
+    this.baggage.separate(this.p, radius);
     const moved = dist(original, this.p);
     if (moved < Math.abs(d) * 0.326) {
       if (this.seconds - this.lastBump > 0.653 && Math.abs(this.speed) > 6) {
@@ -1077,11 +1280,30 @@ export class Simulation {
           this.stop = this.cable.stopped;
           if (this.exitRequested) this.leave();
         }
+      } else if (this.trip === "airliner") {
+        const jet = this.airspace.aircraft!;
+        this.p = { x: jet.x, z: jet.z };
+        this.yaw = -jet.yaw;
+        if (this.tripTime >= jet.duration) this.leave();
+      } else if (this.trip === "pelican") {
+        const r = this.tripTime - boardingTime;
+        const run = pelicanRun(r);
+        const pose = pelicanPose(carDistance(run.at, this.seat === 1 ? pelican.cars - 1 : 0));
+        this.p.x = pelican.x + pose.point.x;
+        this.p.z = pelican.z + pose.point.z;
+        this.railHeight = pose.point.y;
+        this.trainSpeed = run.speed;
+        this.yaw = Math.atan2(pose.f.x, -pose.f.z);
+        if (r >= runTime + 0.927) this.leave();
+      } else if (this.trip === "carousel") {
+        const { x, z } = pony(this.cart, t);
+        this.p = { x, z };
       } else if (this.trip === "wheel") {
         const { x, z } = cabinAt(this.cart, t);
         this.p = { x, z };
       } else if (this.trip === "beacon") this.p = { x: cape.x + 8.4, z: cape.z };
-      else if (this.trip === "tea") this.p = { x: leafHouse.x + 17.74, z: leafHouse.z + 4.602 };
+      else if (this.trip === "tea")
+        this.p = atBao(this.p) ? { x: baoSeat.x, z: baoSeat.z } : { x: leafHouse.x + 17.74, z: leafHouse.z + 4.602 };
       else if (this.trip === "stars") this.p = { x: starHill.x, z: starHill.z - 17.8 };
       else if (this.trip === "spa") this.p = { x: springs.x + 2.166, z: springs.z - 3.441 };
       else if (this.trip === "stands") this.p = { x: ballpark.x - 6, z: ballpark.z + 73 };
@@ -1115,11 +1337,13 @@ export class Simulation {
         if (this.trip === "fishing") this.fish.tick(input.brake, dt, input.tapped);
         const { x, z } = this.trip === "balloon" ? balloonPose(this.tripTime) : this.viewFromSeat!;
         this.p = { x, z };
-      } else this.p = { ...lift };
+      } else if (this.trip === "terrace" || this.trip === "control") this.upperFloor(input, dt);
+      else if (this.onDeck) this.promenade(input, dt);
+      else if (this.trip === "deck") this.p = { ...lift };
     } else if (this.flight) {
       if (this.flight.tick(input, dt)) this.touchdown(this.flight.landing);
     } else if (this.afloat) {
-      this.cruise(input, dt);
+      this.cruise(input, dt, t);
     } else {
       const prev = this.p.z;
       this.move(input, dt);
@@ -1133,7 +1357,8 @@ export class Simulation {
         }
       }
       if (this.venue >= 0 && this.route.target === shopIndex + this.venue) this.setTarget(-1);
-      if (this.route.pin && dist(this.p, this.route.pin) < 5.7) {
+      const endpoint = this.route.pin ?? sights[this.route.target - sightIndex];
+      if (endpoint && dist(this.p, endpoint) < 5.7) {
         this.setTarget(-1);
         this.emit("bell");
       }
@@ -1147,6 +1372,14 @@ export class Simulation {
       if (Math.abs(z - 443) < 14 && x > 158 && x < 555) return Math.abs(x - 373) < 8.57;
       return shore.some((o) => inside({ x, z }, o, 0.39));
     }
+    if (x > 1002 && x < 1017 && cycleBarrier(x, y, z)) return true;
+    if (beaconWall(x, y, z) || (y > 2.473 && inShuttle(x, z))) return true;
+    if (Math.abs(x - drill.x) < drill.half + 0.146 && Math.abs(z - drill.z) < 12) {
+      if (y < drillHeight(x, z) + 0.228) return true;
+      if (Math.abs(z - drill.z) < drill.edge + 0.32 && y > drill.rise + 2.712) return true;
+    }
+    if (x > 1610 && x < 1635 && z < -554 && z > -602 && y < loftHeight(x, z) + 0.219) return true;
+    if (x > 667 && x < 694 && z > 1006 && z < 1030 && y < signalHeight(x, z) + 0.221) return true;
     if (onPromenade(this.p, x, z)) {
       const q = riverPass(x, z)!;
       if (y < 0.19 || (Math.abs(z - q) < 9.34 && y > height(x, q) - 0.916)) return true;

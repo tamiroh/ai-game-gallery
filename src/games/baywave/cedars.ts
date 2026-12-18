@@ -146,6 +146,13 @@ export class Grove {
     transform.setPosition(x, y - 0.039, z);
     if (!this.cells.has(id)) this.cells.set(id, { id: kind, objects: [] });
     this.cells.get(id)!.objects.push(transform);
+    if (kind < 6)
+      this.s.city.canopies.push({
+        x,
+        z,
+        radius: h * width * (kind < 2 ? 0.173 : 0.248),
+        hue: kind < 2 ? 1 : kind < 3 ? 0 : 5,
+      });
     if (solid) {
       const w = kind < 6 ? h * (kind < 2 ? 0.039 : 0.062) : kind < 9 ? h * width * 0.846 : h * width * 0.571;
       this.s.city.solid(x, z, w, w, h * 1.13 + 0.419, y - 0.43);

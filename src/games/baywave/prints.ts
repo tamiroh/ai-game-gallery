@@ -1,3 +1,4 @@
+import { dishes } from "./summer-menu";
 import { lettering } from "./signs";
 import * as T from "three";
 import { dice, TAU } from "./map";
@@ -92,10 +93,7 @@ const island = [
   ["BREAKERS", "HIBIKI  •  BASEBALL", "#126880", "#fff2bf"],
   ["GATE A", "FIELD   •   ENTRANCE", "#b3363c", "#ffdc90"],
   ["LANTERN", "SUMMER FESTIVAL", "#ae344f", "#fff2bb"],
-  ["KON", "GRILLED  CORN", "#e79d41", "#32224b"],
-  ["MELON", "SHAVED  ICE", "#278cbc", "#fff3cb"],
-  ["KINGYO", "SCOOP  A  FISH", "#ab3448", "#ffe1ba"],
-  ["TAKO", "TAKOYAKI", "#bb382b", "#ffcc77"],
+  ...dishes.slice(0, 4),
   ["SKY BLOOM", "FIREWORKS   •   AFTER DARK", "#2a245b", "#ffb788"],
   ["BAY 03", "WAREHOUSE", "#395573", "#f4ede0"],
   ["DOCK 4", "KEEP  CLEAR", "#e9a43a", "#332e3f"],
@@ -199,6 +197,27 @@ export function atlas() {
       for (const x of [59, 453]) disc(x, 49, 11, "#9a9e94");
       type("HIBIKI   " + (dark ? "502" : number % 3 === 0 ? "580" : "300"), 256, 63, 49, ink, 328);
       type(plates[number], 256, 170, 132, ink, 419);
+    } else if (i >= 145 && i <= 148) {
+      for (const j of [0, 1]) {
+        const id = i - 145 + 4 * j;
+        const [name, sub, bg, fg] = dishes[id];
+        const y = j * 128;
+        r(0, y, 512, 128, bg);
+        r(11, y + 9, 490, 4, fg);
+        r(11, y + 115, 490, 4, fg);
+        for (const side of [-1, 1]) {
+          const x = 256 + 217 * side;
+          for (const dy of [0, 27, -27]) {
+            const m = dy === 0 ? 15 : 6;
+            disc(x, y + 64 + dy, m, fg);
+            disc(x, y + 64 + dy, m * 0.53, bg);
+          }
+          for (let n = 0; n < 3; n++)
+            bar(x - side * 26, y + 90 + n * 6, x - side * 89, y + 90 + n * 6, n === 0 ? 3 : 1.5, fg);
+        }
+        type(name, 256, y + 49, 67, fg, 370, id % 2 ? "italic 900 " : "900 ");
+        type(sub, 256, y + 96, 24, fg, 240);
+      }
     } else if (i >= 128) {
       const n = i - 128,
         [title, sub, bg, fg] = island[n];
@@ -227,7 +246,7 @@ export function atlas() {
         }
       }
       type(title, 256, 105, 103, fg, 455, n === 1 || n === 13 ? "900 " : "italic 900 ");
-      type(sub, 256, 188, 34, n === 5 || n === 17 || n === 23 ? fg : "#fff9e3", 439);
+      type(sub, 256, 188, 34, n === 5 || n === 23 ? fg : "#fff9e3", 439);
     } else if (i >= 120) {
       const variant = i - 120;
       const bright = pick(rng, ["#fdc84f", "#ffe9c1", "#ffc28d"]);
@@ -348,7 +367,36 @@ export function atlas() {
       r(0, 0, 512, 256, bg);
       if (i === 0 || i === 1) {
         r(0, 0, 512, 256, i ? "#f0f2e1" : "#da3347");
-        displays(20, 13, 470, 203, 3);
+        const drinks = i
+          ? ["#0387e4", "#ffa112", "#5eb333", "#e64a56", "#179aa3", "#f291ad"]
+          : ["#72341e", "#ce3332", "#218f76", "#9b6227", "#191c53", "#ee7916"];
+        r(16, 11, 480, 210, "#273657");
+        for (let row = 0; row < 3; row++) {
+          const y = row * 69 + 16;
+          r(21, y, 470, 46, i ? "#cee3e9" : "#f8cf9e");
+          r(21, y + 37, 470, 10, "#626b78");
+          r(21, y + 46, 470, 4, "#e7dfbd");
+          r(21, y + 50, 470, 17, "#1b2942");
+          for (let j = 0; j < 10; j++) {
+            const shade = drinks[(Math.floor(j * 0.75) + row * 2) % 6];
+            const x = 44 + 47 * j;
+            const bottle = (j + row * 3 + i) % 5 < 2;
+            const w = bottle ? 25 : 29;
+            const yy = y + (bottle ? 13 : 7);
+            r(x - w / 2, yy, w, y + 45 - yy, shade);
+            if (bottle) {
+              disc(x, yy, w / 2 - 1, shade);
+              r(x - 6, y + 1, 12, 6, "#f9ffff");
+            } else r(x - w / 2, yy - 2, w, 3, "#fffffa");
+            r(x - w / 2 + 3, yy + 2, 3, y + 40 - yy, "#ffffff77");
+            r(x + w / 2 - 6, yy, 6, y + 45 - yy, "#19183e50");
+            r(x - w / 2, y + 42, w, 3, "#faf5d5");
+            disc(x, y + 26, 7, "#ffecad");
+            bar(x - 7, y + 30, x + 8, y + 22, 3, shade);
+            r(x - 15, y + 53, 30, 10, i || row === 0 ? "#6cc8ff" : "#ff7446");
+            r(x - 10, y + 55, 20, 5, "#fbffff");
+          }
+        }
         r(0, 224, 512, 26, "#242543");
         type("COLD   •   HIBIKI DRINKS   •   HOT", 256, 238, 21, "#f6f8dc");
       } else if (i === 2) {

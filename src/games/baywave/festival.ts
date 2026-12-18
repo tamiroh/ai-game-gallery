@@ -1,66 +1,44 @@
-import { Fx, Kit, pick, tone, type V } from "./kit";
-import { bandstand, dice, festival, TAU, wharf, type Point } from "./map";
+import { tanabata } from "./tanabata";
+import { goldfish } from "./goldfish";
+import { festivalStalls } from "./yatai";
+import { foodRows } from "./summer-menu";
+import { Fx, Kit, type V } from "./kit";
+import { bandstand, dice, TAU, wharf, type Point } from "./map";
+import { riverLights } from "./river-lights";
+import { lotusGarden } from "./lotus-garden";
+import { cherryPark, teaShelter } from "./cherry-park";
+import { festivalWays } from "./festival-ways";
+import { yagura } from "./yagura";
 import { bonDance } from "./dance";
-import { person } from "./life";
+import { hanabiPier } from "./hanabi-pier";
 import { bench, cream, foliage, iron, lantern, shrub, vending, wood, type Scenery } from "./scenery";
 import { skyshow } from "./skyshow";
 
-const deck = 0xbd815b,
-  vermilion = 0xcd3225,
+const vermilion = 0xcd3225,
   sail = 0xffffdb,
   gold = 0xffa332,
   night = 0x272945;
 const paper = [0xff4a18, 0xffbb4c, 0xff4826, 0xffbe6d, 0xff6e93, 0xffcf72];
 
-function pier(s: Scenery) {
-  const { x, z, w, d } = festival,
-    k = s.kit;
-  k.flat(x, 0.018, z, w, d, deck, Fx.deck);
-  for (let i = 0; i <= 25; i++) {
-    const px = x + w * (i / 25 - 0.5);
-    k.flat(px, 0.021, z, 0.24, d, 0x855349, Fx.deck);
-    k.flat(px + 0.214, 0.021, z, 0.062, d, 0xffd592);
-    if (i > 0 && i < 25 && Math.abs(px - wharf.x) > 27 && Math.abs(px - 249) > 9) {
-      k.post(px, 0.017, 1446.29, 0.119, 4.52, night);
-      k.post(px, 0.017, 1446.29, 0.214, 0.738, vermilion);
-      k.post(px, 4.397, 1446.29, 0.427, 0.741, paper[i % 6], Fx.lamp, 9, 0.356);
-      k.post(px, 5.11, 1446.29, 0.413, 0.143, iron);
-      s.city.solid(px, 1446.29, 0.268, 0.268, 4.874);
-      s.view.lamps.lamp(px, 1445.62, 11.4, paper[i % 6], 1.198);
-      s.detail(px, 1446, 141, (k) => {
-        for (const side of [-1, 1]) {
-          bench(k, px + side * 2.419, 0.031, 1442.69);
-          k.local(px + side * 4.731, 0.031, 1446.79, Math.PI + side * 0.153, () =>
-            person(k, i * 4421 + side * 1321, "stand"),
-          );
-        }
-      });
-    }
-  }
-  for (const offset of [-21.711, 21.711]) {
-    k.flat(x, 0.023, z + offset, w, 0.468, 0x983e33);
-    k.flat(x, 0.023, z + offset + 0.384, w, 0.094, sail);
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const px = wharf.x + (i * 2.12 + 7.111) * side;
-      k.local(px, 0.024, 1447.15 - (i % 2) * 0.48, Math.PI + side * 0.136, () =>
-        person(k, 832 * side + i * 926, "stand"),
-      );
-    }
-  }
-  s.flush(762);
-}
 export function summerFestival(s: Scenery) {
-  pier(s);
+  hanabiPier(s);
   foodStreet(s);
+  tanabata(s);
   garden(s);
-  pond(s);
+  festivalWays(s);
+  cherryPark(s);
+  const pond = lotusGarden(s);
   stage(s);
+  yagura(s);
   const dancers = bonDance(s);
+  const floating = riverLights(s);
+  const fish = goldfish(s);
   const fireworks = skyshow(s);
   return (time: number, p: Point) => {
     dancers(time, p);
+    floating(time);
+    fish(time);
+    pond(time);
     fireworks(time, p);
   };
 }
@@ -76,7 +54,7 @@ function stringLights(k: Kit, a: V, b: V, dip: number, count: number, tint = 0) 
     const [x, y, z] = at((i + 0.5) / count);
     const c = paper[(i + tint) % paper.length];
     const r = tint === 0 ? 0.343 : 0.257;
-    k.post(x, y - r * 2.636, z, r, r * 2.36, c, Fx.lamp, 8);
+    k.post(x, y - r * 2.636, z, r, r * 2.36, c, Fx.ricePaper, 8);
     for (const dy of [-2.761, -0.346]) k.post(x, y + dy * r, z, r * 0.611, r * 0.35, night, Fx.paint, 6);
   }
 }
@@ -108,101 +86,6 @@ function gate(s: Scenery, z: number, show = false) {
   });
   s.view.lamps.lamp(x, z, 14.7, 0xffca78, 1.659);
 }
-function counter(k: Kit, t: number, rng: () => number) {
-  if (t === 2) {
-    k.box(0, 1.088, 0.798, 4.048, 0.263, 0.974, 0xd55034);
-    k.flat(0, 1.227, 0.804, 3.843, 0.829, 0x58bfcd);
-    for (let j = 0; j < 13; j++) {
-      k.local((j - 6) * 0.291, 1.245, 0.836 + (rng() - 0.5) * 0.54, rng() * TAU, () => {
-        const c = pick(rng, [0xf15b32, 0xf6a847, 0xfff4c4]);
-        k.oval(0, 0, 0, 0.089, 0.082, 0.17, c, Fx.paint, 7, 5);
-        k.oval(0, -0.016, 0.088, 0.121, 0.057, 0.094, c, Fx.paint, 6, 4);
-        k.oval(0, 0.026, -0.053, 0.057, 0.048, 0.059, 0xe24721, Fx.paint, 6, 4);
-      });
-    }
-    for (const side of [-1, 1]) {
-      k.rod([side * 2, 1.173, 0.516], [side * 1.83, 1.584, 0.629], 0.026, sail);
-      k.oval(side * 1.788, 1.657, 0.653, 0.209, 0.217, 0.059, 0xfadb75, Fx.paint, 8, 5, 0.227);
-    }
-  } else {
-    for (let i = 0; i < 5; i++) {
-      const x = (i - 2) * 0.785;
-      if (t === 0) {
-        k.box(x, 1.117, 0.797, 0.73, 0.114, 0.714, iron);
-        for (let j = -1; j <= 1; j++) {
-          k.rod([x + j * 0.203, 1.24, 0.52], [x + j * 0.203, 1.24, 1.13], 0.017, cream);
-          k.rod([x + j * 0.203, 1.241, 0.602], [x + j * 0.203, 1.241, 0.986], 0.074, gold, Fx.paint, 8);
-          for (let n = 0; n < 6; n++)
-            k.rod(
-              [x + j * 0.203, 1.241, 0.621 + 0.058 * n],
-              [x + j * 0.203, 1.241, 0.661 + 0.058 * n],
-              0.076,
-              0xffce39,
-              Fx.paint,
-              7,
-            );
-        }
-      } else if (t === 1) {
-        k.post(x, 1.064, 0.899, 0.119, 0.217, sail, Fx.paint, 10, 0.188);
-        k.post(x, 1.129, 0.899, 0.166, 0.063, 0x268abc);
-        k.oval(x, 1.338, 0.899, 0.391, 0.278, 0.386, pick(rng, [0x66deb7, 0xf0647e, 0x79cede, 0xffc44f]));
-        k.rod([x, 1.27, 0.898], [x + 0.218, 1.582, 0.779], 0.023, sail);
-      } else {
-        k.box(x, 1.097, 0.836, 0.694, 0.104, 0.581, 0x242532);
-        for (let j = 0; j < 9; j++) {
-          const u = x + ((j % 3) - 1) * 0.203,
-            v = 0.816 + (Math.floor(j / 3) - 1) * 0.173;
-          k.oval(u, 1.171, v, 0.162, 0.125, 0.157, 0xd48134, Fx.paint, 6, 4);
-          k.box(u, 1.229, v, 0.087, 0.017, 0.063, pick(rng, [0xfbe6a7, 0x8f3a1f, 0x6c904e]));
-        }
-      }
-    }
-  }
-}
-function yatai(s: Scenery, x: number, z: number, angle: number, seed: number) {
-  const k = s.kit,
-    t = seed % 4;
-  const color = [0xd5662b, 0x16688e, 0x981e4b, 0xc43329][t];
-  const sign = Fx.island + 17 + t;
-  k.local(x, 0, z, angle, () => {
-    k.box(0, 1.173, -1.048, 4.951, 2.263, 0.178, tone(color, 0.61), Fx.deck);
-    k.box(0, 0.541, 0.83, 4.932, 1.064, 0.951, color, Fx.deck);
-    k.box(0, 1.024, 0.808, 5.101, 0.098, 1.111, cream);
-    k.box(0, 0.167, 1.319, 4.993, 0.073, 0.037, gold);
-    k.front(0, 0.607, 1.326, 2.613, 0.704, sail, sign);
-    for (const side of [-1, 1]) {
-      for (const dz of [-0.959, 1.152]) k.post(side * 2.411, 0, dz, 0.073, 2.781, wood);
-      k.box(0, 2.881, side * 0.812, 5.893, 0.149, 1.944, color, Fx.paint, side * 0.354);
-      k.box(0, 2.776, side, 0.397, 0.286, 1.841, cream, Fx.paint, side * 0.354);
-      lantern(k, side * 2.398, 2.236, 1.697, 0xff7b24, 0.317);
-    }
-    k.box(0, 2.493, 1.26, 4.394, 0.117, 0.109, 0xffd395, Fx.neon);
-    for (let i = 0; i < 11; i++) {
-      k.box((i - 5) * 0.498, 2.304, 1.655, 0.457, 0.478, 0.068, i === 1 || i === 9 ? cream : color);
-    }
-    k.box(0, 2.917, 1.836, 4.196, 1.113, 0.107, night);
-    k.front(0, 2.917, 1.903, 4.084, 1.038, sail, sign);
-  });
-  const side = Math.abs(Math.sin(angle)) > 0.5;
-  s.city.solid(x, z, side ? 2.631 : 5.072, side ? 5.072 : 2.631, 3.422);
-  s.view.lamps.lamp(x + 2.22 * Math.sin(angle), z + 2.22 * Math.cos(angle), 9.213, 0xffb371, 1.087);
-  s.detail(x, z, 69, (k) => {
-    const rng = dice(8214311 * seed);
-    k.local(x, 0.018, z, angle, () => {
-      k.local((rng() - 0.5) * 2.6, 0.023, -0.277, Math.PI, () => person(k, 42671 * seed, "serve"));
-      counter(k, t, rng);
-      const n = (seed % 3) + 1;
-      for (let i = 0; i < n; i++) {
-        const px = (i - (n - 1) * 0.5) * 1.081 + rng() * 0.38 - 0.19;
-        k.local(px, 0.011, 1.943 + rng() * 0.797, -px * 0.371, () => person(k, 42591 * seed + i * 73451, "stand"));
-      }
-      for (let j = 0; j < 6; j++) {
-        k.box((j - 2.5) * 0.654, 1.536, -0.893, 0.483, 0.713, 0.123, cream);
-        k.front((j - 2.5) * 0.654, 1.558, -0.825, 0.352, 0.271, sail, sign);
-      }
-    });
-  });
-}
 function foodStreet(s: Scenery) {
   const k = s.kit,
     x = wharf.x;
@@ -213,20 +96,11 @@ function foodStreet(s: Scenery) {
   for (const side of [-1, 1]) {
     k.flat(x + side * 6.518, 0.042, 1343, 0.297, 110, sail);
     k.flat(x + side * 6.845, 0.042, 1343, 0.37, 110, 0xce5136);
-    for (let i = 0; i < 8; i++) {
-      const z = 1300 + i * 9.265 + (i >= 4 ? 25.237 : 0);
-      yatai(s, x + side * 9.367, z, (-side * Math.PI) / 2, 4 + i * 3 + side);
-    }
-    for (let i = 0; i < 6; i++) {
-      const px = x + side * (36.15 + i * 12.845);
-      yatai(s, px, 1412.139, 0, 68 + i * 5 + side);
-      if (i % 2 === 1) yatai(s, px, 1432.776, Math.PI, 821 + i * 5 + side);
-    }
   }
   s.flush(405);
-  for (let i = 0; i < 12; i++) {
-    const z = 1298.5 + i * 8.891;
-    if (i === 5 || i === 6) continue;
+  festivalStalls(s);
+  const wires = foodRows.map((z) => z + (z < 1330 ? 2.276 : -2.276));
+  for (const [i, z] of wires.entries()) {
     for (const side of [-1, 1]) {
       k.post(x + side * 6.997, 0, z, 0.078, 6.2, night);
       k.post(x + side * 6.997, 0, z, 0.143, 1.31, vermilion);
@@ -289,8 +163,8 @@ function stage(s: Scenery) {
     k.post(0, 10.944, 0, 0.184, 5.462, wood);
     lantern(k, 0, 14.011, 0, 0xff702b, 1.531);
     k.oval(0, 16.481, 0, 0.753, 0.833, 0.753, gold, Fx.lamp);
-    for (let i = 0; i < 10; i++) {
-      const a = ((i + 0.5) * TAU) / 10;
+    for (let i = 0; i < 12; i++) {
+      const a = ((i + 0.5) * TAU) / 12;
       const dx = 23.413 * Math.sin(a),
         dz = 23.413 * Math.cos(a);
       k.post(dx, 0, dz, 0.126, 6.654, wood);
@@ -325,6 +199,7 @@ function rest(s: Scenery, x: number, z: number, a: number) {
     k.box(0, 3.622, 0, 8.01, 0.119, 0.541, 0xffb743, Fx.lamp);
   });
   s.view.lamps.lamp(x, z, 13.17, 0xffac58, 1.181);
+  teaShelter(s, x, z, a);
 }
 function garden(s: Scenery) {
   const k = s.kit,
@@ -334,8 +209,6 @@ function garden(s: Scenery) {
     [212.5, 143, 213],
   ]) {
     k.flat(x, 0.003, 1343, w, 109.749, 0x65854e, Fx.grass);
-    for (const z of [1304, 1349, 1388]) k.flat(x, 0.012, z, w, z === 1349 ? 9.192 : 5.79, 0xba9671, Fx.tile);
-    for (const dx of [-52, 0, 52]) k.flat(axis + dx, 0.018, 1343, dx === 0 ? 6.881 : 4.891, 110, 0xba9671, Fx.tile);
     for (let i = 0; i < 2; i++) {
       const z = i ? 1380 : 1315;
       rest(s, axis - 26, z, i ? Math.PI : 0);
@@ -350,7 +223,9 @@ function garden(s: Scenery) {
         if (axis === 59 ? Math.hypot(px - axis, pz - 1349) < 29.3 : Math.hypot((px - axis) / 1.35, pz - 1349) < 25.433)
           continue;
         const size = r() * 5.4 + 4.891;
-        foliage(k, px, 0.008, pz, size, Math.floor(r() * 98761), i % 3 === 0 || z === 1294);
+        const cherry = i % 3 === 0 || z === 1294;
+        foliage(k, px, 0.008, pz, size, Math.floor(r() * 98761), cherry);
+        s.city.canopies.push({ x: px, z: pz, radius: size * 0.267, hue: cherry ? 4 : 2 });
         s.city.solid(px, pz, size * 0.074, size * 0.074, size * 0.793);
         for (let j = 0; j < 2; j++) {
           const v = r() + 0.581;
@@ -359,13 +234,14 @@ function garden(s: Scenery) {
       }
     for (const dx of [-49.2, -36.371, 36.371, 49.2]) {
       for (const z of [1308.152, 1343.697, 1354.316, 1384.21]) {
-        const px = axis + dx;
+        const px = axis + dx + (axis === 59 && Math.abs(dx) === 36.371 && z === 1354.316 ? 4.117 : 0);
         k.post(px, 0, z, 0.232, 0.258, iron, Fx.stone, 6);
         k.post(px, 0.256, z, 0.128, 1.109, 0x918789, Fx.stone, 6);
         k.post(px, 1.291, z, 0.391, 0.148, iron, Fx.stone, 6);
         k.post(px, 1.436, z, 0.292, 0.512, 0xffb547, Fx.lamp, 6);
         k.post(px, 1.947, z, 0.531, 0.317, night, Fx.paint, 6, 0.112);
         k.oval(px, 2.296, z, 0.219, 0.261, 0.219, wood);
+        s.city.solid(px, z, 0.621, 0.621, 2.413);
         s.view.lamps.lamp(px, z, 10.5, 0xffa75b, 0.869);
       }
     }
@@ -378,89 +254,4 @@ function garden(s: Scenery) {
     s.city.solid(x + 0.661 * dx, 1342.361, 2.694, 0.873, 2.065);
   }
   s.flush(145);
-}
-function pond(s: Scenery) {
-  const k = s.kit,
-    x = 213,
-    z = 1349,
-    rng = dice(651);
-  const p = (a: number, j: number, y: number): V => [Math.cos(a) * (26 + j), y, Math.sin(a) * (18 + j)];
-  k.local(x, 0, z, 0, () => {
-    for (let i = 0; i < 72; i++) {
-      const a = (TAU * i) / 72,
-        b = (TAU * (i + 1)) / 72;
-      k.quad(p(a, 0, 0.064), p(b, 0, 0.064), p(b, 6, 0.064), p(a, 6, 0.064), 0xbaa08e, Fx.tile);
-      k.quad(p(a, 0, 0.441), p(a, 0, 0.017), p(b, 0, 0.017), p(b, 0, 0.441), 0x7b6670, Fx.stone);
-      k.tri([0, 0.389, 0], p(b, 0, 0.389), p(a, 0, 0.389), 0x318e9a, Fx.glass);
-      const [u, , v] = p(a, 0, 0);
-      k.oval(
-        u,
-        0.357,
-        v,
-        2.871,
-        0.916,
-        1.014,
-        pick(rng, [0x8b7c79, 0x999295, 0x6b7683]),
-        Fx.stone,
-        8,
-        5,
-        0,
-        Math.atan2(26 * Math.sin(a), -18 * Math.cos(a)) - Math.PI * 0.5,
-        0,
-        0.613,
-      );
-      if (i % 6 === 1) {
-        const [dx, , dz] = p(a, 2.172, 0);
-        bench(k, dx, 0.061, dz, Math.atan2(-dx, -dz));
-        s.city.solid(x + dx, z + dz, 1.71, 1.349, 1.218);
-        s.view.lamps.lamp(x + u, z + v, 14.632, 0xff9856, 0.969);
-        k.post(u, 0.566, v, 0.089, 2.77, iron);
-        lantern(k, u, 3.286, v, 0xff7f27, 0.387);
-      }
-      if (i % 3 !== 1) continue;
-      const [cx, , cz] = p(a, -2.971 - 3.711 * rng(), 0);
-      for (let j = -2; j <= 2; j++) {
-        const dx = cx + j * 0.583,
-          dz = cz + rng();
-        k.post(dx, 0.419 + j * 0.004, dz, 0.53, 0.027, 0x638c52, Fx.paint, 8);
-        if (j === 1) {
-          for (let petal = 0; petal < 6; petal++) {
-            const angle = (TAU * petal) / 6;
-            k.oval(
-              dx + 0.086 * Math.cos(angle),
-              0.562,
-              dz + 0.086 * Math.sin(angle),
-              0.128,
-              0.297,
-              0.131,
-              0xff87a3,
-              Fx.paint,
-              6,
-              4,
-              0.438,
-              Math.PI / 2 - angle,
-            );
-          }
-          k.oval(dx, 0.632, dz, 0.179, 0.152, 0.177, gold, Fx.lamp, 6, 5);
-        }
-      }
-    }
-    k.oval(0, 0.341, 0, 12.721, 1.927, 8.724, 0x7f9a4d, Fx.grass, 20, 6);
-    for (let i = 0; i < 4; i++) {
-      const side = i % 2 ? 1 : -1;
-      foliage(k, (2 + i * 0.53) * side, 0.597, i - 1.5, 9.7 - i * 0.661, 847221 + i * 8463, true);
-    }
-    for (const side of [-1, 1]) {
-      k.post(side * 8, 0, 0, 0.424, 6.776, vermilion);
-      k.box(side * 8, 4.892, 0, 1.438, 1.744, 1.342, 0xff7844, Fx.lamp);
-      k.post(side * 8, 5.683, 0, 1.743, 1.231, night, Fx.roof, 4, 0.271);
-    }
-    stringLights(k, [-8, 6.877, 0], [8, 6.877, 0], 2.249, 15, 1);
-  });
-  s.view.lamps.lamp(x, z, 28.7, 0xffad9b, 1.139);
-  for (let j = -9; j <= 9; j++) {
-    const w = 2 * Math.sqrt(1 - (j / 9.12) ** 2) * 26.43;
-    s.city.solid(x, z + j * 2, w, 2.143, 0.697);
-  }
-  s.flush(469);
 }

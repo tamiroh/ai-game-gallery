@@ -1,7 +1,9 @@
 import * as T from "three";
 import { person } from "./life";
 import { Fx, Kit, type V } from "./kit";
-import { TAU, ballpark, dice, smooth, clamp, mix, type Point } from "./map";
+import { TAU, ballpark, dice, type Point } from "./map";
+import { gamePitch } from "./ballplayers";
+import { chalk, cap, mitt } from "./baseball";
 import { bench, cream, iron, vending, type Scenery } from "./scenery";
 
 const blue = 0x20618b,
@@ -38,8 +40,8 @@ function grass(k: Kit) {
   });
   for (const side of [-1, 1]) {
     k.local(0, 0.047, home, (side * Math.PI) / 4, () => {
-      k.flat(0, 0.013, -46.332, 0.138, 94.2, white);
-      k.flat(side * 1.235, 0.013, -13.25, 0.089, 26.76, white);
+      k.flat(0, 0.031, -47.821, 0.124, 91.783, white);
+      if (side === -1) k.flat(0.981, 0.032, -19.936, 0.082, 13.251, white);
       k.post(0, 0, -93.621, 0.196, 23.1, 0xffcd33, Fx.lamp);
     });
     disk(side * 19.403, home - 19.403, 3.614, 0.073, clay);
@@ -50,13 +52,7 @@ function grass(k: Kit) {
   disk(0, home - 18.432, 3.096, 0.072, clay);
   k.box(0, 0.129, home - 38.806, 0.624, 0.123, 0.62, white, Fx.paint, 0, Math.PI / 4);
   k.box(0, 0.106, home - 18.43, 0.87, 0.066, 0.25, white);
-  k.box(0, 0.091, home, 0.527, 0.089, 0.53, white, Fx.paint, 0, Math.PI / 4);
-  for (const side of [-1, 1]) {
-    for (const d of [-1, 1]) {
-      k.flat(side * 1.063, 0.071, home + d * 1.322, 1.364, 0.058, white);
-      k.flat(side * 1.063 + d * 0.681, 0.071, home, 0.063, 2.68, white);
-    }
-  }
+  k.local(0, 0, home, 0, () => chalk(k, 0.081));
 }
 function terrace(s: Scenery, k: Kit, i: number) {
   const gate = i % 14 === 0;
@@ -228,100 +224,64 @@ export function audience(s: Scenery, data: number[], cx: number, cz: number, rad
     uniforms.pixel.value = s.view.renderer.domElement.height;
   };
 }
-function player(k: Kit, color: number, number: number, cap: boolean) {
+function fielder(k: Kit, number: number) {
   const skin = number % 3 ? 0xefac77 : 0xb47453;
-  k.oval(0, 1.118, 0, 0.567, 0.681, 0.437, color, Fx.paint, 10, 7, 0, 0, 0, 0.591);
-  k.post(0, 1.387, 0, 0.087, 0.126, skin);
-  k.oval(0, 1.634, -0.016, 0.454, 0.484, 0.43, skin, Fx.paint, 10, 8);
-  k.oval(0, 1.736, 0.026, 0.454, 0.362, 0.455, iron, Fx.paint, 11, 7);
-  k.oval(0, 1.807, 0, 0.489, 0.247, 0.484, color, Fx.paint, 10, 6, 0, 0, 0, 0.71);
-  k.oval(0, 1.779, -0.259, 0.434, 0.061, 0.349, color, Fx.paint, 9, 4);
-  k.box(0, 1.842, -0.241, 0.111, 0.093, 0.024, white);
-  k.box(0, 1.18, -0.202, 0.043, 0.497, 0.041, white);
-  k.post(0, 0.899, 0, 0.243, 0.066, iron);
+  k.oval(0, 1.094, 0, 0.544, 0.651, 0.395, blue, Fx.paint, 11, 8, -0.106, 0, 0, 0.591);
+  k.post(0, 1.326, -0.026, 0.089, 0.214, skin);
+  k.oval(0, 1.58, -0.093, 0.398, 0.412, 0.394, skin, Fx.paint, 11, 8);
+  k.oval(0, 1.629, -0.011, 0.419, 0.351, 0.311, iron, Fx.paint, 11, 7);
+  k.local(0, 1.731, -0.075, 0, () => cap(k, blue));
+  k.box(0, 1.142, -0.199, 0.029, 0.427, 0.031, white, Fx.paint, -0.111);
+  k.oval(0, 0.874, 0, 0.479, 0.079, 0.376, iron, Fx.rubber, 11, 6, 0, 0, 0, 0.633);
   for (const j of [-1, 1]) {
-    k.oval(0.089 * j, 1.637, -0.213, 0.043, 0.063, 0.035, iron, Fx.paint, 6, 4);
-    k.box(0.059 * j, 1.182, 0.215, 0.047, 0.248, 0.018, white);
-    const foot = j * (cap ? 0.2 : 0.145);
-    k.rod([0.134 * j, 0.907, 0], [foot, 0.246, 0.102 * j], 0.149, cream, Fx.paint, 7, 0.086);
-    k.post(foot, 0.121, 0.102 * j, 0.092, 0.251, color);
-    k.oval(foot, 0.107, 0.102 * j - 0.078, 0.184, 0.186, 0.358, iron, Fx.paint, 7, 4);
-    if (!cap) {
-      k.rod([0.223 * j, 1.36, 0], [0.327 * j, 0.996, -0.15], 0.103, color);
-      k.rod([0.327 * j, 0.996, -0.15], [0.216 * j, 1.111, -0.436], 0.066, skin);
-      k.oval(0.207 * j, 1.096, -0.431, 0.203, 0.257, 0.147, 0x954628, Fx.paint, 7, 4);
-    }
+    k.oval(0.085 * j, 1.579, -0.273, 0.039, 0.054, 0.027, iron, Fx.paint, 7, 4);
+    k.rod([0.112 * j, 1.538, -0.251], [0.078 * j, 1.54, -0.276], 0.009, navy);
+    k.box(0.059 * j, 1.124, 0.188, 0.046, 0.225, 0.018, white, Fx.paint, -0.111);
+    const foot = j * (0.185 + 0.076 * (number % 3));
+    k.rod([0.134 * j, 0.857, 0], [foot, 0.469, -0.111], 0.142, white, Fx.paint, 8, 0.113);
+    k.rod([foot, 0.494, -0.111], [foot, 0.159, 0.074], 0.104, blue, Fx.paint, 8, 0.076);
+    k.oval(foot, 0.497, -0.109, 0.228, 0.211, 0.231, white, Fx.paint, 9, 6);
+    k.oval(foot, 0.073, -0.012, 0.19, 0.179, 0.36, iron, Fx.paint, 9, 5);
+    k.oval(foot, 0.014, -0.011, 0.196, 0.056, 0.36, white, Fx.paint, 9, 5, 0, 0, 0, 0.522);
+    k.rod([0.223 * j, 1.29, 0], [0.336 * j, 0.955, -0.15], 0.105, blue);
+    k.rod([0.336 * j, 0.955, -0.15], [0.094 * j, 0.914, -0.425], 0.069, skin);
   }
-}
-function match(s: Scenery) {
-  const group = new T.Group();
-  group.position.set(cx, 0.081, cz);
-  s.view.scene.add(group);
-  const k = new Kit();
-  player(k, red, 5, true);
-  const hitter = s.view.mesh(k, group);
-  hitter.position.set(-0.937, 0, home);
-  k.rod([0, 0, 0], [0, 0.162, -0.898], 0.024, 0xc79254, Fx.paint, 8, 0.064);
-  k.rod([0, 0.162, -0.89], [0, 0.188, -1.06], 0.064, cream, Fx.paint, 8, 0.048);
-  const swing = s.view.mesh(k, group);
-  player(k, blue, 18, true);
-  const pitcher = s.view.mesh(k, group);
-  pitcher.position.set(0.086, 0, home - 18.43);
-  const arms = () => {
-    k.post(0, 0, 0, 0.096, 1, 0xe9a465, Fx.paint, 7, 0.061);
-    const part = s.view.mesh(k, group);
-    k.oval(0, 0, 0, 0.151, 0.167, 0.159, cream, Fx.paint, 7, 4);
-    const hand = s.view.mesh(k, group);
-    const v = new T.Vector3(),
-      up = new T.Vector3(0, 1, 0);
-    return (a: V, b: V) => {
-      part.position.set(...a);
-      hand.position.set(...b);
-      v.subVectors(hand.position, part.position);
-      part.scale.y = v.length();
-      part.quaternion.setFromUnitVectors(up, v.normalize());
-    };
-  };
-  const a = arms(),
-    b = arms(),
-    c = arms(),
-    d = arms();
-  k.oval(0, 0, 0, 0.173, 0.173, 0.173, 0xfff4df, Fx.lamp, 8, 6);
-  const ball = s.view.mesh(k, group);
-  return (time: number, p: Point) => {
-    group.visible = (p.x - cx) ** 2 + (p.z - cz) ** 2 < 158 ** 2;
-    if (!group.visible) return;
-    const v = time % 8;
-    const ready = smooth(0.116, 0.773, v) * smooth(1.271, 0.881, v);
-    const arm = smooth(0.713, 0.948, v) * smooth(1.352, 1.122, v);
-    const y = 1.133 + 0.753 * ready + 0.262 * arm,
-      z = home - 18.43;
-    pitcher.rotation.y = Math.PI + 0.581 * ready - 1.103 * arm;
-    const hand: V = [0.174 + 0.341 * ready, y, z + 0.274 + 0.323 * arm - 0.797 * ready];
-    c([0.314, 1.324, z], hand);
-    d([-0.114, 1.328, z], [-0.36, 1.19 + 0.33 * ready, z + 0.373]);
-    const follow = smooth(1.219, 1.687, v) * smooth(3.171, 1.937, v);
-    const contact = smooth(1.246, 1.592, v) * smooth(3.016, 2.037, v);
-    const angle = 0.388 - 3.589 * contact;
-    const chin = 0.643 * (1 - smooth(0.782, 1.418, v) * smooth(1.939, 1.44, v));
-    const grip: V = [-0.698 + 0.207 * Math.sin(-angle), 1.019 + 0.286 * chin, home + 0.216 * Math.cos(angle)];
-    hitter.rotation.y = -0.461 - 1.973 * follow;
-    swing.position.set(...grip);
-    swing.rotation.set(chin, angle, 0, "YXZ");
-    a([-0.909, 1.326, home - 0.216], grip);
-    b([-0.946, 1.328, home + 0.216], [grip[0] - 0.042, grip[1] + 0.084, grip[2]]);
-    ball.visible = v < 5.095;
-    if (v < 0.974) ball.position.set(...hand);
-    else if (v < 1.427) {
-      const u = clamp((v - 0.974) / 0.453);
-      ball.position.set(mix(0.432, 0, u), mix(2.013, 1.173, u) + 1.007 * u * (1 - u), mix(z + 0.117, home - 0.149, u));
-    } else {
-      const t = v - 1.427;
-      ball.position.set(13.376 * t, 1.173 + 20.038 * t - 4.905 * t * t, home - 0.149 - 31.18 * t);
-    }
-  };
+  k.local(-0.052, 0.944, -0.446, 0.178, () => mitt(k, number % 2 ? 0xa44623 : 0xc5813f));
 }
 
+function catcher(k: Kit) {
+  const skin = 0xeca16b;
+  k.oval(0, 0.653, 0, 0.542, 0.674, 0.408, blue, Fx.paint, 12, 7, -0.143, 0, 0, 0.674);
+  k.oval(0, 0.695, -0.115, 0.469, 0.517, 0.312, navy, Fx.rubber, 11, 7, -0.143, 0, 0, 0.577);
+  k.post(0, 0.902, -0.084, 0.099, 0.216, skin);
+  for (const d of [-1, 1]) {
+    k.rod([0.124 * d, 0.416, 0.038], [0.391 * d, 0.419, -0.259], 0.128, white, Fx.paint, 8, 0.103);
+    k.rod([0.378 * d, 0.408, -0.253], [0.309 * d, 0.126, 0.03], 0.091, blue, Fx.paint, 9, 0.079);
+    k.rod([0.386 * d, 0.432, -0.297], [0.317 * d, 0.094, -0.036], 0.104, navy, Fx.paint, 8, 0.071);
+    k.oval(0.39 * d, 0.421, -0.305, 0.217, 0.238, 0.183, iron, Fx.paint, 10, 6);
+    k.oval(0.31 * d, 0.071, -0.06, 0.194, 0.171, 0.363, iron, Fx.rubber, 9, 6);
+    k.rod([0.221 * d, 0.826, -0.034], [0.27 * d, 0.605, -0.292], 0.104, blue, Fx.paint, 9, 0.092);
+    k.rod([0.27 * d, 0.605, -0.292], [0.072 * d, 0.796, -0.515], 0.078, skin, Fx.paint, 9, 0.063);
+    k.rod([0.235 * d, 0.865, -0.103], [0.158 * d, 0.505, 0.135], 0.034, navy);
+    k.rod([0.1 * d, 0.489, 0.176], [-0.181 * d, 0.87, 0.158], 0.027, iron);
+  }
+  for (let j = 0; j < 4; j++) k.box(0, 0.583 + 0.076 * j, -0.266 - 0.007 * j, 0.313, 0.052, 0.029, blue, Fx.rubber);
+  k.local(-0.028, 0.806, -0.529, 0.14, () => mitt(k, 0xce7f3e));
+  k.oval(0, 1.142, -0.088, 0.456, 0.468, 0.414, blue, Fx.lacquer, 14, 9);
+  k.oval(0, 1.091, -0.195, 0.384, 0.356, 0.254, skin, Fx.paint, 11, 8);
+  k.oval(0, 1.244, -0.224, 0.435, 0.158, 0.273, navy, Fx.paint, 11, 6);
+  for (const d of [-1, 1]) {
+    k.oval(0.083 * d, 1.118, -0.311, 0.035, 0.049, 0.024, iron, Fx.paint, 6, 4);
+    k.rod([d * 0.137, 1.231, -0.342], [d * 0.111, 0.965, -0.353], 0.013, iron, Fx.chrome, 6);
+    k.rod([d * 0.207, 1.155, -0.16], [d * 0.136, 1.219, -0.328], 0.033, navy, Fx.rubber, 7);
+    k.oval(0.212 * d, 1.117, -0.131, 0.067, 0.169, 0.168, navy, Fx.rubber, 8, 5);
+  }
+  for (const y of [0.965, 1.021, 1.072, 1.179])
+    for (const d of [-1, 1]) {
+      k.rod([d * 0.196, y, -0.182], [d * 0.124, y, -0.344], 0.013, iron, Fx.chrome, 6);
+      k.rod([d * 0.124, y, -0.344], [0, y, -0.366], 0.012, ice, Fx.chrome, 6);
+    }
+}
 function score(k: Kit) {
   for (const d of [-1, 1]) {
     k.post(12.7 * d, 13.74, -88.614, 0.57, 21.9, iron);
@@ -399,28 +359,15 @@ export function stadium(s: Scenery) {
         [39.695, -25.264],
       ];
       guards.forEach(([x, z], i) => {
-        k.local(x, 0, z, Math.atan2(x, z - home), () => player(k, blue, i + 3, false));
+        k.local(x, 0, z, Math.atan2(x, z - home), () => fielder(k, i + 3));
       });
-      k.local(0.019, 0, home + 1.341, 0, () => {
-        for (const side of [-1, 1]) {
-          k.rod([0.14 * side, 0.466, 0.064], [0.339 * side, 0.377, -0.171], 0.141, white);
-          k.rod([0.339 * side, 0.377, -0.171], [0.312 * side, 0.109, 0.034], 0.09, navy);
-          k.oval(0.305 * side, 0.072, -0.069, 0.207, 0.15, 0.378, iron);
-          k.rod([0.21 * side, 0.838, 0], [0.226 * side, 0.643, -0.337], 0.093, blue);
-          k.rod([0.226 * side, 0.643, -0.337], [0, 0.781, -0.451], 0.071, 0xcb7351);
-        }
-        k.oval(0, 0.67, 0, 0.624, 0.664, 0.482, navy);
-        k.oval(0, 0.786, -0.471, 0.307, 0.384, 0.211, 0xd88b44);
-        k.oval(0, 1.194, -0.069, 0.486, 0.474, 0.469, blue);
-        k.oval(0, 1.167, -0.211, 0.419, 0.391, 0.197, iron);
-        for (let i = 0; i < 4; i++) k.box(0, 1.051 + i * 0.074, -0.307, 0.384, 0.016, 0.021, white);
-      });
+      k.local(0.019, 0, home + 1.452, 0, () => catcher(k));
     });
   });
   s.view.lamps.lamp(cx, cz, 71, 0xffecd2, 1.44);
   s.view.lamps.lamp(cx, cz + 37, 32.78, 0xffeee1, 1.11);
   const audience = fans(s),
-    play = match(s);
+    play = gamePitch(s, { x: cx, z: cz + home }, red, blue);
   return (t: number, p: Point) => {
     audience(t, p);
     play(t, p);

@@ -2,7 +2,7 @@ import { Fx, tone, type Kit } from "./kit";
 import { Planting } from "./planting";
 import { iron, cream, bench, shrub, type Scenery } from "./scenery";
 import { badge, type Emblem } from "./signs";
-import { person } from "./citizens";
+import { person, reader } from "./citizens";
 import { shopFrame } from "./architecture";
 
 export class Grounds {
@@ -20,7 +20,7 @@ export class Grounds {
     k.local(this.x, this.base, this.z, 0, () => build(k));
   }
   detail(x: number, z: number, range: number, build: (k: Kit) => void, angle = 0) {
-    this.s.detail(this.x + x, this.z + z, range, (k) =>
+    return this.s.detail(this.x + x, this.z + z, range, (k) =>
       k.local(this.x + x, this.base, this.z + z, angle, () => build(k)),
     );
   }
@@ -48,9 +48,13 @@ export class Grounds {
     this.solid(x, z, side ? 0.76 : 2.36, side ? 2.36 : 0.76, 1.14);
     this.detail(x, z, 119, (k) => bench(k, 0, 0.022, 0), angle);
   }
-  guest(x: number, z: number, angle = 0, y = 0.028) {
+  sitter(x: number, z: number, angle = 0, seatHeight = 0.551) {
     const seed = Math.floor(Math.abs((x + this.x) * 1171 + (z + this.z) * 5379));
-    this.detail(x, z, 71, (k) => k.local(0, y, 0, 0, () => person(k, seed, "stand")), angle);
+    this.detail(x, z, 72, (k) => k.local(0, seatHeight - 0.786, 0, 0, () => reader(k, seed)), angle + Math.PI);
+  }
+  guest(x: number, z: number, angle = 0, y = 0.028, pose: "stand" | "admire" | "camera" = "stand") {
+    const seed = Math.floor(Math.abs((x + this.x) * 1171 + (z + this.z) * 5379));
+    this.detail(x, z, 71, (k) => k.local(0, y, 0, 0, () => person(k, seed, pose)), angle);
     this.solid(x, z, 0.55, 0.555, 1.76, y - 0.111);
   }
   planter(x: number, z: number, w: number, d: number, c = 0xaf9786, flowers = false) {

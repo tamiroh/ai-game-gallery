@@ -1,16 +1,14 @@
+import { publicGardens } from "./public-gardens";
 import { Fx, pick } from "./kit";
 import { dice, type Point } from "./map";
 import { westStreets, eastStreets, streetLines, inCivicSite } from "./eastbank";
-import { cream, iron, type Scenery } from "./scenery";
+import type { Scenery } from "./scenery";
 import { townhouse, type Front } from "./tenements";
 import { Planting } from "./planting";
-import { type Amenity, develop, dimensions } from "./streetlife";
+import { type Amenity, type Lot, develop, dimensions } from "./streetlife";
+import { courtyardLife } from "./neighborhood-courts";
+import { courtWalks, type CityBlock as Block } from "./court-walks";
 
-interface Block extends Point {
-  width: number;
-  depth: number;
-  seed: number;
-}
 function style(p: Point, r: () => number): Front["style"] {
   const { x, z } = p;
   if (z < -845) {
@@ -58,7 +56,15 @@ function store(style: Front["style"], r: () => number) {
       return pick(r, [3, 8, 4, 5, 16, 15, 18, 19, 20, 21, 23, 12]);
   }
 }
-function plazas(s: Scenery, trees: Planting, b: Block, width: number, depth: number, park: boolean) {
+function plazas(
+  s: Scenery,
+  trees: Planting,
+  b: Block,
+  width: number,
+  depth: number,
+  park: boolean,
+  theme: Front["style"],
+) {
   const { x, z, seed } = b,
     k = s.kit;
   const r = dice(seed + 933);
@@ -66,34 +72,36 @@ function plazas(s: Scenery, trees: Planting, b: Block, width: number, depth: num
   const w = width - 0.96,
     d = depth - 0.949;
   k.flat(x, 0.007, z, w, d, lawn ? 0x85ad49 : 0xb1957c, lawn ? Fx.grass : Fx.stone);
-  k.flat(x, 0.018, z, w + 0.427, 4.28, 0xe3c598, Fx.stone);
-  k.flat(x, 0.02, z, 3.89, d + 0.37, 0xd8bd9d, Fx.stone);
-  const size = park ? 8.311 : 5.88;
-  for (let i = 0; i < (park ? 22 : 8); i++) {
+  const grove: number[][] = [];
+  const size = 5.88;
+  for (let i = 0; i < (park ? 0 : 8); i++) {
     const u = (r() - 0.5) * (w - 3.19),
       v = (r() - 0.5) * (d - 3.13);
     if (Math.abs(u) < 3.331 || Math.abs(v) < 3.819) continue;
-    if (park ? Math.hypot(u, v) < 8.7 : Math.abs(u) < 14.45 && Math.abs(v) < 9.74) continue;
-    const id = r() < (park ? 0.371 : 0.15) ? 4 : Math.floor(r() * 3);
-    trees.add(x + u, z + v, size + r() * 3.646, seed + i * 376, id);
+    if (Math.abs(u) < 14.45 && Math.abs(v) < 9.74) continue;
+    const id = r() < 0.15 ? 4 : Math.floor(r() * 3);
+    grove.push([u, v, size + r() * 3.646, seed + i * 376, id]);
   }
-  if (park) {
-    k.post(x, -0.11, z, 7.514, 0.231, 0x9d8568, Fx.stone, 28);
-    k.post(x, 0.058, z, 5.714, 0.451, 0xbdc7ce, Fx.concrete, 28);
-    k.post(x, 0.443, z, 5.484, 0.099, 0x20adc5, Fx.glass, 28);
-    k.post(x, 0.51, z, 0.847, 2.218, cream, Fx.stone, 12, 0.531);
-    k.oval(x, 3.38, z, 2.06, 2.06, 2.063, 0xf7bc51, Fx.chrome, 14, 9);
-    k.ring(x, 3.38, z, 1.879, 0.068, iron);
-    s.city.solid(x, z, 9.581, 9.581, 1.078);
-    s.view.lamps.lamp(x, z, 15, 0x36ddb8, 0.84);
-    return;
+  let lot: Lot | undefined;
+  if (!park && w >= 28 && d >= 21) {
+    const kind: Amenity = pick(r, ["parking", "parking", "garden", "lunch", "court", "bicycles"] as const);
+    const [a, c] = dimensions[kind];
+    if (d >= c + 3 && w >= a + 3) lot = { x, z, w: a, d: c, y: 0.036, angle: r() > 0.5 ? Math.PI : 0, seed, kind };
   }
-  if (w < 28 || d < 21) return;
-  const kind: Amenity = pick(r, ["parking", "parking", "garden", "lunch", "court", "bicycles"] as const);
-  const [a, c] = dimensions[kind];
-  if (d < c + 3 || w < a + 3) return;
-  const batch = { x, z, w: a, d: c, y: 0.036, angle: r() > 0.5 ? Math.PI : 0, seed, kind };
-  develop(s, batch);
+  const court = { ...b, w, d, theme, lot, lawn, park };
+  const { rx, rz } = courtWalks(s, court);
+  for (let [u, v, h, id, hue] of grove) {
+    const dx = rx + 3.46 - Math.abs(u),
+      dz = rz + 3.46 - Math.abs(v);
+    if (dx > 0 && dz > 0) {
+      if (dx < dz && rx + 4.55 < w * 0.5) u += Math.sign(u) * dx;
+      else v += Math.sign(v) * dz;
+      if (Math.abs(v) > d * 0.5 - 0.841) continue;
+    }
+    trees.add(x + u, z + v, h, id, hue);
+  }
+  if (lot) develop(s, lot);
+  courtyardLife(s, trees, court, rx, rz);
 }
 function block(s: Scenery, trees: Planting, b: Block) {
   const { x, z, seed, width, depth } = b;
@@ -104,7 +112,7 @@ function block(s: Scenery, trees: Planting, b: Block) {
   const shopfront = theme === "cafe" || theme === "masonry";
   const garden = r() < 0.047;
   if (garden) {
-    plazas(s, trees, b, width - 23, depth - 24, true);
+    plazas(s, trees, b, width - 23, depth - 24, true, theme);
     return;
   }
   const min = commercial ? 17.84 : 14.26,
@@ -170,7 +178,19 @@ function block(s: Scenery, trees: Planting, b: Block) {
           });
         } else {
           const margin = home ? 2.127 : high ? 2.433 : 1.177;
-          townhouse(s, { x: a, z: c, seed: pSeed, w: w - margin, d, angle, shop: sign(), high, style: theme, floors });
+          townhouse(s, {
+            x: a,
+            z: c,
+            seed: pSeed,
+            w: w - margin,
+            d,
+            angle,
+            shop: sign(),
+            high,
+            style: theme,
+            floors,
+            entranceSide: i === 0 ? -direction : 0,
+          });
         }
       }
     for (let i = -1; i <= 1; i += 2) {
@@ -187,7 +207,7 @@ function block(s: Scenery, trees: Planting, b: Block) {
   }
   const coreW = width - inner * 2,
     coreD = depth - inner * 2;
-  plazas(s, trees, b, coreW, coreD, false);
+  plazas(s, trees, b, coreW, coreD, false, theme);
 }
 export function eastCity(s: Scenery) {
   const plants = new Planting(s);
@@ -203,4 +223,5 @@ export function eastCity(s: Scenery) {
       }
   }
   plants.finish();
+  return publicGardens(s);
 }

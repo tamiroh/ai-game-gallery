@@ -63,7 +63,7 @@ function model(k: Kit, hatchling: boolean, mallard: boolean) {
   for (const d of [-1, 1]) k.oval(d * 0.043, 0.114, -0.086, 0.017, 0.014, 0.029, 0x803e28, Fx.paint, 5, 3);
   return { body, head, beak: k.build() };
 }
-function ripple(s: Scenery) {
+export function ripple(s: Scenery) {
   const k = new Kit();
   k.flat(0, 0.012, 1.51, 3.174, 4.978, 0xffffff);
   const g = k.build();

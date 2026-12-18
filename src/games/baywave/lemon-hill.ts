@@ -138,7 +138,7 @@ export function woodenWheel(k: Kit, x: number, y: number, z: number, r: number) 
   }
   k.rod([x, y, z - 0.084], [x, y, z + 0.084], r * 0.167, iron, Fx.chrome, 12);
 }
-function fruitCart(g: Grounds, x: number, z: number, angle: number, seed: number) {
+export function fruitCart(g: Grounds, x: number, z: number, angle: number, seed: number, tilt = 0) {
   const c = seed % 2 ? lemon : orange;
   const side = abs(sin(angle)) > 0.7;
   g.solid(x, z, side ? 1.56 : 3.871, side ? 3.871 : 1.56, 1.518);
@@ -146,23 +146,24 @@ function fruitCart(g: Grounds, x: number, z: number, angle: number, seed: number
     x,
     z,
     99,
-    (k) => {
-      for (const d of [-1, 1]) {
-        woodenWheel(k, -0.188, 0.61, d * 0.733, 0.538);
-        k.box(1.275, 0.939, d * 0.523, 1.617, 0.101, 0.11, brown, Fx.woodgrain);
-        k.box(0.966, 0.44, d * 0.496, 0.118, 0.921, 0.136, oak, Fx.woodgrain);
-      }
-      k.box(0, 0.764, 0, 2.451, 0.197, 1.253, oak, Fx.woodgrain);
-      k.box(0, 0.621, 0, 2.039, 0.148, 0.743, brown, Fx.woodgrain);
-      for (const d of [-1, 1]) {
-        boxFruit(k, d * 0.563, 0.866, 0, d < 0 ? c : lemon, seed + 1 + d);
-        k.box(0, 1.033, d * 0.608, 2.387, 0.3, 0.084, brown, Fx.woodgrain);
-        k.local(0, 0, d * 0.692, d > 0 ? 0 : PI, () => {
-          k.box(0, 1.117, 0, 1.011, 0.491, 0.062, mint);
-          badge(k, 0, 1.108, 0.047, 0.946, 0.433, "sole");
-        });
-      }
-    },
+    (k) =>
+      k.pitch(0, tilt, () => {
+        for (const d of [-1, 1]) {
+          woodenWheel(k, -0.188, 0.61, d * 0.733, 0.538);
+          k.box(1.275, 0.939, d * 0.523, 1.617, 0.101, 0.11, brown, Fx.woodgrain);
+          k.box(0.966, 0.44, d * 0.496, 0.118, 0.921, 0.136, oak, Fx.woodgrain);
+        }
+        k.box(0, 0.764, 0, 2.451, 0.197, 1.253, oak, Fx.woodgrain);
+        k.box(0, 0.621, 0, 2.039, 0.148, 0.743, brown, Fx.woodgrain);
+        for (const d of [-1, 1]) {
+          boxFruit(k, d * 0.563, 0.866, 0, d < 0 ? c : lemon, seed + 1 + d);
+          k.box(0, 1.033, d * 0.608, 2.387, 0.3, 0.084, brown, Fx.woodgrain);
+          k.local(0, 0, d * 0.692, d > 0 ? 0 : PI, () => {
+            k.box(0, 1.117, 0, 1.011, 0.491, 0.062, mint);
+            badge(k, 0, 1.108, 0.047, 0.946, 0.433, "sole");
+          });
+        }
+      }),
     angle,
   );
 }

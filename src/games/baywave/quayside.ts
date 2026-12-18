@@ -5,7 +5,7 @@ import { person } from "./citizens";
 import { badge, type Emblem } from "./signs";
 import { parasol } from "./beach";
 import { cream, iron, wood, bench, lantern } from "./scenery";
-import { pot } from "./architecture";
+import { flyer, pot } from "./architecture";
 
 const gold = 0xf2a334,
   teal = 0x13757a,
@@ -101,6 +101,31 @@ function snack(k: Kit, id: number) {
   }
   k.box(0, 1.277, 1.047, 0.432, 0.31, 0.126, 0xe9d8b5, Fx.panel);
 }
+function serviceDoor(k: Kit, id: number, c: number, brand: Emblem | number) {
+  k.local(0, 0, -1.458, Math.PI, () => {
+    k.box(-1.42, 1.142, 0.021, 1.236, 2.21, 0.095, cream, Fx.panel);
+    k.box(-1.42, 1.107, 0.094, 1.017, 2.083, 0.083, c, Fx.woodgrain);
+    k.box(-1.42, 1.608, 0.134, 0.738, 0.63, 0.041, navy, Fx.chrome);
+    k.front(-1.42, 1.608, 0.158, 0.62, 0.517, ice, Fx.glass);
+    k.box(-1.763, 1.018, 0.18, 0.071, 0.193, 0.079, gold, Fx.chrome);
+    k.box(-1.664, 1.021, 0.241, 0.276, 0.041, 0.066, gold, Fx.chrome);
+    k.box(-1.421, 2.391, 0.067, 1.487, 0.077, 0.321, c, Fx.panel);
+    k.box(-1.421, 2.318, 0.147, 0.641, 0.062, 0.09, warm, Fx.lamp);
+    k.box(0.842, 1.391, 0.041, 2.468, 1.234, 0.118, navy, Fx.panel);
+    k.front(0.842, 1.394, 0.102, 2.346, 1.097, 0xf1d19e, Fx.woodgrain);
+    for (let j = 0; j < 3; j++) flyer(k, 0.094 + j * 0.748, 1.403, 0.113, 0.656, 0.926, (id * 7 + j + 14) % 24);
+    for (const d of [-1, 1]) {
+      k.box(d * 2.202, 1.412, 0.025, 0.136, 2.781, 0.139, c, Fx.panel);
+      k.box(0.84, 1.411 + d * 0.662, 0.046, 2.521, 0.095, 0.22, cream);
+      k.local(2.311 * d, 1.731, -1.48, (d * Math.PI) / 2, () => {
+        k.box(0, 0, 0.01, 1.842, 0.806, 0.114, cream);
+        badge(k, 0, 0, 0.075, 1.736, 0.697, brand);
+      });
+    }
+    k.box(0.841, 0.497, 0.036, 1.571, 0.332, 0.062, iron, Fx.panel);
+    for (let i = -2; i <= 2; i++) k.box(0.841, 0.497 + 0.053 * i, 0.088, 1.494, 0.033, 0.044, teal, Fx.chrome, 0.298);
+  });
+}
 export function kiosk(g: Grounds, x: number, z: number, angle: number, id: number, c: number, brand: Emblem | number) {
   const side = Math.abs(Math.sin(angle)) > 0.5;
   g.solid(x, z, side ? 2.866 : 4.72, side ? 4.72 : 2.866, 3.519);
@@ -127,7 +152,8 @@ export function kiosk(g: Grounds, x: number, z: number, angle: number, id: numbe
         k.box(j * 0.456, 2.587, 1.925, 0.456, 0.511, 0.066, col);
       }
       k.box(0, 2.556, 1.37, 3.294, 0.103, 0.257, warm, Fx.lamp);
-      k.local(0.487, 0.056, -0.246, -0.136, () => person(k, id, "serve"));
+      serviceDoor(k, id, c, brand);
+      k.local(0.286, 0.052, 0.235, Math.PI - 0.086, () => person(k, id, "serve"));
       for (const a of [-1, 1])
         for (let i = 0; i < 3; i++) {
           k.box(1.392 * a, 1.477 + 0.467 * i, -0.913, 0.971, 0.078, 0.623, tone(wood, 1.29));

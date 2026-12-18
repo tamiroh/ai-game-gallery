@@ -1,50 +1,69 @@
 import { hillDistance } from "./hillside";
 import { canals, eastLand, isEastBridge, strait, strand } from "./eastbank";
 import { Fx, type V } from "./kit";
-import { height, mix } from "./map";
+import { height, mix, terrainLevel } from "./map";
 import type { Scenery } from "./scenery";
 
+function relief(x: number, z: number) {
+  if (x > strand.left && x < strand.right && z > 1337) return terrainLevel(height(x, z), 0.092);
+  if (x <= 2816 || (z >= -364 && z <= 444)) return -5 / 256;
+  const village =
+    z > 1207 || (x > 3000 && z < 1044 && z > 775) || (z < -364 && (x < 3016 || (x > 3260 && z < -460 && z > -785)));
+  const cut =
+    x > 2819 && z > 1218 && z < 1351
+      ? 0.46
+      : Math.abs(z + 775) < 4.161 && x >= 3052 && x < 3079
+        ? 0.373
+        : hillDistance(x, z) < 8.11
+          ? 0.236
+          : village
+            ? 0.181
+            : 0.106;
+  return terrainLevel(height(x, z), cut);
+}
+function samples(a: number, b: number, lo: number, hi: number, start: number, end: number) {
+  const axis = [a];
+  for (let t = Math.max(a, lo); t <= Math.min(b, hi); t += 2) {
+    if (t > a && t < b) axis.push(t);
+    if (t >= start && t < end && t < b) axis.push(t + 1);
+  }
+  axis.push(b);
+  return axis;
+}
 export function eastTerrain(s: Scenery) {
   const k = s.kit;
   for (const r of eastLand) {
     const cols = Math.ceil(r.w / 131),
       rows = Math.ceil(r.d / 131);
+    const edgeX = (i: number) => r.x - r.w / 2 + 2 * Math.round((r.w * i) / (2 * cols));
+    const edgeZ = (i: number) => r.z - r.d / 2 + 2 * Math.round((r.d * i) / (2 * rows));
     for (let i = 0; i < cols; i++)
       for (let j = 0; j < rows; j++) {
-        const w = r.w / cols,
-          d = r.d / rows;
-        const x = r.x - r.w / 2 + w * i,
-          z = r.z - r.d / 2 + d * j;
-        const slope = x + w > 2816 && (z < -364 || z + d > 444);
-        const sand = x + w > strand.left && x < strand.right && z + d > strand.front;
-        const village =
-          (slope && x + w > 2816 && z + d > 1207) ||
-          (slope && x + w > 3000 && z < 1044 && z + d > 775) ||
-          (slope && z < -364 && (x < 3016 || (x + w > 3260 && z < -460 && z + d > -785)));
-        const ascent = slope && z < -770 && z + d > -780 && x < 3089 && x + w > 3050;
-        const spacing = ascent ? 1.125 : sand ? 2.12 : village ? 2.219 : slope ? 3.467 : 6.343;
-        const n = slope || sand ? Math.ceil(w / spacing) : 1,
-          m = slope || sand ? Math.ceil(d / spacing) : 1;
-        const point = (a: number, b: number): V => {
-          const u = x + (w * a) / n,
-            v = z + (d * b) / m;
-          const cut =
-            u > 2819 && v > 1218 && v < 1351
-              ? 0.46
-              : ascent && Math.abs(v + 775) < 4.161 && u >= 3052 && u < 3079
-                ? 0.373
-                : slope && u > 2816 && hillDistance(u, v) < 8.11
-                  ? 0.236
-                  : village
-                    ? 0.181
-                    : 0.106;
-          return [u, sand && u < 2816 ? height(u, v) - 0.092 : slope ? height(u, v) - cut : -0.021, v];
-        };
-        const park = x + w > 2824 || x < 1515 || z < -1177 || z > 1239;
+        const x = edgeX(i),
+          z = edgeZ(j),
+          right = edgeX(i + 1),
+          bottom = edgeZ(j + 1);
+        const slope = right > 2816 && (z < -364 || bottom > 444);
+        const sand = right > strand.left && x < strand.right && bottom > strand.front;
+        const xs =
+          slope || sand
+            ? samples(x, right, sand ? strand.left : 2816, slope ? right : strand.right, 3050, z < 0 ? 3082 : 3050)
+            : [x, right];
+        const zs =
+          slope || sand
+            ? samples(z, bottom, !slope ? 1336 : z > 0 ? 444 : z, z < 0 ? -364 : bottom, -782, -768)
+            : [z, bottom];
+        const n = xs.length - 1,
+          m = zs.length - 1;
+        const park = right > 2824 || x < 1515 || z < -1177 || z > 1239;
         k.sheet(
           n,
           m,
-          (u, v) => point(u * n, (1 - v) * m),
+          (u, v) => {
+            const px = xs[Math.round(u * n)],
+              pz = zs[Math.round((1 - v) * m)];
+            return [px, relief(px, pz), pz];
+          },
           () => (park ? 0x83aa4f : 0xbfb6ac),
           park ? Fx.grass : Fx.tile,
           1,

@@ -1,4 +1,5 @@
 import { Grounds } from "./grounds";
+import { circuitPier } from "./circuit-pier";
 import { Fx, type V, type Kit, tone } from "./kit";
 import { TAU, dice } from "./map";
 import { type Scenery, iron, cream, palm } from "./scenery";
@@ -395,23 +396,22 @@ function gardens(g: Grounds) {
       g.tree(x, z, size, interior ? i % 2 : 1 + (i % 2));
     }
   }
-  for (let i = 0; i < 38; i++) {
-    const z = -330 + i * 19.528;
+  for (let i = 0; i < 40; i++) {
+    const z = i === 39 ? 428.116 : -330 + i * 19.528;
     if (Math.abs(z - 49) < 24) continue;
     const x = 3481.813;
     const h = 10 + 4 * r();
     s.detail(x, z, 314, (k) => palm(k, x, z, h, 794117 + i * 11));
     g.planter(x, z, 3.921, 4.029, steel, true);
-    if (i % 2) g.seat(x - 6.583, z, -1.571);
+    if (i % 2 && i < 39) g.seat(x - 6.583, z, -1.571);
     g.post(3486.18, z - 5.684, navy);
     if (i % 7 === 1) s.flush(631);
   }
   g.draw((k) => {
     k.flat(3475, 0.041, 50, 25.711, 779.251, 0xad8a73, Fx.deck);
     for (const x of [3463, 3478]) k.flat(x, 0.052, 50, 0.436, 779.25, gold, Fx.marking);
-    for (const u of [3440, 3464]) k.flat(u, u === 3440 ? 0.032 : 0.043, 49, 43.1, 16.988, 0xddbb8d, Fx.stone);
   });
-  s.city.promenade(3471, -318, 3471, 398, 4.672);
+  s.city.promenade(3471, -333, 3471, 435, 4.672, 2.351);
 }
 export function motorClub(s: Scenery) {
   const g = new Grounds(s, 0, 0);
@@ -420,4 +420,5 @@ export function motorClub(s: Scenery) {
   festival(g);
   gardens(g);
   g.finish();
+  return circuitPier(s);
 }

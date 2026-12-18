@@ -1,4 +1,5 @@
 import * as T from "three";
+import { BridgeCables } from "./bridge-cables";
 import { platforms, riverTrack, expressTrack, expressColumns, transitLines, type Track } from "./transit";
 import { Fx, Kit, type V } from "./kit";
 import { canals, eastStreets, westStreets } from "./eastbank";
@@ -116,7 +117,7 @@ function piers(s: Scenery) {
     }
     if (Math.round(z * 10) % 4 < 1) s.flush(974);
   }
-  for (const d of [14, 46, 74]) support(s, expressTrack, d);
+  for (const d of [14, 43.7, 74]) support(s, expressTrack, d);
   for (const x of expressColumns) support(s, expressTrack, x - 972, false, true);
   for (const x of [1482, 1516]) support(s, expressTrack, x - 972);
   const xs = [...westStreets, ...eastStreets.slice(0, 3)];
@@ -134,6 +135,7 @@ function piers(s: Scenery) {
 
 function truss(s: Scenery) {
   const k = s.kit;
+  const cables = new BridgeCables(s);
   for (const [a, b] of [
     [1046, 1093],
     [1093, 1152],
@@ -160,8 +162,8 @@ function truss(s: Scenery) {
           e = p(j + 1, l, true);
         k.rod(q, e, r, c, Fx.panel, 8, r, false);
         k.rod(p(j, l), p(j + 1, l), 0.561, steel, Fx.panel, 6, 0.561, false);
-        k.rod(p(j, l), q, w > 125 ? 0.191 : 0.281, c, Fx.panel, 6);
-        if (w < 90) k.rod(p(j, l, j % 2 === 0), p(j + 1, l, j % 2 !== 0), 0.239, c, Fx.panel, 6);
+        cables.add(p(j, l), q, w > 125 ? 0.191 : 0.281, c);
+        if (w < 90) cables.add(p(j, l, j % 2 === 0), p(j + 1, l, j % 2 !== 0), 0.239, c);
         k.rod(p(j, 2 * d), p(j, l), 0.331, steel, Fx.panel, 6);
         if (w > 96) k.oval(q[0], q[1] + r, q[2], 0.622, 0.553, 0.611, beacon, Fx.neon, 7, 4);
         if (d === 1) {
@@ -172,7 +174,7 @@ function truss(s: Scenery) {
     }
     for (const d of [1, -1]) {
       const l = d * (w > 190 ? 5.841 : 3.721);
-      k.rod(p(n, l), p(n, l, true), 0.284, c, Fx.panel, 6);
+      cables.add(p(n, l), p(n, l, true), 0.284, c);
     }
   }
   s.flush(1387);
@@ -192,7 +194,7 @@ function truss(s: Scenery) {
           b = p(j + 1, d, true);
         k.rod(a, b, 0.593, 0x1a857b, Fx.panel, 7, 0.593, false);
         k.rod(p(j, d), p(j + 1, d), 0.331, steel, Fx.panel, 6, 0.331, false);
-        k.rod(p(j, d), a, j % 7 === 0 ? 0.407 : 0.094, 0x236879, Fx.chrome, 6);
+        cables.add(p(j, d), a, j % 7 === 0 ? 0.407 : 0.094, 0x236879);
         k.rod(p(j, 0), p(j, d), 0.237, steel, Fx.panel, 5);
         k.oval(a[0], a[1] + 0.593, a[2], 0.451, 0.48, 0.431, 0xffcd62, Fx.lamp, 6, 4);
         if (side > 0) k.rod(a, p(j, -d, true), 0.228, 0x1a857b, Fx.panel, 5);
@@ -200,6 +202,7 @@ function truss(s: Scenery) {
     }
     for (const j of [0, 3, 25, 28]) support(s, riverTrack, start + (Math.PI * 52 * j) / 28);
   }
+  cables.finish();
   s.flush(1167);
 }
 
@@ -281,7 +284,7 @@ function stop(s: Scenery, id: number) {
   );
   if (!terminal) {
     const angle = along ? (sign > 0 ? Math.PI / 2 : -Math.PI / 2) : sign > 0 ? Math.PI : 0;
-    const liftX = q.x + (along ? 0 : q.title === "Crown North" ? -5.771 : 5.771);
+    const liftX = q.x + (along ? 0 : q.title === "Skyport Shore" ? -6.923 : q.title === "Crown North" ? -5.771 : 5.771);
     const liftZ = q.z + (along ? 5.771 : 0);
     const width = q.title === "Crown North" ? 2.893 : 3.697;
     k.local(liftX, 0, liftZ, angle, () => {
@@ -303,6 +306,12 @@ function stop(s: Scenery, id: number) {
       }
       for (const d of [-1, 1])
         k.local(d * 2.712, 0, 0, (d * Math.PI) / 2, () => {
+          if (q.title === "Skyport Shore" && d > 0) {
+            k.box(0, 1.408, 0.026, 3.468, 2.819, 0.164, steel, Fx.chrome);
+            k.box(0, 1.361, 0.116, 2.981, 2.741, 0.118, 0x8394a2, Fx.chrome);
+            k.box(0, 1.361, 0.201, 0.051, 2.741, 0.055, ironBar);
+            k.box(1.612, 1.316, 0.132, 0.226, 0.277, 0.124, signal, Fx.lamp);
+          }
           k.box(0, 4.218, 0, width + 0.668, 1.733, 0.326, blue, Fx.panel);
           badge(k, 0, 4.223, 0.192, width + 0.524, 1.637, 96 + id);
           k.box(0, 3.279, 0.093, width + 0.674, 0.168, 0.388, beacon, Fx.lamp);

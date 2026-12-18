@@ -18,12 +18,12 @@ const teal = 0x2b716a,
 const warm = 0xffe2a5,
   bronze = 0xa86639;
 
-export function glazing(g: Grounds, panes: Kit) {
+export function glassSkin(s: Scenery, panes: Kit) {
   const glass = new T.ShaderMaterial({
     side: T.DoubleSide,
     transparent: true,
     depthWrite: false,
-    uniforms: g.s.view.light,
+    uniforms: s.view.light,
     vertexShader: `
       varying vec3 pos,nrm;
       varying vec2 coords;
@@ -54,7 +54,11 @@ export function glazing(g: Grounds, panes: Kit) {
         gl_FragColor=vec4(fog(c,ray,d,pos.y)*.72,sat(alpha)*(1.-smoothstep(781.,1276.,d)));
       }`,
   });
-  const mesh = new T.Mesh(panes.build(), glass);
+  return new T.Mesh(panes.build(), glass);
+}
+
+export function glazing(g: Grounds, panes: Kit) {
+  const mesh = glassSkin(g.s, panes);
   mesh.position.set(g.x, 0, g.z);
   g.s.view.scene.add(mesh);
 }

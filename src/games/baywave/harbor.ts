@@ -1,11 +1,17 @@
+import { funfair } from "./funfair";
+import { carousel } from "./carousel";
+import { dockNine } from "./dock-nine";
+import { beaconQuay } from "./beacon-quay";
+import { lanternWalk } from "./lantern-walk";
 import * as T from "three";
 import { boatyard } from "./yachts";
 import { festival } from "./fair";
 import { type Fleet } from "./water";
 import { freighter } from "./coast";
-import { Fx, Kit, pick, tone, type V } from "./kit";
+import { Fx, Kit, pick, type V } from "./kit";
+import { BridgeCables } from "./bridge-cables";
 import { dice, span, TAU, wheel, wheelAngle, wheelRadius } from "./map";
-import { bench, cream, iron, palm, wood, type Scenery } from "./scenery";
+import { bench, iron, palm, wood, type Scenery } from "./scenery";
 
 const crimson = 0xe73840;
 const ivory = 0xfaf3db;
@@ -73,33 +79,7 @@ function pier(s: Scenery) {
       city.solid(x + 2, z + 1, 2.39, 0.77, 1.02);
     }
   }
-  for (let j = 0; j < 4; j++) {
-    const x = 151 + j * 26;
-    const color = colors[j];
-    k.box(x, 1.343, 126, 5.43, 2.686, 4.7, color);
-    k.box(x, 2.8, 126, 6.731, 0.296, 5.93, ivory);
-    k.front(x, 1.64, 128.37, 4.36, 1.394, 0x472643);
-    k.local(x, 1.69, 123.62, Math.PI, () => k.front(0, 0, 0, 4.46, 1.46, 0xffffff, Fx.shop + (j % 3)));
-    k.rod([x, 2.94, 126], [x, 5.18, 126], 3.26, color, Fx.paint, 8, 0.094);
-    k.post(x, 5.16, 126, 0.045, 1.56, iron);
-    k.box(x + 0.624, 6.32, 126, 1.34, 0.75, 0.053, 0xffac31, Fx.lamp);
-    city.solid(x, 126, 5.43, 4.7, 3.89);
-  }
-  for (let j = 0; j < 2; j++) {
-    const px = 204 + j * 21;
-    for (const zz of [59, 70]) {
-      k.post(px, 0, zz, 0.113, 3.62, cream);
-      k.post(px, 3.481, zz, 2.94, 0.932, colors[j * 2], Fx.paint, 10, 0.253);
-      k.post(px, 1.15, zz, 1.17, 0.147, wood, Fx.deck);
-      city.solid(px, zz, 1.98, 1.98, 1.13);
-      for (let o = 0; o < 4; o++) {
-        const x = px + 1.8 * Math.sin(o * 1.57),
-          z = zz + 1.8 * Math.cos(o * 1.57);
-        k.post(x, 0, z, 0.107, 0.61, iron);
-        k.post(x, 0.61, z, 0.413, 0.097, ivory);
-      }
-    }
-  }
+  funfair(s);
   s.flush();
   const root = new T.Group(),
     spin = new T.Group();
@@ -147,73 +127,11 @@ function pier(s: Scenery) {
     }
   };
 }
-function docks(s: Scenery) {
-  const { kit: k, city } = s;
-  const paint = [0x3185a2, 0xd45e41, 0x4c9f88, 0xdea84d, 0x445284];
-  for (let i = 0; i < 6; i++) {
-    const x = 289 + i * 15.5;
-    const z = 58 + (i % 2) * 11;
-    const layers = (i % 3) + 1;
-    for (let j = 0; j < layers; j++) {
-      const col = paint[(i + j) % paint.length];
-      k.box(x, 1.46 + j * 2.94, z, 11.77, 2.925, 3.889, col);
-      for (let n = 0; n < 24; n++)
-        k.box(x - 5.56 + n * 0.48, 1.43 + j * 2.94, z + 1.949, 0.12, 2.58, 0.116, tone(col, 0.869));
-      k.front(x, 1.45 + j * 2.94, z + 2.04, 4.44, 1.62, 0xffffff, Fx.poster + 15 + i);
-    }
-    city.solid(x, z, 11.82, 3.941, 2.94 * layers);
-  }
-  for (const x of [294, 371]) {
-    const z = 87;
-    for (const side of [-1, 1]) {
-      for (const sign of [-1, 1]) {
-        k.rod([x + sign * 6, 0, z + side * 8], [x + sign * 3.82, 16.83, z + side * 4], 0.774, crimson, Fx.paint, 5);
-        city.solid(x + sign * 6, z + side * 8, 1.71, 1.71, 6);
-      }
-      k.box(x + side * 3.82, 17.966, z + 8, 1.328, 2.13, 53.652, crimson);
-      k.box(x + side * 3.82, 25.7, z - 3.192, 1.31, 15.34, 1.39, crimson);
-      k.rod([x + side * 3.82, 33.31, z - 3], [x + side * 3.82, 19.01, z + 34.16], 0.132, iron, Fx.paint, 5);
-      k.rod([x + side * 3.82, 33.31, z - 3], [x + side * 3.82, 19.01, z - 16.47], 0.132, iron, Fx.paint, 5);
-      k.post(x + side * 3.82, 33.31, z - 3.192, 0.274, 0.49, 0xff4231, Fx.neon);
-      k.rod([x + side * 1.81, 18, z + 21], [x + side * 1.81, 6.77, z + 21], 0.068, iron, Fx.paint, 5);
-    }
-    k.box(x, 18, z + 21, 10, 2.71, 4.36, crimson);
-    k.box(x, 6.344, z + 21, 6.71, 1.32, 3.34, 0xffcb48);
-    k.box(x, 21, z - 8, 9, 5.37, 7.47, ivory);
-    k.front(x, 21, z - 4.22, 8.11, 2.21, 0x7395b3, Fx.glass);
-  }
-  k.box(334, 2.27, 99, 15.24, 4.51, 5.123, 0x277c94);
-  k.box(334, 4.612, 99, 16.44, 0.369, 6.5, ivory);
-  k.local(334, 2.8, 96.32, Math.PI, () => k.front(0, 0, 0, 10.241, 3.14, 0xffffff, Fx.sign + 31));
-  city.solid(334, 99, 15.3, 5.2, 4.61);
-}
 function beacon(s: Scenery) {
   const { kit: k, city } = s;
   const x = 140,
     z = 324;
-  for (let j = 0; j < 6; j++) {
-    k.post(x, j * 4, z, 5.72 - 0.51 * j, 4, j % 2 === 0 ? crimson : ivory, Fx.paint, 24, 5.72 - 0.51 * (j + 1));
-    k.front(x, j * 4 + 2, z + 5.62 - 0.51 * j, 1.063, 1.633, 0x473651);
-  }
-  k.post(x, 24, z, 4.15, 0.68, iron, Fx.paint, 20);
-  k.post(x, 24.62, z, 2.27, 3.71, 0xffc965, Fx.neon, 20);
-  for (let i = 0; i < 12; i++) {
-    const t = (TAU * i) / 12;
-    k.post(x + 2.33 * Math.cos(t), 24.54, z + 2.33 * Math.sin(t), 0.121, 3.76, iron, Fx.paint, 5);
-    k.post(x + 3.93 * Math.cos(t), 24.48, z + 3.93 * Math.sin(t), 0.081, 1.284, iron, Fx.paint, 5);
-    k.rod(
-      [x + 3.93 * Math.cos(t), 25.716, z + 3.93 * Math.sin(t)],
-      [x + 3.93 * Math.cos(t + TAU / 12), 25.716, z + 3.93 * Math.sin(t + TAU / 12)],
-      0.093,
-      iron,
-      Fx.paint,
-      5,
-    );
-  }
-  k.post(x, 28.27, z, 3.72, 2.67, crimson, Fx.paint, 20, 0.291);
-  k.post(x, 30.817, z, 0.108, 2.912, iron);
-  k.post(x, 33.667, z, 0.263, 0.379, crimson, Fx.neon);
-  city.solid(x, z, 10.55, 10.52, 31.3);
+  lanternWalk(s);
   for (let i = 0; i < 9; i++) {
     const xx = 15.5 + i * 12;
     for (const side of [-1, 1]) {
@@ -224,6 +142,8 @@ function beacon(s: Scenery) {
       city.solid(xx, zz, 0.212, 0.212, 3.61);
     }
   }
+  s.flush(384);
+  beaconQuay(s);
   const spin = new T.Group();
   const beam = new T.Mesh(
     new T.ConeGeometry(5.63, 98, 21, 1, true),
@@ -314,6 +234,7 @@ function coast(s: Scenery) {
   }
   s.flush();
   const { left, right, deck, z } = span;
+  const cables = new BridgeCables(s);
   const center = (left + right) / 2,
     width = right - left;
   const towers = [68, 373];
@@ -361,8 +282,8 @@ function coast(s: Scenery) {
         const p = curve(j / steps),
           q = curve((j + 1) / steps);
         k.rod(p, q, 0.577, ivory, Fx.paint, 7, 0.577, false);
-        k.rod([p[0], deck, zz], p, 0.138, ivory, Fx.paint, 5, 0.138, false);
-        k.rod([p[0], p[1] + 0.56, zz], [q[0], q[1] + 0.56, zz], 0.133, 0xffcc66, Fx.lamp, 5, 0.133, false);
+        cables.add([p[0], deck, zz], p, 0.138, ivory);
+        cables.add([p[0], p[1] + 0.56, zz], [q[0], q[1] + 0.56, zz], 0.133, 0xffcc66, true);
         k.post(p[0], deck, zz, 0.266, 0.94, 0xcc4227, Fx.paint, 6);
         s.city.solid(p[0], zz, 0.398, 0.398, p[1] - deck);
       }
@@ -377,13 +298,15 @@ function coast(s: Scenery) {
       k.rod([x, 78.91, z + side * 8.367], [x, 66.67, z], 0.81, ivory, Fx.paint, 6);
     }
   }
+  cables.finish();
   s.flush();
 }
 export function harbor(s: Scenery, fleet: Fleet) {
   coast(s);
-  docks(s);
+  const cargo = dockNine(s);
   festival(s);
   const turn = pier(s);
+  const spin = carousel(s);
   const rotate = beacon(s);
   const r = dice(19324);
   const shipwright = boatyard(s);
@@ -393,8 +316,10 @@ export function harbor(s: Scenery, fleet: Fleet) {
     freighter(k, index);
     return s.view.mesh(k);
   });
-  return (t: number, cabin?: number) => {
+  return (t: number, hour: number, cabin?: number) => {
+    cargo(t, hour);
     turn(t, cabin);
+    spin(t);
     rotate(t);
     boats.forEach((mesh, i) => {
       const { x, z, yaw } = fleet[i];

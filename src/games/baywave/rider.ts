@@ -1,4 +1,5 @@
 import * as T from "three";
+import { nearLoop } from "./coral-path";
 import { Kit, Fx, type V } from "./kit";
 import { clamp, mix, ridingLevel, floorAt, TAU, type Point } from "./map";
 import type { View } from "./renderer";
@@ -92,6 +93,12 @@ function handlebar(k: Kit) {
     k.oval(side * 0.419, 1.438, -0.573, 0.19, 0.138, 0.071, steel, Fx.chrome, 14, 8, -0.118, side * -0.154);
     k.oval(side * 0.419, 1.436, -0.555, 0.169, 0.117, 0.041, 0x82abba, Fx.glass, 14, 8, -0.118, side * -0.154);
   }
+}
+export function serviceScooter(k: Kit) {
+  wheel(k, -0.65);
+  wheel(k, 0.64);
+  scooter(k);
+  handlebar(k);
 }
 function bag(k: Kit) {
   k.oval(0, 0.269, 0.204, 0.369, 0.431, 0.191, 0x1d3046, Fx.paint, 18, 10, 0.06, 0, 0, 0.536);
@@ -233,6 +240,31 @@ function legs(k: Kit, side: number) {
   k.oval(...knee, 0.166, 0.174, 0.173, denim, Fx.paint, 12, 8);
   k.rod(knee, heel, 0.087, denim, Fx.paint, 12, 0.067);
   k.local(side * 0.191, 0.366, -0.098, side * -0.083, () => shoe(k, side));
+}
+export function coasterRider(k: Kit) {
+  k.local(0, 1.072, 0.137, 0, () => body(k));
+  for (const d of [-1, 1]) {
+    const knee: V = [d * 0.129, 1.027, -0.267];
+    const foot: V = [d * 0.135, 0.526, -0.358];
+    k.rod([d * 0.116, 1.068, 0.147], knee, 0.109, denim, Fx.paint, 12, 0.089);
+    k.oval(...knee, 0.177, 0.178, 0.184, denim, Fx.paint, 12, 8);
+    k.rod(knee, foot, 0.087, denim, Fx.paint, 10, 0.065);
+    k.local(...foot, -0.087 * d, () => shoe(k, d));
+    const shoulder: V = [d * 0.191, 1.513, 0.123];
+    const elbow: V = [d * 0.282, 1.296, -0.017];
+    const wrist: V = [d * 0.222, 1.383, -0.264];
+    k.oval(...shoulder, 0.183, 0.193, 0.191, orange, Fx.paint, 13, 9);
+    k.rod(shoulder, elbow, 0.091, orange, Fx.paint, 11, 0.084);
+    k.rod([d * 0.221, 1.441, 0.076], [d * 0.236, 1.404, 0.052], 0.09, canvas, Fx.paint, 11);
+    k.oval(...elbow, 0.17, 0.177, 0.173, bright, Fx.paint, 11, 8);
+    k.rod(elbow, wrist, 0.087, bright, Fx.paint, 12, 0.063);
+    k.rod([d * 0.231, 1.369, -0.221], wrist, 0.073, 0xc73b29, Fx.paint, 10, 0.065);
+    k.oval(0.22 * d, 1.383, -0.313, 0.135, 0.131, 0.165, ink, Fx.rubber, 14, 9, 0, 0, 0, 0.711);
+    for (let i = 0; i < 4; i++)
+      k.oval(d * (0.176 + 0.029 * i), 1.369, -0.379, 0.034, 0.101 - 0.007 * i, 0.058, rubber, Fx.rubber, 8, 6, -0.172);
+    k.oval(0.162 * d, 1.352, -0.302, 0.067, 0.089, 0.091, ink, Fx.rubber, 10, 7);
+    k.oval(0.215 * d, 1.444, -0.303, 0.069, 0.017, 0.05, mint, Fx.paint, 9, 5);
+  }
 }
 export function harness(k: Kit, headVisible: boolean) {
   if (headVisible) head(k, true);
@@ -381,6 +413,7 @@ export class Rider {
     spin = 0,
     afloat = false,
     parked?: Point & { yaw: number },
+    down = 0,
   ) {
     const y = afloat
       ? waterLevel + 0.137 + Math.sin(t * 2.367) * 0.057 + swell(p.x, p.z, t)
@@ -405,10 +438,10 @@ export class Rider {
       this.vehicle.rotation.set(0, -angle, 0, "YXZ");
       const x = Math.sin(angle) * 0.689,
         z = -Math.cos(angle) * 0.689;
-      this.vehicle.rotation.x = Math.atan2(
-        ridingLevel(point, point.x + x, point.z + z) - ridingLevel(point, point.x - x, point.z - z),
-        1.378,
-      );
+      const front = ridingLevel(point, point.x + x, point.z + z),
+        rear = ridingLevel(point, point.x - x, point.z - z);
+      this.vehicle.rotation.x = Math.atan2(front - rear, 1.378);
+      if (nearLoop(point.x, point.z) && front > 0 && rear > 0) this.vehicle.position.y = 0.014 + (front + rear) * 0.5;
     }
     if (ride) {
       this.motors.rotation.z = -turn * 0.39 * clamp(Math.abs(speed) / 7);
@@ -430,18 +463,50 @@ export class Rider {
     } else {
       this.motors.rotation.z = 0.064;
       this.brake.visible = false;
-      const f = clamp(speed);
+      const f = clamp(speed) * (1 - down);
       const lift = Math.sin(phase * 2 - 0.46) * 0.032 * f;
-      this.torsos[1].position.set(0, 0.876 + lift + 0.007 * oscillate, 0);
-      this.torsos[1].rotation.set(-0.207 * walkSpeed, Math.sin(phase) * 0.124 * f, Math.sin(phase) * 0.043 * f);
-      this.faces[1].rotation.set(0.154 * walkSpeed, 0.11 * Math.sin(t) * (0.9 - 0.724 * walkSpeed), 0);
+      const seat = mix(0.866 + lift, 0.147, down);
+      const decline = down ? Math.atan((ridingLevel(p) - ridingLevel(p, p.x, p.z + 0.762)) / 0.762) : 0;
+      this.torsos[1].position.set(0, seat + 0.01 + 0.007 * oscillate, 0);
+      this.torsos[1].rotation.set(
+        mix(-0.207 * walkSpeed, 0.134, down),
+        Math.sin(phase) * 0.124 * f,
+        Math.sin(phase) * 0.043 * f,
+      );
+      this.faces[1].rotation.set(
+        mix(0.154 * walkSpeed, -0.248, down),
+        0.11 * Math.sin(t) * (0.9 - 0.724 * walkSpeed),
+        0,
+      );
       for (let i = 0; i < 2; i++) {
         const a = phase + i * Math.PI;
         const stride = Math.sin(a) * (0.518 + 0.288 * walkSpeed) * f;
-        this.arms[i].rotation.x = -stride * 0.826 + 0.129;
-        this.thighs[i].position.y = 0.866 + lift;
-        this.thighs[i].rotation.x = stride + 0.152 * f;
-        this.shins[i].rotation.x = -Math.max(0, Math.cos(a)) * f * (0.657 + 0.598 * walkSpeed) - 0.067;
+        this.arms[i].rotation.set(mix(-stride * 0.826 + 0.129, 0.793, down), 0, (i ? 1 : -1) * 0.463 * down);
+        this.thighs[i].position.y = seat;
+        let thigh = stride + 0.152 * f + down * (1.679 - decline);
+        let shin = -Math.max(0, Math.cos(a)) * f * (0.657 + 0.598 * walkSpeed) - 0.067 - 0.236 * down;
+        if (down > 0) {
+          const upper = 0.414,
+            lower = 0.405;
+          const reach = upper * Math.sin(thigh) + lower * Math.sin(thigh + shin);
+          const drop = upper * Math.cos(thigh) + lower * Math.cos(thigh + shin);
+          const floor = ridingLevel(p, p.x, p.z - reach * Math.cos(yaw)) - ridingLevel(p);
+          const room = seat - floor - 0.076 - 0.058 * Math.max(0, Math.sin(thigh + shin));
+          if (drop > room) {
+            const bend = -Math.acos(
+              clamp((reach * reach + room * room - upper * upper - lower * lower) / (2 * upper * lower), -1, 1),
+            );
+            const weight = clamp(down * 5);
+            thigh = mix(
+              thigh,
+              Math.atan2(reach, room) - Math.atan2(lower * Math.sin(bend), upper + lower * Math.cos(bend)),
+              weight,
+            );
+            shin = mix(shin, bend, weight);
+          }
+        }
+        this.thighs[i].rotation.x = thigh;
+        this.shins[i].rotation.x = shin;
       }
     }
   }

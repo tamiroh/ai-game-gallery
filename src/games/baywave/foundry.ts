@@ -1,5 +1,10 @@
 import { type Scenery, cream } from "./scenery";
-import { foundry } from "./machine";
+import { clockmakers } from "./automata-bench";
+import { loftGallery } from "./foundry-loft";
+import { foundry, wisteria } from "./machine";
+import { railwayShop } from "./station-shops";
+import { wisteriaStation } from "./wisteria-station";
+import { stationGardens } from "./heritage-square";
 import { Grounds } from "./grounds";
 import { TAU, dice } from "./map";
 import { Fx, tone, type Kit, type V } from "./kit";
@@ -188,9 +193,13 @@ function mill(g: Grounds) {
 export function workshops(s: Scenery) {
   const g = new Grounds(s, foundry.x, foundry.z);
   mill(g);
+  loftGallery(g);
+  clockmakers(g);
   yard(g);
   gantry(g);
   g.finish();
+  stationGardens(s, wisteria.x);
+  wisteriaStation(s);
 }
 
 function stack(g: Grounds, x: number, z: number, h: number, seed: number) {
@@ -310,11 +319,12 @@ function yard(g: Grounds) {
   const r = dice(3819);
   g.draw((k) => {
     for (const rail of [-83.6, 88.94, 95.227]) {
-      k.flat(0, 0.008, rail, 202, 3.161, 0x937d70, Fx.deck);
+      const offset = rail < 0 ? 0 : 6.615;
+      k.flat(offset, 0.008, rail, 202 - offset * 2, 3.161, 0x937d70, Fx.deck);
       for (const d of [-1, 1]) {
         const z = rail + 0.845 * d;
-        k.box(0, 0.017, z, 202, 0.029, 0.242, iron, Fx.panel);
-        k.box(0, 0.034, z, 202, 0.016, 0.117, 0x8b8172, Fx.chrome);
+        k.box(offset, 0.017, z, 202 - offset * 2, 0.029, 0.242, iron, Fx.panel);
+        k.box(offset, 0.034, z, 202 - offset * 2, 0.016, 0.117, 0x8b8172, Fx.chrome);
       }
     }
     for (const s of [-1, 1]) {
@@ -335,7 +345,7 @@ function yard(g: Grounds) {
   });
   g.detail(0, 0, 214, (k) => {
     for (const z of [-83.6, 88.94, 95.227])
-      for (let i = 0; i < 198; i++) {
+      for (let i = z < 0 ? 0 : 12; i < 198; i++) {
         k.flat(-99 + i, 0.022, z, 0.364, 2.949, tone(0x6c4532, 0.719 + r() * 0.628), Fx.deck);
       }
   });
@@ -469,39 +479,7 @@ function gantry(g: Grounds) {
   for (const sign of [-1, 1]) {
     for (let j = 0; j < 2; j++) {
       const x = (30 + 17 * j) * sign;
-      const brand = (["jazz", "piano", "cafe", "works"] as const)[j + (sign > 0 ? 2 : 0)];
-      carriage(g, x, j % 2 === 0 ? 88.945 : 95.227, j === 0 ? 4 : 2, brand);
+      railwayShop(g, x, j + (sign > 0 ? 2 : 0));
     }
   }
-}
-
-function carriage(g: Grounds, x: number, z: number, shop: number, brand: Emblem) {
-  g.draw((k) =>
-    k.local(x, 0, z, 0, () => {
-      k.box(0, 1.711, 0, 15.641, 1.77, 4.271, shop === 2 ? clay : marine, Fx.panel);
-      k.box(0, 0.946, 0, 15.918, 0.374, 4.41, iron, Fx.panel);
-      k.box(0, 4.156, 0, 15.624, 0.597, 4.316, brick, Fx.panel);
-      k.oval(0, 4.69, 0, 16.332, 1.261, 4.617, cream, Fx.paint, 16, 7, 0, 0, 0, 0.447);
-      for (const s of [-1, 1]) {
-        k.box(7.682 * s, 3.244, 0, 0.33, 1.388, 4.318, marine, Fx.panel);
-        k.local(0, 0, s * 2.153, s < 0 ? Math.PI : 0, () => {
-          k.front(0, 3.181, 0, 15.211, 1.341, cream, Fx.shop, 3, 1, 0, shop + 1);
-          k.box(0, 2.431, 0.089, 15.879, 0.17, 0.266, brass, Fx.chrome);
-          k.box(0, 4.121, 0.059, 15.768, 0.061, 0.116, beam, Fx.lamp);
-          for (let i = 0; i <= 10; i++) k.box((i - 5) * 1.542, 3.331, 0.05, 0.131, 1.648, 0.234, marine);
-          badge(k, 0, 1.676, 0.048, 4.611, 1.177, brand);
-          for (const offset of [-6, -4.7, 4.7, 6]) {
-            k.rod([offset, 0.64, -3.181], [offset, 0.64, -0.416], 0.643, iron, Fx.paint, 12);
-            k.rod([offset, 0.617, -0.624], [offset, 0.617, -0.347], 0.41, brass, Fx.chrome, 12);
-          }
-          k.box(0, 2.08, 0.416, 12.847, 0.173, 1.021, 0xc27951, Fx.deck);
-          k.box(0, 4.147, 0.612, 11.785, 0.164, 1.373, iron, Fx.panel);
-        });
-      }
-    }),
-  );
-  g.solid(x, z, 15.875, 4.715, 5.331);
-  g.guest(x + 1.291, z + 3.641, Math.PI - 0.75);
-  g.guest(x + 2.666, z + 3.423, Math.PI + 0.816);
-  g.lamp(x, z + 3.411, 12.38, 0xffc051, 0.513);
 }

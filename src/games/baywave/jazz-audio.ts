@@ -27,7 +27,7 @@ function table(key: number, muted: boolean) {
     return data[j] + (p - j) * (data[j + 1] - data[j]);
   };
 }
-function horn(score: Score) {
+export function horn(score: Score) {
   const { add, r } = score;
   const reeds = new Map<number, [(x: number) => number, (x: number) => number]>();
   let prev = 58,
@@ -77,7 +77,7 @@ function horn(score: Score) {
     prev = key;
   };
 }
-function upright({ add, r }: Score, at: number, key: number, v: number) {
+export function upright({ add, r }: Score, at: number, key: number, v: number) {
   const f = hz(key);
   let knock = 0,
     sound = 0;
@@ -111,7 +111,7 @@ function chord({ add, r }: Score, at: number, notes: number[], v: number, length
     });
   });
 }
-function ride({ add, r }: Score, at: number, v: number, accent = false) {
+export function ride({ add, r }: Score, at: number, v: number, accent = false) {
   const tint = 0.98 + r() * 0.077;
   let low = 0,
     mid = 0;

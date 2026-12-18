@@ -1,3 +1,4 @@
+import { bachiLift, odoriStep } from "./bon-odori";
 import * as T from "three";
 import { Fx, Kit, tone, type V } from "./kit";
 import { bandstand, dice, TAU, type Point } from "./map";
@@ -6,6 +7,16 @@ import { cream, iron, wood, type Scenery } from "./scenery";
 const scarlet = 0xcd3036,
   gold = 0xffb84e,
   black = 0x322139;
+function petals(k: Kit, y: number, r: number, c: number) {
+  const point = (a: number, t: number): V => {
+    const h = y + r * t * Math.cos(a);
+    return [r * t * Math.sin(a), h, 0.2533 - (h - 0.191) * 0.0788];
+  };
+  for (let j = 0; j < 5; j++) {
+    const a = (TAU * j) / 5;
+    k.quad(point(a, 0.029), point(a + 0.54, 0.626), point(a, 1), point(a - 0.54, 0.626), c);
+  }
+}
 function robe(k: Kit, style: number) {
   const fabric = [0x325ca7, 0x0b8075, 0xb43467, 0x732b67][style];
   const sash = style % 2 ? scarlet : gold;
@@ -15,21 +26,53 @@ function robe(k: Kit, style: number) {
   k.oval(0, 1.138, 0, 0.491, 0.597, 0.396, fabric, Fx.paint, 9, 5, 0, 0, 0, 0.621);
   k.post(0, 0.901, 0, 0.228, 0.213, sash, Fx.paint, 10);
   k.post(0, 0.988, 0, 0.235, 0.026, cream, Fx.paint, 10);
-  k.box(0, 1.039, 0.217, 0.33, 0.214, 0.155, sash);
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.3999,
-      y = 0.357 + i * 0.056,
-      r = 0.271 - y * 0.076;
-    k.oval(r * Math.sin(a), y, r * Math.cos(a), 0.064, 0.059, 0.064, cream, Fx.paint, 6, 4);
+  const bow = tone(sash, 1.154);
+  for (const sign of [-1, 1]) {
+    k.oval(sign * 0.118, 1.042, 0.236, 0.233, 0.196, 0.128, bow, Fx.paint, 6, 4, 0, 0, sign * 0.271, 0.62);
+    k.box(sign * 0.089, 0.915, 0.232, 0.103, 0.217, 0.051, sash, Fx.paint, 0, 0, sign * 0.49);
+    k.rod([sign * 0.051, 1.035, 0.309], [sign * 0.191, 1.077, 0.298], 0.011, cream, Fx.paint, 4);
   }
+  k.box(0, 1.035, 0.292, 0.097, 0.095, 0.082, cream);
+  for (let i = 0; i < 10; i++)
+    k.local(0, 0, 0, (TAU * i) / 10, () => {
+      const place = 0.385 + ((i * 3 + style) % 4) * 0.042;
+      petals(k, place, 0.065, cream);
+      petals(k, place + 0.269, 0.046, style % 2 ? sash : 0xffd0b2);
+    });
   k.box(0.024, 1.259, -0.185, 0.052, 0.356, 0.043, sash, Fx.paint, 0, 0, -0.564);
   k.box(-0.027, 1.257, -0.182, 0.056, 0.353, 0.042, cream, Fx.paint, 0, 0, 0.54);
   k.post(0, 1.277, 0, 0.091, 0.267, skin);
   k.oval(0, 1.619, 0, 0.374, 0.419, 0.381, skin, Fx.paint, 9, 6);
   k.oval(0, 1.697, 0.043, 0.404, 0.359, 0.391, black, Fx.paint, 9, 6, 0, 0, 0, 0.788);
-  k.oval(0, 1.864, 0.104, 0.257, 0.224, 0.249, black, Fx.paint, 8, 5);
-  k.oval(0.171, 1.757, 0.068, 0.17, 0.157, 0.083, scarlet, Fx.paint, 7, 5);
+  if (style === 1) {
+    for (const d of [-1, 1]) k.oval(0.134 * d, 1.784, 0.138, 0.184, 0.187, 0.183, black, Fx.paint, 7, 5);
+  } else if (style === 3) {
+    k.oval(0, 1.645, 0.127, 0.402, 0.342, 0.247, black, Fx.paint, 8, 5, 0, 0, 0, 0.673);
+    k.oval(0, 1.799, -0.111, 0.331, 0.124, 0.172, black, Fx.paint, 8, 4, 0, 0, 0.08);
+  } else {
+    k.oval(0, 1.864, 0.104, 0.257, 0.224, 0.249, black, Fx.paint, 8, 5);
+    k.post(0, 1.821, 0.112, 0.133, 0.042, sash, Fx.paint, 9);
+  }
+  const c = style % 2 ? 0xffc747 : 0xff586f;
+  for (let i = 0; i < 5; i++)
+    k.oval(
+      0.175 + 0.055 * Math.cos((i * TAU) / 5),
+      1.76 + 0.055 * Math.sin((i * TAU) / 5),
+      0.003,
+      0.082,
+      0.081,
+      0.069,
+      c,
+      Fx.paint,
+      5,
+      3,
+    );
+  k.oval(0.176, 1.76, -0.016, 0.064, 0.064, 0.083, cream, Fx.paint, 5, 4);
+  k.rod([0.133, 1.692, 0.014], [0.189, 1.887, 0.039], 0.011, gold, Fx.paint, 4);
+  k.oval(0.189, 1.9, 0.039, 0.05, 0.061, 0.055, scarlet, Fx.paint, 5, 3);
   for (const side of [-1, 1]) {
+    k.rod([0, 1.534, -0.177], [side * 0.034, 1.546, -0.173], 0.008, 0x8e342e, Fx.paint, 5);
+    k.oval(0.106 * side, 1.577, -0.145, 0.05, 0.023, 0.029, tone(skin, 0.908), Fx.paint, 6, 3, 0, -0.417 * side);
     k.oval(0.073 * side, 1.614, -0.183, 0.032, 0.043, 0.026, black, Fx.paint, 6, 4);
     k.oval(0.172 * side, 1.607, 0.016, 0.076, 0.196, 0.153, black, Fx.paint, 7, 5);
   }
@@ -47,6 +90,21 @@ function fanArm(k: Kit, style: number, side: number) {
   k.oval(0.089, -0.02, -0.483, 0.279, 0.271, 0.026, scarlet, Fx.paint, 10, 6);
   for (let j = -3; j <= 3; j++)
     k.rod([0.084, -0.211, -0.431], [0.096 + 0.052 * j, 0.094 - 0.011 * j * j, -0.432], 0.009, wood, Fx.paint, 4);
+}
+export function festivalGuest(k: Kit, style: number) {
+  robe(k, style);
+  for (const side of [-1, 1]) {
+    k.local(0.113 * side, 0, side * 0.063, side * 0.219, () => sandals(k));
+    k.local(0.199 * side, 1.331, 0, side < 0 ? 0.11 : -0.18, () => {
+      k.pitch(0, side < 0 ? -0.459 : 0.236 + 0.149 * style, () => fanArm(k, style, side));
+    });
+  }
+}
+function sandals(k: Kit) {
+  k.post(0, 0, 0, 0.084, 0.324, cream, Fx.paint, 6);
+  k.oval(0, 0.042, -0.071, 0.163, 0.091, 0.322, wood, Fx.paint, 7, 4, 0, 0, 0, 0.67);
+  k.oval(0, 0.087, -0.058, 0.144, 0.102, 0.247, cream, Fx.paint, 7, 4);
+  for (const d of [-1, 1]) k.rod([0, 0.132, -0.157], [d * 0.074, 0.093, -0.037], 0.013, scarlet, Fx.paint, 4);
 }
 function dancers(s: Scenery) {
   const group = new T.Group();
@@ -72,12 +130,14 @@ function dancers(s: Scenery) {
       fanArm(k, style, side);
       return batch();
     });
-    const phases = Array.from({ length: dancers }, () => [r() * 0.476, r() * 0.244 + 0.806, r() - 0.5]);
+    const phases = Array.from({ length: dancers }, (_, j) => {
+      const lag = r() * 0.476,
+        size = r() * 0.244 + 0.806;
+      return { lag, size, position: odoriStep(4 * j + style, r() - 0.5, lag, size) };
+    });
     return { body, arms, phases };
   });
-  k.post(0, 0, 0, 0.084, 0.324, cream, Fx.paint, 6);
-  k.oval(0, 0.042, -0.071, 0.163, 0.091, 0.322, wood, Fx.paint, 7, 4, 0, 0, 0, 0.67);
-  k.oval(0, 0.087, -0.058, 0.144, 0.102, 0.247, cream, Fx.paint, 7, 4);
+  sandals(k);
   const feet = new T.InstancedMesh(k.build(), s.view.material, dancers * 8);
   feet.instanceMatrix.setUsage(T.DynamicDrawUsage);
   feet.frustumCulled = false;
@@ -86,18 +146,13 @@ function dancers(s: Scenery) {
     group.visible = (p.x - bandstand.x) ** 2 + (p.z - bandstand.z) ** 2 < 142 ** 2;
     if (!group.visible) return;
     patterns.forEach(({ body, arms, phases }, style) => {
-      phases.forEach(([lag, size, offset], j) => {
+      phases.forEach(({ lag, size, position }, j) => {
         const idx = 4 * j + style;
         const phase = time * Math.PI * 2 + lag;
-        const inner = idx < 20;
-        const radius = (inner ? 9.48 : 14.32) + offset + 0.092 * Math.sin(phase * 0.5);
-        const speed = 0.463;
-        const angle = (inner ? idx / 20 : (idx - 20) / 28) * TAU - (time * speed) / radius;
-        const sway = Math.sin(phase);
-        const y = 0.052 + 0.032 * Math.cos(phase * 2);
-        const turn = angle + 1.15 + 0.401 * Math.sin(phase * 0.25);
-        base.position.set(radius * Math.sin(angle), y, radius * Math.cos(angle));
-        base.rotation.set(-0.026, turn, sway * 0.063, "YXZ");
+        const { x, y, z, turn } = position(time);
+        s.view.contacts.stamp(bandstand.x + x, bandstand.z + z, turn, 1.107 * size, 1.21 * size, 0.466, -0.021);
+        base.position.set(x, y, z);
+        base.rotation.set(-0.026, turn, Math.sin(phase) * 0.063, "YXZ");
         base.scale.setScalar(size);
         base.updateMatrix();
         body.setMatrixAt(j, base.matrix);
@@ -113,14 +168,21 @@ function dancers(s: Scenery) {
           limb.updateMatrix();
           limb.matrix.premultiply(base.matrix);
           arm.setMatrixAt(j, limb.matrix);
-          limb.position.set(
-            0.113 * side,
-            -y / size + 0.061 * Math.max(0, side * Math.cos(phase)),
-            -side * 0.121 * sway,
+          const foot = position(time, side);
+          s.view.contacts.stamp(
+            bandstand.x + foot.x - 0.057 * Math.sin(foot.turn) * size,
+            bandstand.z + foot.z - 0.057 * Math.cos(foot.turn) * size,
+            foot.turn,
+            0.312 * size,
+            0.527 * size,
+            0.638 * (1 - foot.y / 0.089),
+            -0.031,
           );
-          limb.rotation.set(0, 0.141 * side, 0);
+          limb.position.set(foot.x, foot.y, foot.z);
+          limb.rotation.set(0, foot.turn, 0);
+          limb.scale.setScalar(size);
           limb.updateMatrix();
-          limb.matrix.premultiply(base.matrix);
+          limb.scale.setScalar(1);
           feet.setMatrixAt(2 * idx + n, limb.matrix);
         });
       });
@@ -129,7 +191,7 @@ function dancers(s: Scenery) {
     feet.instanceMatrix.needsUpdate = true;
   };
 }
-function taiko(k: Kit) {
+export function taiko(k: Kit) {
   const dark = tone(wood, 0.548);
   k.rod([0, 0.27, 0], [0, 0.601, 0], 0.443, dark, Fx.paint, 14, 0.526);
   k.rod([0, 0.609, 0], [0, 0.935, 0], 0.526, wood, Fx.paint, 14, 0.459);
@@ -169,6 +231,7 @@ function musicians(s: Scenery) {
     group.add(player);
     k.local(0, 0, -3.193, 0, () => taiko(k));
     k.local(0, 0, -2.394, 0, () => robe(k, i));
+    for (const side of [-1, 1]) k.local(side * 0.149, 0, -2.39 + side * 0.075, side * 0.32, () => sandals(k));
     s.view.mesh(k, player);
     for (const side of [-1, 1]) {
       const joint: V = [side * 0.245, 1.303, -2.395];
@@ -178,8 +241,7 @@ function musicians(s: Scenery) {
       const arm = s.view.mesh(k, player);
       arm.position.set(...joint);
       beats.push((t) => {
-        const strike = Math.cos(t * Math.PI * 4 + (side * Math.PI) / 2 - Math.PI / 2);
-        arm.rotation.x = 0.881 - 0.836 * strike;
+        arm.rotation.x = bachiLift(t, side);
       });
     }
   }

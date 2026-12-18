@@ -14,6 +14,7 @@ import Golf from "./Golf.astro";
 import Cab from "./Cab.astro";
 import Tennis from "./Tennis.astro";
 import Icon from "./Icon.astro";
+import PlaceSearch from "./PlaceSearch.astro";
 import { places } from "./map";
 import game from "./index";
 import morning from "./assets/morning.webp?url";
@@ -297,8 +298,8 @@ import portrait from "./assets/morning-tall.webp?url";
           <h2 id="guide-title">How to play</h2>
           <p>
             <span class="day-guide">
-              Find {places.length} glowing tapes around Hibiki. Pick one on the map to set a route or call a taxi. Fast
-              travel to any tape you’ve collected.
+              Browse Sights on the map or look for {places.length} glowing tapes. Set a route, take a taxi nearby or
+              fast travel to any tape you’ve collected.
             </span>
             <span class="dream-guide">
               Wander as long as you like. Walk through a doorway or step into a photograph to drift into another dream.
@@ -326,7 +327,7 @@ import portrait from "./assets/morning-tall.webp?url";
             <dt>Ride or walk</dt>
             <dd>WASD or arrows</dd>
             <dt>Look around</dt>
-            <dd>Drag or J / L</dd>
+            <dd>Drag or IJKL</dd>
             <dt>Scooter / on foot</dt>
             <dd>E</dd>
             <dt>Boost / brake / horn</dt>
@@ -438,6 +439,16 @@ import portrait from "./assets/morning-tall.webp?url";
               <small>Hibiki City</small>
               <h2 id="map-title">Sound map</h2>
             </div>
+            <button
+              id="find-places"
+              aria-label="Find places"
+              title="Find places (/)"
+              aria-haspopup="dialog"
+              aria-controls="directory"
+            >
+              <Icon name="search" />
+              <span>Find places</span>
+            </button>
             <div class="map-tools">
               <Icon name="tape" />
               <b id="total">0 / {places.length}</b>
@@ -452,7 +463,7 @@ import portrait from "./assets/morning-tall.webp?url";
                 id="chart"
                 width="1456"
                 height="1456"
-                aria-label="Map of Hibiki City. Select a tape, ride, shop or street for a custom route."
+                aria-label="Map of Hibiki City. Choose a sight, tape, ride, shop or street for a route. Select a numbered circle to zoom in."
               ></canvas>
               <span class="compass">
                 <Icon name="go" /> N
@@ -490,6 +501,10 @@ import portrait from "./assets/morning-tall.webp?url";
                   <Icon name="music" />
                   Shops
                 </button>
+                <button id="sight-tab" aria-pressed="false">
+                  <Icon name="photo" />
+                  Sights
+                </button>
               </div>
               <template id="place-row">
                 <button class="place" aria-pressed="false">
@@ -522,6 +537,7 @@ import portrait from "./assets/morning-tall.webp?url";
           </div>
         </div>
       </section>
+      <PlaceSearch />
       <Jam />
       <SideB />
       <section id="photos" hidden aria-label="Photo mode">
@@ -1391,6 +1407,7 @@ import portrait from "./assets/morning-tall.webp?url";
     font-size: 24px;
   }
   #interact.gold {
+    transition-property: background, color;
     bottom: 12%;
     height: 46px;
     font-size: 15px;
@@ -1630,6 +1647,57 @@ import portrait from "./assets/morning-tall.webp?url";
     margin-bottom: 16px;
     padding: 0 4px;
   }
+  #find-places {
+    background: #0a1a3566;
+    color: #d4e8f9;
+    border: 1px solid #bbe4f44f;
+    border-radius: 24px;
+    font-size: 14px;
+    height: 40px;
+    width: min(29%, 236px);
+    gap: 10px;
+    justify-content: flex-start;
+    padding: 0 15px;
+    margin-left: auto;
+    margin-right: 12px;
+  }
+  #find-places :global(svg) {
+    color: var(--mint);
+  }
+  #find-places:hover {
+    border-color: var(--mint);
+  }
+  @media (max-width: 712px) {
+    .chart-top {
+      gap: 6px;
+    }
+    #find-places {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      justify-content: center;
+      margin-right: 3px;
+      flex: none;
+    }
+    #find-places span {
+      display: none;
+    }
+  }
+  @media (max-width: 359px) {
+    .chart-top .map-tools {
+      gap: 4px;
+      font-size: 13px;
+    }
+    .chart-top .map-tools > :global(svg) {
+      display: none;
+    }
+  }
+  @media (max-height: 560px) {
+    #find-places {
+      height: 30px;
+      font-size: 13px;
+    }
+  }
   .map-tools {
     font-size: 19px;
     gap: 9px;
@@ -1741,9 +1809,18 @@ import portrait from "./assets/morning-tall.webp?url";
     height: 38px;
     color: #aec2d9;
   }
-  @container (max-width:345px) {
+  @container (max-width:445px) {
     .tabs button :global(svg) {
       display: none;
+    }
+  }
+  @container (max-width:310px) {
+    .tabs {
+      gap: 1px;
+    }
+    .tabs button {
+      padding-inline: 1px;
+      font-size: 12px;
     }
   }
   .tabs button[aria-pressed="true"] {
@@ -1935,7 +2012,8 @@ import portrait from "./assets/morning-tall.webp?url";
   [data-flight="true"] :is(#switch-ride, #change),
   baywave-city:not([data-flight="true"]) :is(.air, #height-meter),
   [data-moving="walk"] :is(#speedometer, #brake),
-  [data-trip="true"] :is(#speedometer, #stick, .pedals, .keys, #target, #tag, #clock),
+  [data-trip="true"]:not([data-deck="true"]) #stick,
+  [data-trip="true"] :is(#speedometer, .pedals, .keys, #target, #tag, #clock),
   [data-sound="false"] :global(.unmuted),
   [data-sound="true"] :global(.muted),
   button:not([aria-pressed="true"]) :global(.stop),
@@ -2716,6 +2794,19 @@ import portrait from "./assets/morning-tall.webp?url";
       bottom: calc(var(--bottom) + 53px);
     }
   }
+  baywave-city[data-deck="true"] #interact.gold {
+    bottom: var(--bottom);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  @media (max-width: 555px) {
+    baywave-city[data-deck="true"] #interact.gold {
+      left: auto;
+      transform: none;
+      right: var(--right);
+      bottom: calc(var(--bottom) + 96px);
+    }
+  }
   [data-spectator="true"] #interact.gold {
     bottom: var(--bottom);
   }
@@ -2745,7 +2836,47 @@ import portrait from "./assets/morning-tall.webp?url";
     [data-spectator="true"] #trip {
       animation: fade-hint 0.55s ease 2.7s forwards;
     }
-    [data-spectator="true"] .status {
+    [data-spectator="true"] .status,
+    [data-spectator="true"] #district {
+      display: none;
+    }
+  }
+  baywave-city[data-coaster="true"] #trip {
+    min-width: 146px;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(115deg, #06313ae6, #10213cb0);
+    border-left: 3px solid #ffba49;
+    border-radius: 6px 15px 15px 6px;
+    padding: 7px 13px;
+    text-align: left;
+  }
+  baywave-city[data-coaster="true"] #trip b {
+    color: #fff2c6;
+    font-size: 14px;
+  }
+  @media (max-width: 735px) {
+    baywave-city[data-coaster="true"] #trip {
+      top: auto;
+      bottom: calc(var(--bottom) + 52px);
+      left: var(--left);
+      transform: none;
+      animation: none;
+      font-size: 12px;
+    }
+    baywave-city[data-coaster="true"] #trip b {
+      font-size: 12px;
+    }
+    baywave-city[data-coaster="true"] #interact.gold {
+      left: var(--left);
+      transform: none;
+      height: 39px;
+      font-size: 14px;
+    }
+    baywave-city[data-coaster="true"] #switch-seat {
+      bottom: var(--bottom);
+      height: 39px;
+    }
+    baywave-city[data-coaster="true"] .status {
       display: none;
     }
   }

@@ -44,11 +44,11 @@ function halt(section: number, at: number, curb: number, name: string) {
   };
 }
 export const busStops = [
-  halt(0, 219, 5.9, "Clover West"),
-  halt(0, -3, 5.9, "West Station"),
+  halt(0, 211, 5.9, "Clover West"),
+  halt(0, -11, 5.9, "West Station"),
   halt(1, -337, 5.9, "Shrine Hill"),
   halt(2, -389.5, 4.07, "Brick Lane"),
-  halt(3, -189, 6.55, "Prism West"),
+  halt(3, -198.4, 6.55, "Prism West"),
   halt(4, -635, 4.86, "Falls Gate"),
   halt(5, 291, 6.55, "Midtown"),
   halt(5, 570, 4.86, "Hibiki College"),

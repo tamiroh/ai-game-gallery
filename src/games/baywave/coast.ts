@@ -1,3 +1,4 @@
+import { beachShop } from "./surf-shops";
 import { Fx, Kit, pick, type V } from "./kit";
 import { person } from "./life";
 import { dice, pierHead, pierWalk, TAU } from "./map";
@@ -255,27 +256,10 @@ function promenade(s: Scenery) {
   for (const side of [-1, 1]) {
     const x = 799 + side * 18.94,
       z = 646.31;
-    k.local(x, 0, z, Math.PI, () => {
-      k.box(0, 2.882, 0, 14.223, 5.773, 8.692, side > 0 ? mint : coral, Fx.siding);
-      k.box(0, 5.792, 0, 15.2, 0.523, 9.83, white);
-      k.box(0, 6.391, 0, 4.711, 1.121, 2.39, iron);
-      for (const angle of [0, Math.PI]) {
-        k.local(0, 0, 0, angle, () => {
-          k.box(0, 2.143, 4.412, 12.34, 3.717, 0.203, iron);
-          k.front(0, 2.134, 4.526, 12.13, 3.478, cream, Fx.shop + (side > 0 ? 5 : 1));
-          for (let i = -2; i <= 2; i++) k.box(i * 2.077, 1.994, 4.569, 0.072, 4.163, 0.084, white);
-          k.box(0, 4.033, 5.132, 13.548, 0.154, 1.78, cream, Fx.roof, 0.15);
-          k.front(0, 4.882, 4.377, 6.726, 1.348, white, side > 0 ? Fx.sign : Fx.sign + 33);
-          k.box(0, 3.916, 5.847, 13.584, 0.239, 0.174, 0xffc982, Fx.lamp);
-        });
-      }
-    });
-    city.solid(x, z, 14.41, 9.11, 5.98);
-    s.view.lamps.lamp(x, 641.2, 15.48, 0xffce89, 0.828);
+    beachShop(s, x, z, side);
+    s.view.lamps.lamp(x, 641.2, 10.138, 0xffce89, 0.223);
     bench(k, x, 0.013, 653.39);
     city.solid(x, 653.39, 2.366, 0.796, 1.046);
-    vending(k, x - side * 7.935, 0, 644.598, Math.PI, true);
-    city.solid(x - side * 7.935, 644.598, 1.337, 0.891, 2.104);
     for (let i = 0; i < 5; i++) {
       const px = 799 + side * (5.641 + i * 6.234);
       k.post(px, 0, 656.94, 0.092, 3.687, blue);
@@ -283,29 +267,6 @@ function promenade(s: Scenery) {
       k.post(px, 4.278, 656.94, 0.277, 0.233, iron, Fx.paint, 8, 0.033);
       city.solid(px, 656.94, 0.207, 0.221, 3.741);
     }
-    for (let i = 0; i < 4; i++) {
-      const xx = 799 + side * (27.573 + i * 1.122);
-      k.local(xx, 0, 646, 0.127, () => {
-        k.oval(
-          0,
-          1.509,
-          0,
-          0.86,
-          3.57,
-          0.231,
-          [0xf65f31, 0xffda5f, 0x5bdbe2, 0xe24739][i],
-          Fx.white,
-          9,
-          7,
-          0,
-          0,
-          -0.103,
-        );
-        k.box(0, 1.509, 0.019, 0.076, 3.429, 0.254, cream, Fx.paint, 0, 0, -0.103);
-        k.box(0, 0.647, 0.211, 0.093, 0.394, 0.263, iron);
-      });
-    }
-    city.solid(799 + side * 29.156, 646, 4.511, 0.939, 3.381);
     k.local(799 + side * 8, 0.014, 651, 0.823 + side, () => person(k, 5127 + side, "stand"));
   }
   s.flush(494);

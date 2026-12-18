@@ -1,4 +1,5 @@
 import * as T from "three";
+import { limb } from "./limb";
 import { Kit, Fx, tone, type V } from "./kit";
 import { face } from "./citizens";
 import { TAU, clamp, dice, smooth } from "./map";
@@ -10,33 +11,10 @@ const white = 0xfff8e2,
   graphite = 0x182336,
   lime = 0xdeff42;
 export const teamColors = [0xf05640, 0x0abdb1];
-const up = new T.Vector3(0, 1, 0);
 function part(s: Scenery, parent: T.Object3D, draw: (k: Kit) => void) {
   const k = new Kit();
   draw(k);
   return s.view.mesh(k, parent);
-}
-function limb(first: T.Object3D, second: T.Object3D, len: number) {
-  const direction = new T.Vector3(),
-    hint = new T.Vector3(),
-    axis = new T.Vector3();
-  return (from: T.Vector3, to: T.Vector3, x: number, y: number, z: number) => {
-    const half = direction.subVectors(to, from).length() * 0.51;
-    direction.normalize();
-    hint.set(x, y, z);
-    hint.addScaledVector(direction, -direction.dot(hint)).normalize();
-    first.position.copy(from);
-    second.position
-      .copy(from)
-      .addScaledVector(direction, half)
-      .addScaledVector(hint, Math.sqrt(Math.max(0.001, len * len - half * half)));
-    axis.subVectors(second.position, from);
-    first.scale.y = axis.length();
-    first.quaternion.setFromUnitVectors(up, axis.normalize());
-    axis.subVectors(to, second.position);
-    second.scale.y = axis.length();
-    second.quaternion.setFromUnitVectors(up, axis.normalize());
-  };
 }
 function sneaker(k: Kit, trim: number, side: number) {
   k.oval(0, -0.043, -0.061, 0.158, 0.078, 0.321, 0x4b4871, Fx.rubber, 11, 5, -0.018, 0, 0, 0.531);
@@ -153,6 +131,8 @@ export function playerRig(s: Scenery, parent: T.Group, home: boolean) {
         k.post(0, 0.644, 0, 0.064, 0.068, top, Fx.paint, 10, 0.061);
       }),
       0.316,
+      0.51,
+      0.001,
     );
     const leg = limb(
       part(s, root, (k) => {
@@ -168,6 +148,8 @@ export function playerRig(s: Scenery, parent: T.Group, home: boolean) {
         for (let j = 0; j < 2; j++) k.post(0, 0.503 + 0.071 * j, 0, 0.074, 0.034, j ? trim : top, Fx.paint, 10);
       }),
       0.409,
+      0.51,
+      0.001,
     );
     const shoe = part(s, root, (k) => sneaker(k, top, side));
     const hand = part(s, root, (k) => {

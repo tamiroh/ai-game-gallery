@@ -1,4 +1,10 @@
 import * as T from "three";
+import { stationClock } from "./platform-clock";
+import { transferTable } from "./transfer-table";
+import { canaries } from "./canary-engine";
+import { toys } from "./clockwork-toys";
+import { brassElephant } from "./brass-elephant";
+import { gear } from "./wind-up";
 import { Fx, Kit, tone, type V } from "./kit";
 import { foundry, keyX, melody, impact, pitches } from "./machine";
 import { TAU } from "./map";
@@ -19,47 +25,6 @@ const orange = 0xff7132,
 const spectrum = [
   0xff4b54, 0xff6736, 0xf9b524, 0xede132, 0x93db3a, 0x3ed578, 0x11c8d2, 0x298ce4, 0x7c5cf7, 0xcd48d8, 0xf75189,
 ];
-function gear(k: Kit, r: number, n: number, c: number) {
-  const bar = r * 0.084;
-  const thick = Math.min(0.61, bar * 1.614);
-  const spoke = (i: number, d: number, z: number): V => [Math.cos((i * TAU) / n) * d, Math.sin((i * TAU) / n) * d, z];
-  for (let i = 0; i < n; i++) {
-    const a = (i * TAU) / n;
-    const tooth = r + bar * 0.355;
-    k.box(tooth * Math.cos(a), tooth * Math.sin(a), 0, bar * 1.433, (2.93 * r) / n, thick, c, Fx.chrome, 0, 0, a);
-    for (const d of [0, 0.16]) {
-      const rad = r * (0.926 - d * 0.863);
-      k.rod(
-        spoke(i, rad, 0),
-        spoke(i + 1, rad, 0),
-        r * (d ? 0.043 : 0.119),
-        d ? edge : c,
-        Fx.chrome,
-        8,
-        r * (d ? 0.043 : 0.119),
-        false,
-      );
-    }
-    if (i % 4 === 0) {
-      k.box(
-        r * 0.532 * Math.cos(a),
-        r * 0.532 * Math.sin(a),
-        0,
-        r * 0.791,
-        bar * 1.73,
-        thick * 0.823,
-        c,
-        Fx.chrome,
-        0,
-        0,
-        a,
-      );
-      k.rod(spoke(i, r * 0.932, 0), spoke(i, r * 0.932, bar * 1.741), bar * 0.417, linen, Fx.lamp, 7);
-    }
-  }
-  k.rod([0, 0, -thick], [0, 0, thick], r * 0.223, brass, Fx.chrome, 20);
-  k.rod([0, 0, thick * 0.911], [0, 0, thick * 1.31], r * 0.161, navy, Fx.chrome, 8);
-}
 function barrel(k: Kit) {
   const r = 4.46;
   k.rod([-12.377, 0, 0], [12.377, 0, 0], r, 0x7c3226, Fx.deck, 64);
@@ -186,6 +151,11 @@ export function automaton(s: Scenery) {
   const show = new T.Group(),
     k = new Kit();
   show.position.set(foundry.x, 0, foundry.z);
+  const table = transferTable(s);
+  const platform = stationClock(s);
+  const birds = canaries(s, show);
+  const display = toys(s, show);
+  const elephant = brassElephant(s, show);
   s.view.scene.add(show);
   const attach = (x: number, y: number, z: number) => {
     const mesh = s.view.mesh(k, show);
@@ -270,9 +240,14 @@ export function automaton(s: Scenery) {
     return { ball, keys, z, y, radius, markers, halo: ring(cream, false), sparks: ring(ballColor, true) };
   });
   return (sim: Simulation, time: number) => {
+    table(time);
+    platform(sim.hour, time);
     const p = sim.p;
     show.visible = Math.abs(p.x - foundry.x) < 142 && Math.abs(p.z - foundry.z) < 154 && !sim.flying;
     if (!show.visible) return;
+    elephant(time);
+    display(time);
+    birds(time);
     cylinder.rotation.x = (time * TAU) / 8;
     for (const gear of gears) gear.mesh.rotation.z = ((time * TAU) / 4) * gear.ratio;
     for (const { mesh, sign, snare } of beaters) {

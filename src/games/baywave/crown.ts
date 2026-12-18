@@ -1,6 +1,9 @@
 import { Fx, Kit, type V } from "./kit";
 import { TAU } from "./map";
 import { badge } from "./signs";
+import { roseWalk } from "./rose-walk";
+import { irisPool } from "./iris-pool";
+import { crownArcade } from "./crown-arcade";
 import { Grounds } from "./grounds";
 import { shaft, floorSlab, profile, type Section } from "./skyscrapers";
 import { crownTower, loungeAngle } from "./visits";
@@ -249,14 +252,14 @@ function lounge(k: Kit) {
 }
 function arcade(g: Grounds) {
   const k = g.s.kit;
+  const windows: ((t: number) => void)[] = [];
   for (const d of [-1, 1]) {
     const x = 78 * d,
       turn = -Math.PI * 0.5 * d;
-    for (let i = 0; i < 2; i++) {
-      const z = i === 0 ? -42 : 48;
-      g.structure(x, z, 29, 71, 23.73);
+    for (const z of [-42, 48]) {
+      const update = crownArcade(g.s, g.x + x, g.z + z, d, z < 0);
+      if (update) windows.push(update);
       k.local(g.x + x, 0, g.z + z, turn, () => {
-        k.box(0, 2.512, 0, 70.882, 4.973, 28.653, onyx, Fx.panel);
         for (let j = 0; j < 4; j++) {
           const side = j % 2 === 0;
           const w = side ? 70.881 : 28.692,
@@ -278,10 +281,6 @@ function arcade(g: Grounds) {
         k.box(0, 25.562, 0, 66.537, 0.26, 25.331, 0x354359, Fx.panel);
         for (let j = -2; j <= 2; j++) k.box(j * 12.656, 25.939, 0, 8.794, 1.238, 15.134, 0x396e82, Fx.glass);
       });
-      for (let j = -2; j <= 2; j++) {
-        const brand = [17, 3, 16, 1, 6, 4, 13, 20, 22, 2][j + 2 + i * 5];
-        g.shop(x - 14.42 * d, z + j * 14.14, 14.101, brand, turn);
-      }
     }
     for (let i = 0; i < 10; i++) {
       g.tree(97 * d, -79 + i * 18.473, 8.26, i % 3);
@@ -293,6 +292,7 @@ function arcade(g: Grounds) {
     }
     for (let i = 0; i < 4; i++) g.post(d * 59, -74 + i * 50.478);
   }
+  return windows;
 }
 function plaza(g: Grounds) {
   g.draw((k) => {
@@ -368,13 +368,18 @@ export function crownCenter(s: Scenery) {
   lobby(g);
   s.flush(1724);
   plaza(g);
-  arcade(g);
+  const windows = arcade(g);
   g.finish();
+  const pool = irisPool(s);
+  const garden = roseWalk(s);
   const k = new Kit();
   lounge(k);
   const seats = s.view.mesh(k);
   seats.position.set(x, level, z);
-  return (sim: Simulation) => {
+  return (sim: Simulation, t: number) => {
+    pool(t);
+    garden(t);
+    for (const update of windows) update(t);
     seats.visible = sim.trip === "lounge" || (sim.flying && Math.hypot(sim.p.x - x, sim.p.z - z) < 338);
     seats.rotation.y = -loungeAngle(sim.trip === "lounge" ? sim.tripTime : sim.seconds);
   };
