@@ -76,9 +76,10 @@ const vertex = `
   uniform float t;
   varying vec3 world,nrm,albedo,local;
   varying vec2 st;
-  flat varying int kind;
+  varying highp float materialId;
   void main(){
-    kind=int(tint.a+.5);
+    materialId=tint.a;
+    int kind=int(materialId+.5);
     vec3 p=position;
     vec3 n=normal;
     local=position;
@@ -160,7 +161,7 @@ const fragment = `
   uniform mat4 shadowVP;
   varying vec3 world,nrm,albedo,local;
   varying vec2 st;
-  flat varying int kind;
+  varying highp float materialId;
   float sat(float x){return clamp(x,0.,1.);}
   float shade(vec3 pos,float angle){
     vec3 p=(shadowVP*vec4(pos,1.)).xyz*.5+.5;
@@ -226,6 +227,7 @@ const fragment = `
     return a*b+.191*(a+b);
   }
   void main(){
+    int kind=int(materialId+.5);
     vec3 p=world-origin,ro=cameraPosition-origin;
     vec3 v=world-cameraPosition;
     float d=length(v);

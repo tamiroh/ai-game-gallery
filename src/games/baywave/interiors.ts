@@ -1,11 +1,11 @@
-import * as T from "three";
+import type { WebGLRenderer } from "three";
+import { PaintAtlas } from "./paint-atlas";
 import { narrowPrints, townPrint } from "./wall-prints";
 import { shopNames } from "./prints";
 import { dice, TAU } from "./map";
 import { pick } from "./kit";
 
 export const roomRows = 21;
-const rooms = roomRows * 8;
 const width = 384;
 const colors = ["#ef5744", "#95cad6", "#f8d067", "#34857a", "#f68683", "#f2ca9e", "#60a5c9", "#6b4263", "#ebf0e4"];
 const ink = "#241f34",
@@ -14,11 +14,9 @@ const ink = "#241f34",
   brass = "#e6ad51",
   rose = "#ff6856";
 const food = [1, 2, 6, 7, 11];
-export function interiors() {
-  const sheet = document.createElement("canvas");
-  sheet.width = width * 8;
-  sheet.height = (width / 2) * (rooms / 8);
-  const c = sheet.getContext("2d")!;
+export function interiors(renderer: WebGLRenderer) {
+  const sheet = new PaintAtlas(8, roomRows, width);
+  const c = sheet.context;
   const r = dice(4499);
   const hue = () => pick(r, colors);
   type Dye = string | CanvasGradient;
@@ -939,13 +937,7 @@ export function interiors() {
       text("THIS   WEEK   ONLY", 256, 210, 395, 42, paper);
     } else townPrint(c, id - 10);
   };
-  for (let i = 0; i < rooms; i++) {
-    c.save();
-    c.translate((i % 8) * width, (Math.floor(i / 8) * width) / 2);
-    c.scale(width / 512, width / 512);
-    c.beginPath();
-    c.rect(0, 0, 512, 256);
-    c.clip();
+  return sheet.paint(renderer, (i) => {
     if (i < 24) back(i);
     else if (i < 48) middle(i - 24);
     else if (i < 72) displayWindow(i - 48);
@@ -962,9 +954,5 @@ export function interiors() {
     else if (i < 152) feature(i - 128);
     else if (i < 160) patron(i - 152);
     else narrowPrints(c, i - 160);
-    c.restore();
-  }
-  const texture = new T.CanvasTexture(sheet);
-  texture.anisotropy = 4;
-  return texture;
+  });
 }

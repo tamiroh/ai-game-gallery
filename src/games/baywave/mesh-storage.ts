@@ -213,7 +213,6 @@ export class MeshStorage {
   }
   pack(geometry: BufferGeometry, far?: BufferGeometry) {
     const { position, tint, normal, uv } = geometry.attributes;
-    if (position.count < 768) return;
     const chunks: PackedMesh = [];
     const add = (target: BufferAttribute, kind: Kind) => {
       const a = target.array;
@@ -238,7 +237,7 @@ export class MeshStorage {
       chunks.push(
         lazy(
           n > a.byteLength * 0.887
-            ? { target, kind: "raw", bytes: bytesOf(a), length: 0, empty }
+            ? { target, kind: "raw", bytes: bytesOf(a).slice(), length: 0, empty }
             : { target, kind, bytes: out.slice(0, n), length, empty },
         ),
       );

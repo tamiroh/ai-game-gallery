@@ -20,7 +20,7 @@ export function concertMaterial(light: Light, club = false) {
     vertexShader: `
     attribute vec4 tint;
     varying vec3 world,nrm,albedo;
-    flat varying int kind;
+    varying highp float materialId;
     void main(){
       vec4 point=vec4(position,1.);
       vec3 face=normal;
@@ -31,7 +31,7 @@ export function concertMaterial(light: Light, club = false) {
       world=(modelMatrix*point).xyz;
       nrm=normalize((vec4(normalMatrix*face,0.)*viewMatrix).xyz);
       albedo=tint.rgb/255.;
-      kind=int(tint.a+.5);
+      materialId=tint.a;
       gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
     }`,
     fragmentShader: `
@@ -42,7 +42,7 @@ export function concertMaterial(light: Light, club = false) {
     uniform mat4 shadowVP;
     uniform float shadowStep,rhythm;
     varying vec3 world,nrm,albedo;
-    flat varying int kind;
+    varying highp float materialId;
     float sat(float a){return clamp(a,0.,1.);}
     float shadow(vec3 n,float angle){
       vec3 p=(shadowVP*vec4(world+n*(.0032+.0071*(1.-angle)),1.)).xyz*.5+.5;
@@ -77,6 +77,7 @@ export function concertMaterial(light: Light, club = false) {
     }
     #endif
     void main(){
+      int kind=int(materialId+.5);
       vec3 p=world-origin;
       vec3 n=normalize(nrm),albedoHere=albedo;
       vec3 view=normalize(cameraPosition-world);

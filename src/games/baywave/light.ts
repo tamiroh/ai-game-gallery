@@ -7,8 +7,7 @@ import { astronomy } from "./astronomy";
 import { Fx } from "./kit";
 import { jellyWalk } from "./moon-jellies";
 import { gait } from "./gait";
-import { leafPattern, leafTexture, fronds } from "./leaves";
-import { interiors } from "./interiors";
+import { leafPattern, fronds } from "./leaves";
 import { roomShader } from "./interior-light";
 import { northExtension } from "./signals";
 import { TownShade } from "./shade";
@@ -16,7 +15,7 @@ import * as T from "three";
 import roadUrl from "./assets/road.webp?url";
 import skyUrl from "./assets/sky.webp?url";
 import { dice, grid, lake, height, smooth, skyPond, rollerRink, TAU } from "./map";
-import { atlas, atlasRows, atlasColumns } from "./prints";
+import { atlasRows, atlasColumns } from "./prints";
 
 function grain() {
   const side = 256;
@@ -116,9 +115,9 @@ export function lighting(streets: StreetLighting) {
     skyImage: { value: weather },
     roadImage: { value: road },
     noiseImage: { value: grain() },
-    prints: { value: atlas() },
-    roomImage: { value: interiors() },
-    leaves: { value: leafTexture() },
+    prints: { value: new T.Texture() },
+    roomImage: { value: new T.Texture() },
+    leaves: { value: new T.Texture() },
     farShadow: { value: null as T.DepthTexture | null },
     farStrength: { value: 1 },
     farVP: { value: new T.Matrix4() },
@@ -472,7 +471,7 @@ export function surfaces(u: Light, hero = false) {
     ${gait}
     varying vec3 world,nrm,albedo;
     varying vec2 coords;
-    flat varying int kind;
+    varying highp float materialId;
     void main(){
       vec3 vertex=position;
       vec3 face=normal;
@@ -644,7 +643,7 @@ export function surfaces(u: Light, hero = false) {
       nrm=mat3(modelMatrix)*face;
       albedo=tint.rgb/255.;
       coords=uv;
-      kind=int(tint.w+.5);
+      materialId=tint.w;
       gl_Position=projectionMatrix*viewMatrix*p;
     }`,
     fragmentShader:
@@ -669,7 +668,7 @@ export function surfaces(u: Light, hero = false) {
     uniform bool hero;
     varying vec3 world,nrm,albedo;
     varying vec2 coords;
-    flat varying int kind;
+    varying highp float materialId;
     ${roomShader}
     ${leafPattern}
     float skylineShadow(vec3 n,float cosine){
@@ -702,6 +701,7 @@ export function surfaces(u: Light, hero = false) {
       return textureGrad(prints,(tile+.008+.984*fract(uv))/size,dFdx(uv)/size,dFdy(uv)/size);
     }
     void main(){
+      int kind=int(materialId+.5);
       if(reflected>3.5&&hero)discard;
       if(reflected>.5&&reflected<3.5&&world.y<(reflected>2.5?${lake.level}:reflected>1.5?streetLevel+.051:-1.89))discard;
       vec3 n=normalize(nrm);

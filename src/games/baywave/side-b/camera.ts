@@ -154,6 +154,7 @@ export class Viewfinder {
     this.rect.frustumCulled = false;
     this.screen.add(this.rect);
     this.shadow.colorWrite = false;
+    this.shade.texture.format = T.RedFormat;
     this.air(weather());
   }
   use(stage: Stage) {

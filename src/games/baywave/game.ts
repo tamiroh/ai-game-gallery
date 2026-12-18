@@ -6,6 +6,7 @@ import { animals, type Dive } from "./reef";
 import { durationOf } from "./field";
 import { helipads } from "./airspace";
 import { marinas } from "./water";
+import type { Progress } from "./districts";
 import { Opening } from "./opening";
 import { World } from "./world";
 import { GameAudio } from "./audio";
@@ -31,6 +32,15 @@ const panels: Partial<Record<Mode, string>> = {
 };
 const idle = { steer: 0, throttle: 0, fast: false, brake: false, look: 0 };
 const quality = ["Auto", "High", "Performance"];
+const launchKey = "baywave.starting";
+function preloadLimit() {
+  try {
+    const interrupted = sessionStorage.getItem(launchKey) === "1";
+    sessionStorage.setItem(launchKey, "1");
+    if (interrupted) return 0;
+  } catch {}
+  return 60;
+}
 const clickKey = new Map([
   ["KeyE", "change"],
   ["KeyC", "view"],
@@ -44,6 +54,7 @@ const clickKey = new Map([
   ["Escape", "pause"],
 ]);
 class BaywaveCity extends HTMLElement {
+  private readonly touch = navigator.maxTouchPoints > 0 || matchMedia("(any-pointer: coarse)").matches;
   private mode: Mode = "menu";
   private linkedDestination = -1;
   private previous: Mode = "menu";
@@ -102,12 +113,41 @@ class BaywaveCity extends HTMLElement {
     this.canvas = this.querySelector("#street")!;
     const label = this.querySelector<HTMLElement>("#stage")!;
     const level = this.querySelector<HTMLProgressElement>("#progress")!;
-    const progress = async (status: string, amount: number) => {
+    const interruption = "The graphics context was interrupted. Reload to continue from your last save.";
+    this.canvas.addEventListener(
+      "webglcontextlost",
+      (e) => {
+        e.preventDefault();
+        if (this.played) this.persist();
+        this.fail(interruption);
+      },
+      { signal },
+    );
+    const limit = this.touch ? preloadLimit() : Infinity;
+    let resumed = performance.now();
+    const progress: Progress = async (...step) => {
       signal.throwIfAborted();
-      label.textContent = status;
-      level.value = amount;
-      await new Promise<void>((resolve) => setTimeout(resolve, 4));
+      if (step.length) {
+        if (step[1] >= limit && this.opening?.active) await this.opening.waitForClose();
+        signal.throwIfAborted();
+        label.textContent = step[0];
+        level.value = step[1];
+      } else if (!document.hidden && performance.now() - resumed < 64) return;
+      const delay = step.length && this.touch && this.opening?.active ? 80 : 4;
+      await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      if (document.hidden && !signal.aborted) {
+        await new Promise<void>((resolve) => {
+          const resume = () => {
+            signal.removeEventListener("abort", resume);
+            resolve();
+          };
+          signal.addEventListener("abort", resume, { once: true });
+          document.addEventListener("visibilitychange", resume, { once: true, signal });
+        });
+      }
       signal.throwIfAborted();
+      if (this.mode === "error") throw new Error(interruption);
+      resumed = performance.now();
     };
     this.button("reload").addEventListener("click", () => window.location.reload(), { signal });
     const { settings, state } = read();
@@ -118,8 +158,10 @@ class BaywaveCity extends HTMLElement {
       signal,
       () => this.settings.muted || !this.settings.music,
       (active) => {
-        if (active) this.sound?.suspend();
-        else if (!signal.aborted && !document.hidden) this.sound?.resume();
+        if (active) {
+          this.sound?.suspend();
+          if (this.touch && !this.loading) this.game.scenery.suspend();
+        } else if (!signal.aborted && !document.hidden) this.sound?.resume();
         this.dirty = true;
         this.last = 0;
       },
@@ -135,19 +177,11 @@ class BaywaveCity extends HTMLElement {
       });
       this.hud = new Hud(this, this.game, signal, (id, pin) => this.select(id, pin));
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted || this.dataset.mode === "error") return;
       console.error(error);
       this.fail("The city needs WebGL 2. Turn on hardware acceleration in your browser, then try again.");
       return;
     }
-    this.canvas.addEventListener(
-      "webglcontextlost",
-      (e) => {
-        e.preventDefault();
-        this.fail("The graphics context was interrupted. Reload to continue from your last save.");
-      },
-      { signal },
-    );
     this.watch = new ResizeObserver(() => this.resize());
     this.watch.observe(this);
     this.bind();
@@ -178,6 +212,7 @@ class BaywaveCity extends HTMLElement {
           if (this.mode === "play" || this.mode === "photo" || this.mode === "jam") this.setMode("pause");
           this.persist();
           this.sound?.suspend();
+          if (this.touch && this.mode !== "dream") this.game.scenery.suspend();
         } else {
           this.last = 0;
           if (!this.opening?.active) this.sound?.resume();
@@ -432,6 +467,7 @@ class BaywaveCity extends HTMLElement {
     this.game.sim.speed = this.game.sim.steering = 0;
     this.hud.clear();
     this.setMode("dream");
+    if (this.touch) this.game.scenery.suspend();
     this.canvas.focus({ preventScroll: true });
     section.hidden = line.hidden = false;
     section.dataset.connecting = "true";
@@ -926,7 +962,7 @@ class BaywaveCity extends HTMLElement {
   private renderFrame = (now: number) => {
     if (!this.isConnected || this.mode === "error") return;
     this.frame = requestAnimationFrame(this.renderFrame);
-    if (document.hidden) return;
+    if (document.hidden || (this.touch && this.opening?.active)) return;
     const w = this.game,
       s = w.sim,
       play = this.mode === "play",
@@ -963,9 +999,21 @@ class BaywaveCity extends HTMLElement {
     }
     if (this.dirty || play || menu || this.mode === "photo" || this.mode === "jam") {
       this.measure(now);
-      w.tick(dt, play, menu, this.controls.values(), this.settings, this.sound?.clock.now);
+      try {
+        w.tick(dt, play, menu, this.controls.values(), this.settings, this.sound?.clock.now);
+      } catch (error) {
+        console.error(error);
+        if (this.played) this.persist();
+        this.fail("The city could not be drawn. Reload to continue from your last save.");
+        return;
+      }
       this.dirty = false;
       if (this.loading) {
+        if (this.touch) {
+          try {
+            sessionStorage.removeItem(launchKey);
+          } catch {}
+        }
         this.loading = false;
         this.dataset.ready = "true";
       }

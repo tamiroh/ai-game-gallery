@@ -1,4 +1,5 @@
 import { tanabata } from "./tanabata";
+import type { Progress } from "./districts";
 import { goldfish } from "./goldfish";
 import { festivalStalls } from "./yatai";
 import { foodRows } from "./summer-menu";
@@ -20,16 +21,21 @@ const vermilion = 0xcd3225,
   night = 0x272945;
 const paper = [0xff4a18, 0xffbb4c, 0xff4826, 0xffbe6d, 0xff6e93, 0xffcf72];
 
-export function summerFestival(s: Scenery) {
+export async function summerFestival(s: Scenery, progress: Progress) {
   hanabiPier(s);
+  await progress();
   foodStreet(s);
+  await progress();
   tanabata(s);
   garden(s);
   festivalWays(s);
+  await progress();
   cherryPark(s);
+  await progress();
   const pond = lotusGarden(s);
   stage(s);
   yagura(s);
+  await progress();
   const dancers = bonDance(s);
   const floating = riverLights(s);
   const fish = goldfish(s);

@@ -1,4 +1,5 @@
 import { hillDistance } from "./hillside";
+import type { Progress } from "./districts";
 import { canals, eastLand, isEastBridge, strait, strand } from "./eastbank";
 import { Fx, type V } from "./kit";
 import { height, mix, terrainLevel } from "./map";
@@ -30,7 +31,7 @@ function samples(a: number, b: number, lo: number, hi: number, start: number, en
   axis.push(b);
   return axis;
 }
-export function eastTerrain(s: Scenery) {
+export async function eastTerrain(s: Scenery, progress: Progress) {
   const k = s.kit;
   for (const r of eastLand) {
     const cols = Math.ceil(r.w / 131),
@@ -68,9 +69,13 @@ export function eastTerrain(s: Scenery) {
           park ? Fx.grass : Fx.tile,
           1,
         );
-        if (k.count > 5600) s.flush(1278);
+        if (k.count > 5600) {
+          s.flush(1278);
+          await progress();
+        }
       }
     s.flush(1361);
+    await progress();
   }
   for (const q of strait) {
     const { left, right, z } = q;

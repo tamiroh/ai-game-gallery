@@ -1,6 +1,7 @@
 import { dishes } from "./summer-menu";
 import { lettering } from "./signs";
-import * as T from "three";
+import type { WebGLRenderer } from "three";
+import { PaintAtlas } from "./paint-atlas";
 import { dice, TAU } from "./map";
 import { pick } from "./kit";
 
@@ -112,11 +113,9 @@ const outings = [
   ["MIRROR LAKE", "BOAT HOUSE", "#145179", "#f3ffdb"],
 ];
 const plates = ["52-91", "30-16", "27-50", "60-48", "12-19", "77-52", "81-36", "39-89"];
-export function atlas() {
-  const result = document.createElement("canvas");
-  result.width = atlasColumns * frame;
-  result.height = (atlasRows * frame) / 2;
-  const ctx = result.getContext("2d")!;
+export function atlas(renderer: WebGLRenderer) {
+  const sheet = new PaintAtlas(atlasColumns, atlasRows, frame);
+  const ctx = sheet.context;
   const rng = dice(245);
   const r = (x: number, y: number, w: number, h: number, col: string | CanvasGradient) => {
     ctx.fillStyle = col;
@@ -172,13 +171,7 @@ export function atlas() {
       r(x, yy - 6, w, 2, "#ffc28a");
     }
   };
-  for (let i = 0; i < atlasRows * atlasColumns; i++) {
-    ctx.save();
-    ctx.translate((i % atlasColumns) * frame, (Math.floor(i / atlasColumns) * frame) / 2);
-    ctx.scale(frame / 512, frame / 512);
-    ctx.beginPath();
-    ctx.rect(0, 0, 512, 256);
-    ctx.clip();
+  return sheet.paint(renderer, (i) => {
     if (i >= 168) lettering(ctx, i - 168);
     else if (i >= 160) {
       const [title, sub, bg, fg] = outings[i - 160];
@@ -483,9 +476,5 @@ export function atlas() {
         type(sub, 189, 149, 26, "#fff9dd", 306);
       }
     }
-    ctx.restore();
-  }
-  const tex = new T.CanvasTexture(result);
-  tex.anisotropy = 4;
-  return tex;
+  });
 }

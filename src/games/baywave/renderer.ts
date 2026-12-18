@@ -11,7 +11,9 @@ import { keep } from "./canal";
 import { jazzOrigin } from "./bluehour";
 import { crownTower, tropics, opera, stageCenter } from "./visits";
 import { gait } from "./gait";
-import { leafPattern, fronds } from "./leaves";
+import { leafPattern, leafTexture, fronds } from "./leaves";
+import { atlas } from "./prints";
+import { interiors } from "./interiors";
 import { mirrorLayer } from "./sightlines";
 import { SurfaceQuery } from "./surface-query";
 import { Contacts } from "./shade";
@@ -225,7 +227,8 @@ export class View {
     colorWrite: false,
     side: T.DoubleSide,
     vertexShader: `attribute vec4 tint;
-    varying vec2 coords;flat varying int kind;
+    varying vec2 coords;
+    varying highp float materialId;
     uniform float time,wet;
     ${fronds}
     ${gait}
@@ -238,12 +241,14 @@ export class View {
       #endif
       p=modelMatrix*p;
       if(tint.a==242.||tint.a==243.)p.xyz+=wind(p.xyz,time,wet)*(tint.a==242.?.764:fract(uv.x)*1.219);
-      kind=int(tint.a+.5);coords=uv;
+      materialId=tint.a;coords=uv;
       gl_Position=projectionMatrix*viewMatrix*p;
     }`,
-    fragmentShader: `varying vec2 coords; flat varying int kind;
+    fragmentShader: `varying vec2 coords;
+    varying highp float materialId;
     ${leafPattern}
     void main(){
+      int kind=int(materialId+.5);
       if(kind==242||kind==243){
         if(branch(coords,kind).a<.537)discard;
       }
@@ -326,6 +331,7 @@ export class View {
     this.quad.frustumCulled = false;
     this.postScene.add(this.quad);
     for (const target of [this.shadows, this.farShadows]) {
+      target.texture.format = T.RedFormat;
       const depth = target.depthTexture!;
       depth.compareFunction = T.LessEqualCompare;
       depth.minFilter = depth.magFilter = T.LinearFilter;
@@ -348,10 +354,15 @@ export class View {
     this.scene.remove(face, group);
     group.dispose();
     r.setRenderTarget(null);
-    r.initTexture(this.light.prints.value);
-    r.initTexture(this.light.roomImage.value);
+  }
+  prepareSigns() {
+    this.light.prints.value = atlas(this.renderer);
+  }
+  prepareWindows() {
+    this.light.roomImage.value = interiors(this.renderer);
   }
   prepareStreets() {
+    this.light.leaves.value = leafTexture();
     for (const { value } of [
       this.light.skyImage,
       this.light.roadImage,
@@ -362,16 +373,27 @@ export class View {
     ]) {
       if (value.image) this.renderer.initTexture(value);
     }
+    const sheet = this.light.leaves.value.image as HTMLCanvasElement;
+    sheet.width = sheet.height = 0;
   }
   resize(w: number, h: number, ratio = this.ratio) {
+    const low = ratio < 0.81;
+    let s = Math.min(window.devicePixelRatio, 1.8, Math.sqrt(2280000 / (w * h))) * ratio;
+    if (low) s = Math.min(s, Math.sqrt(920000 / (w * h)));
+    const W = Math.round(w * s),
+      H = Math.round(h * s);
+    if (
+      w === this.width &&
+      h === this.height &&
+      ratio === this.ratio &&
+      W === this.sceneBuffer.width &&
+      H === this.sceneBuffer.height
+    )
+      return;
     this.width = w;
     this.height = h;
     this.ratio = ratio;
-    this.low = ratio < 0.81;
-    let s = Math.min(window.devicePixelRatio, 1.8, Math.sqrt(2280000 / (w * h))) * ratio;
-    if (this.low) s = Math.min(s, Math.sqrt(920000 / (w * h)));
-    const W = Math.round(w * s),
-      H = Math.round(h * s);
+    this.low = low;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(W, H, false);
@@ -394,9 +416,13 @@ export class View {
   resolution(scale: number) {
     this.resize(this.width, this.height, clamp(scale, 0.56, 1.25));
   }
+  storageFor(kit: Kit) {
+    return kit.vertexCount >= 512 ? this.storage : undefined;
+  }
   mesh(k: Kit, parent: T.Object3D = this.scene) {
-    const m = k.mesh(this.material);
-    this.storage?.defer(m.geometry);
+    const storage = this.storageFor(k);
+    const m = k.mesh(this.material, !!storage);
+    storage?.defer(m.geometry);
     parent.add(m);
     return m;
   }
@@ -721,6 +747,27 @@ export class View {
     r.render(this.postScene, this.postView);
     this.frame++;
   }
+  releaseTargets() {
+    this.lastShadow.y = this.farPosition.y = 500;
+    this.lastReflect.y = this.lastSurface.y = 500;
+    this.light.glassProbe.value.w = 0;
+    this.light.cityImage.value = null;
+    this.light.streetImage.value = null;
+    this.rearActive = false;
+    for (const target of [
+      this.sceneBuffer,
+      this.shadows,
+      this.farShadows,
+      this.reflected,
+      this.rear,
+      this.street,
+      this.skyline,
+      this.small,
+      this.medium,
+      this.large,
+    ])
+      target.dispose();
+  }
   dispose() {
     this.nearSea.dispose();
     this.farSea.dispose();
@@ -746,19 +793,7 @@ export class View {
       this.light.occlusion,
     ])
       t.value.dispose();
-    for (const t of [
-      this.sceneBuffer,
-      this.shadows,
-      this.farShadows,
-      this.reflected,
-      this.rear,
-      this.street,
-      this.skyline,
-      this.small,
-      this.medium,
-      this.large,
-    ])
-      t.dispose();
+    this.releaseTargets();
     this.renderer.dispose();
   }
 }

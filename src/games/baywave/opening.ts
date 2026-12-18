@@ -13,6 +13,10 @@ export class Opening {
   get active() {
     return this.screen.open;
   }
+  waitForClose() {
+    if (!this.active) return;
+    return new Promise<void>((resolve) => this.screen.addEventListener("close", () => resolve(), { once: true }));
+  }
   constructor(
     private root: HTMLElement,
     signal: AbortSignal,
@@ -120,6 +124,7 @@ export class Opening {
     }, 3500);
   }
   private async resume() {
+    this.latest = -1;
     const key = ++this.cycle;
     const valid = () => this.active && this.cycle === key && !document.hidden;
     try {

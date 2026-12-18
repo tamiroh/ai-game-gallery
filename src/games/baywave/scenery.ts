@@ -5,7 +5,7 @@ import { Sightlines } from "./sightlines";
 import { Airspace } from "./airspace";
 import { Ground } from "./surfaces";
 import { Kit, Fx, pick, type V } from "./kit";
-import { City, dice, height, spawn, TAU, type Point } from "./map";
+import { City, dice, height, TAU, type Point } from "./map";
 import type { View } from "./renderer";
 
 function freeze(mesh: T.Mesh) {
@@ -13,8 +13,8 @@ function freeze(mesh: T.Mesh) {
   mesh.matrixAutoUpdate = false;
   mesh.matrixWorldAutoUpdate = false;
 }
-function fixed(mesh: T.Mesh) {
-  compact(mesh);
+function fixed(mesh: T.Mesh, temporary = false) {
+  compact(mesh, temporary);
   freeze(mesh);
   const g = mesh.geometry;
   for (const attribute of Object.values(g.attributes)) {
@@ -22,7 +22,7 @@ function fixed(mesh: T.Mesh) {
   }
   g.index?.onUpload(uploaded);
 }
-function compact(mesh: T.Mesh) {
+function compact(mesh: T.Mesh, temporary: boolean) {
   const g = mesh.geometry,
     sphere = g.boundingSphere!;
   if (sphere.radius > 127 || sphere.radius === 0) return;
@@ -48,7 +48,7 @@ function compact(mesh: T.Mesh) {
     .multiplyScalar(1 / unit);
   mesh.scale.setScalar(1 / unit);
   const p = g.attributes.position.array,
-    short = new Int16Array(p.length);
+    short = temporary ? new Int16Array(p.buffer, p.byteOffset, p.length) : new Int16Array(p.length);
   for (let i = 0; i < p.length; i += 3) {
     short[i] = Math.round((p[i] - center.x) * unit);
     short[i + 1] = Math.round((p[i + 1] - center.y) * unit);
@@ -132,14 +132,15 @@ export class Scenery {
   flush(range = 0, castsShadow = true) {
     if (!this.kit.count) return;
     const coarse = range > 227 ? this.kit.distantIndex() : undefined;
-    const mesh = this.kit.mesh(this.view.material);
+    const storage = this.view.storageFor(this.kit);
+    const mesh = this.kit.mesh(this.view.material, !!storage);
     if (!castsShadow) mesh.layers.disable(1);
     this.ground.add(mesh.geometry);
     const top = this.airspace.add(mesh.geometry);
     const { center, radius } = mesh.geometry.boundingSphere!;
     const x = center.x,
       z = center.z;
-    fixed(mesh);
+    fixed(mesh, !!storage);
     if (range > 0) {
       let lod;
       if (coarse && radius < 481) {
@@ -152,10 +153,12 @@ export class Scenery {
         this.variants.add(far);
         lod = { near, far, distance: 143 + radius };
       }
-      const beyond = (spawn.x - x) ** 2 + (spawn.z - z) ** 2 > (range + radius) ** 2;
-      const packed = beyond ? this.view.storage?.pack(mesh.geometry, lod?.far) : undefined;
+      const packed = storage?.pack(mesh.geometry, lod?.far);
       this.section({ mesh, x, z, top, range: range + radius, reflection: radius + 78 + top * 6.7, lod, packed });
-    } else this.view.scene.add(mesh);
+    } else {
+      storage?.defer(mesh.geometry);
+      this.view.scene.add(mesh);
+    }
     return mesh;
   }
   instances(
@@ -218,6 +221,20 @@ export class Scenery {
     this.variants.clear();
     this.resident.clear();
   }
+  private unload(zone: Section, data: PackedMesh) {
+    if (zone.lod) {
+      zone.lod.near.dispose();
+      zone.lod.far.dispose();
+    } else zone.mesh.geometry.dispose();
+    release(data);
+    zone.packed = data;
+    this.resident.delete(zone);
+  }
+  suspend() {
+    for (const [zone, data] of this.resident) this.unload(zone, data);
+    this.queued = true;
+    this.view.releaseTargets();
+  }
   prepare(p: Point & { y?: number }, instant = false) {
     const high = p.y ?? 0;
     const dx = this.anchor.x - p.x,
@@ -227,7 +244,8 @@ export class Scenery {
     this.queued = false;
     if (this.view.storage) {
       this.view.storage = undefined;
-      this.kit = new Kit(true);
+      this.kit.release();
+      this.ground.compact();
     }
     this.quality = low;
     this.anchor.set(p.x, high, p.z);
@@ -237,13 +255,7 @@ export class Scenery {
     for (const [q, data] of this.resident) {
       const radius = q.range * Math.max(1, reach) + 189;
       if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 <= radius ** 2) continue;
-      if (q.lod) {
-        q.lod.near.dispose();
-        q.lod.far.dispose();
-      } else q.mesh.geometry.dispose();
-      release(data);
-      q.packed = data;
-      this.resident.delete(q);
+      this.unload(q, data);
     }
     let budget = instant ? Infinity : 4;
     for (const block of this.blocks.values()) {

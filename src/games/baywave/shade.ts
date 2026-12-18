@@ -18,10 +18,10 @@ const cell = 2,
   columns = grid.width / cell,
   rows = grid.depth / cell;
 export class TownShade {
-  private values = new Uint8Array(columns * rows * 4);
-  texture = new T.DataTexture(this.values, columns, rows);
+  texture = new T.DataTexture(null, columns, rows);
   bake(city: City) {
-    const data = this.values;
+    const data = new Uint8Array(columns * rows * 4);
+    this.texture.image.data = data;
     for (const q of city.obstacles) {
       const h = q.top - q.bottom;
       if (h < 0.577) continue;
@@ -53,8 +53,7 @@ export class TownShade {
         }
     }
     this.texture.onUpdate = () => {
-      this.values = new Uint8Array(0);
-      this.texture.image.data = this.values;
+      this.texture.image.data = null;
     };
     this.texture.generateMipmaps = true;
     this.texture.minFilter = T.LinearMipmapLinearFilter;

@@ -216,6 +216,10 @@ export class World {
       view.prepareSkyline();
       const fleet = createFleet();
       const sites = await districts(s, fleet, progress);
+      await progress("Painting the signs", 83);
+      view.prepareSigns();
+      await progress("Opening the shutters", 84);
+      view.prepareWindows();
       await progress("Waking the streets", 85);
       view.prepareStreets();
       s.airspace.prepare(s.city);

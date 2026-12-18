@@ -59,7 +59,6 @@ const sea = "#133355",
 const side = 4864;
 const centerX = grid.west + grid.width / 2,
   centerZ = grid.north + grid.depth / 2;
-const scale = 0.75;
 export interface Frame extends Point {
   span: number;
 }
@@ -389,14 +388,45 @@ function eastMap(c: CanvasRenderingContext2D) {
     c.fillRect(1750 + d * 28.47, -21, 20, 68);
   }
 }
-export function mapBackground(city: City) {
-  const chart = document.createElement("canvas");
-  chart.width = chart.height = side * scale;
-  const c = chart.getContext("2d")!;
-  c.scale(scale, scale);
-  c.translate(side / 2 - centerX, side / 2 - centerZ);
-  paintMap(c, city);
-  return chart;
+export class MapBackground {
+  private sheet = document.createElement("canvas");
+  private tile?: Frame;
+  draw(c: CanvasRenderingContext2D, city: City, center: Point, span: number) {
+    const size = clamp(Math.ceil((span + 256) / 512) * 512, 1024, side);
+    const limit = (size - span) / 2 - 2;
+    let tile = this.tile;
+    if (
+      !tile ||
+      tile.span !== size ||
+      (size !== side && (Math.abs(tile.x - center.x) > limit || Math.abs(tile.z - center.z) > limit))
+    ) {
+      const chart = this.sheet;
+      const resolution = Math.min(size * 0.75, 2048);
+      if (chart.width !== resolution) chart.width = chart.height = resolution;
+      const buffer = chart.getContext("2d");
+      if (!buffer) {
+        this.tile = undefined;
+        c.save();
+        paintMap(c, city, undefined, { x: center.x, z: center.z, span });
+        c.restore();
+        return;
+      }
+      const scale = resolution / size;
+      const x = size === side ? centerX : Math.round(center.x * scale) / scale;
+      const z = size === side ? centerZ : Math.round(center.z * scale) / scale;
+      tile = this.tile = { x, z, span: size };
+      buffer.setTransform(scale, 0, 0, scale, resolution / 2 - x * scale, resolution / 2 - z * scale);
+      buffer.clearRect(x - size / 2, z - size / 2, size, size);
+      buffer.save();
+      paintMap(buffer, city, undefined, tile);
+      buffer.restore();
+    }
+    c.drawImage(this.sheet, tile.x - size / 2, tile.z - size / 2, size, size);
+  }
+  dispose() {
+    this.tile = undefined;
+    this.sheet.width = this.sheet.height = 0;
+  }
 }
 function courtyardMap(c: CanvasRenderingContext2D, city: City, inView: (b: Region) => boolean, lens?: Frame) {
   for (const q of city.courtyards) {
@@ -459,18 +489,19 @@ function courtyardMap(c: CanvasRenderingContext2D, city: City, inView: (b: Regio
   }
 }
 
-function paintMap(c: CanvasRenderingContext2D, city: City, lens?: Frame) {
+function paintMap(c: CanvasRenderingContext2D, city: City, lens?: Frame, region = lens) {
   const inView = (b: Region) =>
-    !lens || (Math.abs(b.x - lens.x) < (lens.span + b.w) / 2 + 4 && Math.abs(b.z - lens.z) < (lens.span + b.d) / 2 + 4);
+    !region ||
+    (Math.abs(b.x - region.x) < (region.span + b.w) / 2 + 4 && Math.abs(b.z - region.z) < (region.span + b.d) / 2 + 4);
   c.lineCap = c.lineJoin = "round";
   c.fillStyle = sea;
   c.fillRect(centerX - side / 2, centerZ - side / 2, side, side);
   const minX = centerX - side / 2,
     minZ = centerZ - side / 2;
-  const left = lens ? minX + 47 * Math.floor((lens.x - lens.span / 2 - minX - 24) / 47) : minX;
-  const top = lens ? minZ + 19 * Math.floor((lens.z - lens.span / 2 - minZ - 4) / 19) : minZ;
-  const right = lens ? lens.x + lens.span / 2 + 24 : centerX + side / 2;
-  const bottom = lens ? lens.z + lens.span / 2 + 4 : centerZ + side / 2;
+  const left = region ? minX + 47 * Math.floor((region.x - region.span / 2 - minX - 24) / 47) : minX;
+  const top = region ? minZ + 19 * Math.floor((region.z - region.span / 2 - minZ - 4) / 19) : minZ;
+  const right = region ? region.x + region.span / 2 + 24 : centerX + side / 2;
+  const bottom = region ? region.z + region.span / 2 + 4 : centerZ + side / 2;
   for (let i = top; i < bottom; i += 19) {
     for (let j = left; j < right; j += 47) {
       const x = j + Math.sin(i) * 16;
@@ -492,7 +523,7 @@ function paintMap(c: CanvasRenderingContext2D, city: City, lens?: Frame) {
     for (const b of shore)
       if (inView(b)) c.fillRect(b.x - b.w / 2 - edge, b.z - b.d / 2 - edge, b.w + edge * 2, b.d + edge * 2);
   }
-  if (!lens || right > 1216) eastMap(c);
+  if (!region || right > 1216) eastMap(c);
   c.fillStyle = "#3b7165";
   c.fillRect(highlands.x - highlands.w / 2, highlands.z - highlands.d / 2, highlands.w, highlands.d);
   c.fillStyle = grass;
@@ -1227,7 +1258,7 @@ const labels = [
 ];
 export function drawMap(
   canvas: HTMLCanvasElement,
-  chart: HTMLCanvasElement,
+  chart: MapBackground,
   sim: Simulation,
   yaw: number,
   mini: boolean,
@@ -1254,7 +1285,7 @@ export function drawMap(
     c.save();
     paintMap(c, sim.city, view);
     c.restore();
-  } else c.drawImage(chart, centerX - side / 2, centerZ - side / 2, side, side);
+  } else chart.draw(c, sim.city, mini ? sim.p : view, mini ? (Math.SQRT2 * n) / size : view.span);
   const loop = sim.trip === "bus" || (selected >= firstBus && selected < firstTransit);
   const service =
     sim.trip === "transit"

@@ -3,6 +3,7 @@ import { Fx, Kit, tone, pick } from "./kit";
 import { dice, TAU, height, inside } from "./map";
 import { hillDistance } from "./hillside";
 import { villages } from "./sunrise";
+import type { Progress } from "./districts";
 import { path, steps, onPath, handrail } from "./hillside-lanes";
 import { powerPole, shrub, type Scenery, iron, cream, wood } from "./scenery";
 import { pot } from "./architecture";
@@ -251,7 +252,7 @@ function pocketGardens(s: Scenery, trees: Grove) {
   }
   s.flush(246);
 }
-export function mountainTown(s: Scenery) {
+export async function mountainTown(s: Scenery, progress: Progress) {
   const trees = new Grove(s);
   const lane = (x: number, z: number, u: number, v: number) => path(s, x, z, u, v);
   for (const [i, [x, z, w, h]] of villages.entries()) {
@@ -284,7 +285,10 @@ export function mountainTown(s: Scenery) {
   path(s, 3283, -725, 3334, -725, 4.611, "stone");
   steps(s.kit, 3283, -725, 3334, -725, 4.351, tile);
   s.flush(689);
-  for (let i = 0; i < 10; i++) row(s, trees, i);
+  for (let i = 0; i < 10; i++) {
+    await progress();
+    row(s, trees, i);
+  }
   pocketGardens(s, trees);
   trees.finish();
 }

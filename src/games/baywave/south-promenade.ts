@@ -1,4 +1,5 @@
 import { festivalEdge } from "./festival-edge";
+import type { Progress } from "./districts";
 import { festivalSweets } from "./festival-sweets";
 import { wagasa } from "./wagasa";
 import { wagasaWalk } from "./wagasa-walk";
@@ -66,12 +67,13 @@ function paths(s: Scenery) {
     s.flush(448);
   }
 }
-export function southPromenade(s: Scenery) {
+export async function southPromenade(s: Scenery, progress: Progress) {
   paths(s);
   const g = new Grounds(s, 0, 0);
   windlass(g);
   const cargo = cargoStation(g);
   g.finish(317);
+  await progress();
   const shades = wagasa(s);
   const cross = 1379.979;
   walkway(
@@ -91,8 +93,10 @@ export function southPromenade(s: Scenery) {
   wagasaWalk(s, shades);
   festivalSweets(s, shades);
   shades.finish();
+  await progress();
   festivalEdge(s);
   const lion = guardian(s);
+  await progress();
   const ladder = rescueYard(s);
   const vessel = rescueLanding(s);
   return (time: number) => {

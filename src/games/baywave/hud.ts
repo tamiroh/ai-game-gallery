@@ -17,7 +17,7 @@ import { species, type Angling } from "./fishing";
 import { balloonPose } from "./aerostat";
 import { helipads, nearestPad } from "./airspace";
 import { Vector3 } from "three";
-import { drawMap, frame, mapBackground, mapHit, overview, tabFor } from "./cartography";
+import { drawMap, frame, MapBackground, mapHit, overview, tabFor } from "./cartography";
 import { district, height, inside, shore, places, venues, dist, type Point } from "./map";
 import { platforms as transitStops, transitLines } from "./transit";
 import { busStops } from "./cityloop";
@@ -33,7 +33,7 @@ export const two = (n: number) => String(n).padStart(2, "0");
 const countdown = (seconds: number) => Math.floor(Math.ceil(seconds) / 60) + ":" + two(Math.ceil(seconds) % 60);
 export class Hud {
   private ids = new Map<string, HTMLElement>();
-  private background: HTMLCanvasElement;
+  private background = new MapBackground();
   private map: HTMLCanvasElement;
   private frame = overview();
   private preview: Point[] = [];
@@ -62,7 +62,7 @@ export class Hud {
     select: (id: number, pin?: Point) => void,
   ) {
     this.sim = w.sim;
-    this.background = mapBackground(w.city);
+    signal.addEventListener("abort", () => this.background.dispose(), { once: true });
     for (const el of root.querySelectorAll<HTMLElement>("[id]")) this.ids.set(el.id, el);
     this.bars = Array.from(root.querySelectorAll<HTMLElement>(".equalizer i"));
     this.radar = this.el("radar") as HTMLCanvasElement;

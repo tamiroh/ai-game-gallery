@@ -405,7 +405,7 @@ function relief(x: number, z: number, beach: boolean) {
   const cut = (1 - center) * smooth(0, 0.583, y) * mix(0.108, 0.07, smooth(-882, -997, z));
   return terrainLevel(y - cut);
 }
-function terrain(s: Scenery) {
+async function terrain(s: Scenery, progress: Progress) {
   const k = s.kit;
   for (const area of outer) {
     const { x, z, w, d } = area;
@@ -462,7 +462,10 @@ function terrain(s: Scenery) {
         };
         part(0, split, grass ? 0x87a74c : 0xb9afaa, grass ? Fx.grass : Fx.tile);
         part(Math.max(split, 0), m, 0xe6bd84, Fx.sand);
-        if (k.count > 7900) s.flush(842);
+        if (k.count > 7900) {
+          s.flush(842);
+          await progress();
+        }
       }
     s.flush(842);
   }
@@ -702,9 +705,9 @@ function junction(s: Scenery, node: Point) {
   }
 }
 export async function avenues(s: Scenery, progress: Progress) {
-  terrain(s);
+  await terrain(s, progress);
   await progress("Shaping the east bank", 12);
-  eastTerrain(s);
+  await eastTerrain(s, progress);
   await progress("Paving the avenues", 14);
   const streets = designRoads(s.city);
   const joints = new Map<number, number>();
@@ -726,7 +729,10 @@ export async function avenues(s: Scenery, progress: Progress) {
   for (const [i, path] of streets.entries()) {
     if (i > 0 && i % 200 === 0) await progress("Paving the avenues", 14 + Math.floor((i / streets.length) * 6));
     pave(s, path, i, joints, posts, bends);
-    if (s.kit.count > 6500 || path.curved) s.flush(565);
+    if (s.kit.count > 6500 || path.curved) {
+      s.flush(565);
+      await progress();
+    }
   }
   await progress("Connecting the streetlights", 20);
   posts.finish(s);

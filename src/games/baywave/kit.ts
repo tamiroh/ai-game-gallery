@@ -174,12 +174,31 @@ export function tone(c: number, f: number) {
   );
 }
 export const pick = <T>(random: () => number, items: readonly T[]) => items[Math.floor(random() * items.length)];
-const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = ([x, y, z]: V): V => {
-  const s = 1 / (Math.hypot(x, y, z) || 1);
-  return [x * s, y * s, z * s];
-};
+const vector = (): V => [0, 0, 0];
+function set(out: V, x: number, y: number, z: number) {
+  out[0] = x;
+  out[1] = y;
+  out[2] = z;
+  return out;
+}
+const sub = (out: V, a: V, b: V) => set(out, a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const cross = (out: V, a: V, b: V) =>
+  set(out, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+function unit(p: V) {
+  const s = 1 / (Math.hypot(p[0], p[1], p[2]) || 1);
+  return set(p, p[0] * s, p[1] * s, p[2] * s);
+}
+const edgeA = vector(),
+  edgeB = vector(),
+  faceNormal = vector();
+const corners = cube.map(vector);
+const rim = [vector(), vector(), vector(), vector()];
+const rodAxis = vector(),
+  tangent = vector(),
+  bitangent = vector();
+const vertical: V = [0, 1, 0],
+  forward: V = [0, 0, 1];
+const normalOf = (a: V, b: V, c: V) => unit(cross(faceNormal, sub(edgeA, b, a), sub(edgeB, c, a)));
 const circles = new Map<number, Float64Array>();
 function circle(segments: number) {
   const saved = circles.get(segments);
@@ -222,6 +241,70 @@ function ovalProfile(n: number, m: number, power: number) {
 }
 const matrix = new T.Matrix4();
 const euler = new T.Euler();
+class MeshBuffers {
+  positions: Float32Array;
+  normals: Int8Array;
+  uv: Uint16Array;
+  colors: Uint16Array;
+  triangles: Uint32Array;
+  constructor(capacity: number) {
+    this.positions = new Float32Array(3 * capacity);
+    this.normals = new Int8Array(3 * capacity);
+    this.uv = new Uint16Array(2 * capacity);
+    this.colors = new Uint16Array(4 * capacity);
+    this.triangles = new Uint32Array((9 * capacity) / 2);
+  }
+  grow() {
+    const n = this.positions.length * 2;
+    const positions = new Float32Array(n);
+    const normals = new Int8Array(n);
+    const uv = new Uint16Array(this.uv.length * 2);
+    const colors = new Uint16Array(this.colors.length * 2);
+    positions.set(this.positions);
+    normals.set(this.normals);
+    uv.set(this.uv);
+    colors.set(this.colors);
+    this.positions = positions;
+    this.normals = normals;
+    this.uv = uv;
+    this.colors = colors;
+  }
+}
+function bounds(points: Float32Array) {
+  const sphere = new T.Sphere();
+  sphere.radius = 0;
+  if (!points.length) return sphere;
+  let left = points[0],
+    right = left,
+    bottom = points[1],
+    top = bottom,
+    near = points[2],
+    far = near;
+  for (let i = 3; i < points.length; i += 3) {
+    const x = points[i],
+      y = points[i + 1],
+      z = points[i + 2];
+    if (x < left) left = x;
+    if (x > right) right = x;
+    if (y < bottom) bottom = y;
+    if (y > top) top = y;
+    if (z < near) near = z;
+    if (z > far) far = z;
+  }
+  const center = sphere.center.set((left + right) / 2, (bottom + top) / 2, (near + far) / 2);
+  let radiusSq = 0;
+  for (let i = 0; i < points.length; i += 3) {
+    const x = center.x - points[i],
+      y = center.y - points[i + 1],
+      z = center.z - points[i + 2];
+    const d = x * x + y * y + z * z;
+    if (d > radiusSq) radiusSq = d;
+  }
+  sphere.radius = Math.sqrt(radiusSq);
+  return sphere;
+}
+const empty = new MeshBuffers(0);
+let spare: MeshBuffers | undefined;
 export class Kit {
   constructor(private readonly adaptive = false) {}
   private edits: number[] = [];
@@ -238,11 +321,11 @@ export class Kit {
       const a = edits[i++],
         b = edits[i++],
         n = edits[i++];
-      for (; read < a; read++) small[write++] = this.triangles[read];
+      for (; read < a; read++) small[write++] = this.buffers.triangles[read];
       for (let j = 0; j < n; j++) small[write++] = edits[i++];
       read = b;
     }
-    small.set(this.triangles.subarray(read, this.indices), write);
+    small.set(this.buffers.triangles.subarray(read, this.indices), write);
     return new T.BufferAttribute(small, 1);
   }
   private trimBox(w: number, h: number, d: number) {
@@ -255,7 +338,7 @@ export class Kit {
       const left = shortest === w ? 1 : shortest === h ? 4 : 0;
       this.edits.push(start, this.indices, 12);
       for (const face of [left, left === 4 ? 5 : left + 2])
-        for (let j = 0; j < 6; j++) this.edits.push(this.triangles[start + face * 6 + j]);
+        for (let j = 0; j < 6; j++) this.edits.push(this.buffers.triangles[start + face * 6 + j]);
     }
   }
   private trimRod(start: number, r: number, end: number, segments: number, caps: boolean, a: V, b: V, round: boolean) {
@@ -268,7 +351,7 @@ export class Kit {
     const n = Math.min(segments, radius < 0.18 ? 4 : radius < 0.56 ? 6 : 10);
     const close = caps && radius >= 0.132;
     if (n === segments && close === caps) return;
-    const base = this.triangles[start];
+    const base = this.buffers.triangles[start];
     this.edits.push(start, this.indices, 6 * (close ? 2 * n - 2 : n));
     const stride = round ? 2 : 4;
     for (let j = 0; j < n; j++) {
@@ -305,39 +388,32 @@ export class Kit {
       }
     }
   }
-  private positions = new Float32Array(768);
-  private normals = new Int8Array(768);
-  private uv = new Uint16Array(512);
-  private colors = new Uint16Array(1024);
+  private buffers = empty;
   private extended = false;
-  private triangles = new Uint32Array(1152);
   private vertices = 0;
   private indices = 0;
   private expand() {
-    const n = this.vertices * 2;
-    const positions = new Float32Array(3 * n);
-    const normals = new Int8Array(3 * n);
-    const uv = new Uint16Array(2 * n);
-    const colors = new Uint16Array(4 * n);
-    positions.set(this.positions);
-    this.positions = positions;
-    normals.set(this.normals);
-    this.normals = normals;
-    colors.set(this.colors);
-    this.colors = colors;
-    uv.set(this.uv);
-    this.uv = uv;
+    if (this.buffers === empty) {
+      this.buffers = spare ?? new MeshBuffers(256);
+      spare = undefined;
+    } else this.buffers.grow();
+  }
+  release() {
+    if (this.vertices || this.indices || this.buffers === empty) return;
+    const data = this.buffers;
+    if (data.positions.length <= 3 * 65536 && (!spare || spare.positions.length < data.positions.length)) spare = data;
+    this.buffers = empty;
   }
   private append(a: number, b: number, c: number) {
     const i = this.indices;
-    if (i === this.triangles.length) {
+    if (i === this.buffers.triangles.length) {
       const more = new Uint32Array(i * 2);
-      more.set(this.triangles);
-      this.triangles = more;
+      more.set(this.buffers.triangles);
+      this.buffers.triangles = more;
     }
-    this.triangles[i] = a;
-    this.triangles[i + 1] = b;
-    this.triangles[i + 2] = c;
+    this.buffers.triangles[i] = a;
+    this.buffers.triangles[i + 1] = b;
+    this.buffers.triangles[i + 2] = c;
     this.indices = i + 3;
   }
   private x = 0;
@@ -347,6 +423,9 @@ export class Kit {
   private sin = 0;
   get count() {
     return this.indices / 3;
+  }
+  get vertexCount() {
+    return this.vertices;
   }
   local(x: number, y: number, z: number, angle: number, action: () => void) {
     const ox = this.x,
@@ -370,9 +449,9 @@ export class Kit {
     const first = this.vertices * 3;
     action();
     for (let i = first; i < this.vertices * 3; i += 3) {
-      this.positions[i] = this.x + (this.positions[i] - this.x) * factor;
-      this.positions[i + 1] = this.y + (this.positions[i + 1] - this.y) * factor;
-      this.positions[i + 2] = this.z + (this.positions[i + 2] - this.z) * factor;
+      this.buffers.positions[i] = this.x + (this.buffers.positions[i] - this.x) * factor;
+      this.buffers.positions[i + 1] = this.y + (this.buffers.positions[i + 1] - this.y) * factor;
+      this.buffers.positions[i + 2] = this.z + (this.buffers.positions[i + 2] - this.z) * factor;
     }
   }
   pitch(y: number, angle: number, action: () => void) {
@@ -390,17 +469,17 @@ export class Kit {
         buffer[j + 2] += delta * this.cos;
       }
     };
-    rotate(this.positions, this.x, this.y + y, this.z);
-    rotate(this.normals, 0, 0, 0);
+    rotate(this.buffers.positions, this.x, this.y + y, this.z);
+    rotate(this.buffers.normals, 0, 0, 0);
   }
   private point(p: V, n: V, color: number, fx: number, u: number, v: number) {
     const i = this.vertices,
       j = 3 * i;
-    if (j === this.positions.length) this.expand();
+    if (j === this.buffers.positions.length) this.expand();
     this.vertices = i + 1;
-    const positions = this.positions,
-      normals = this.normals,
-      tint = this.colors;
+    const positions = this.buffers.positions,
+      normals = this.buffers.normals,
+      tint = this.buffers.colors;
     positions[j] = this.x + this.cos * p[0] + this.sin * p[2];
     positions[j + 1] = this.y + p[1];
     positions[j + 2] = this.z + this.cos * p[2] - this.sin * p[0];
@@ -412,12 +491,12 @@ export class Kit {
     tint[4 * i + 1] = (color >> 8) & 255;
     tint[4 * i + 2] = color & 255;
     tint[4 * i + 3] = fx;
-    this.uv[2 * i] = u === 0 ? 0 : u === 1 ? 0x3c00 : T.DataUtils.toHalfFloat(u);
-    this.uv[2 * i + 1] = v === 0 ? 0 : v === 1 ? 0x3c00 : T.DataUtils.toHalfFloat(v);
+    this.buffers.uv[2 * i] = u === 0 ? 0 : u === 1 ? 0x3c00 : T.DataUtils.toHalfFloat(u);
+    this.buffers.uv[2 * i + 1] = v === 0 ? 0 : v === 1 ? 0x3c00 : T.DataUtils.toHalfFloat(v);
   }
   quad(a: V, b: V, c: V, d: V, color: number, fx: number = Fx.paint, u = 1, v = 1, offsetU = 0, offsetV = 0) {
     const start = this.vertices;
-    const n = unit(cross(sub(b, a), sub(d, a)));
+    const n = normalOf(a, b, d);
     this.point(a, n, color, fx, offsetU, offsetV);
     this.point(b, n, color, fx, offsetU + u, offsetV);
     this.point(c, n, color, fx, offsetU + u, offsetV + v);
@@ -445,17 +524,11 @@ export class Kit {
       for (let j = 0; j <= ny; j++)
         for (let i = 0; i <= nx; i++) {
           const k = i + stride * j;
-          const u = sub(grid[i === nx ? k : k + 1], grid[i === 0 ? k : k - 1]);
-          const v = sub(grid[j === ny ? k : k + stride], grid[j === 0 ? k : k - stride]);
-          const n = unit(face ? cross(v, u) : cross(u, v));
-          this.point(
-            grid[k],
-            n,
-            shade(i / nx, j / ny),
-            fx,
-            offsetX + (uvWidth * i) / nx,
-            offsetY + (uvHeight * j) / ny,
-          );
+          const color = shade(i / nx, j / ny);
+          const u = sub(edgeA, grid[i === nx ? k : k + 1], grid[i === 0 ? k : k - 1]);
+          const v = sub(edgeB, grid[j === ny ? k : k + stride], grid[j === 0 ? k : k - stride]);
+          const n = unit(face ? cross(faceNormal, v, u) : cross(faceNormal, u, v));
+          this.point(grid[k], n, color, fx, offsetX + (uvWidth * i) / nx, offsetY + (uvHeight * j) / ny);
           if (i * j > 0) {
             const a = start + k - stride - 1,
               b = a + 1,
@@ -474,7 +547,7 @@ export class Kit {
   }
   tri(a: V, b: V, c: V, color: number, fx: number = Fx.paint) {
     const k = this.vertices;
-    const n = unit(cross(sub(b, a), sub(c, a)));
+    const n = normalOf(a, b, c);
     this.point(a, n, color, fx, 0, 0);
     this.point(b, n, color, fx, 1, 0);
     this.point(c, n, color, fx, 0.5, 1);
@@ -482,10 +555,10 @@ export class Kit {
   }
   flat(x: number, y: number, z: number, w: number, d: number, color: number, fx: number = Fx.paint, u = 1, v = 1) {
     this.quad(
-      [x - w / 2, y, z + d / 2],
-      [x + w / 2, y, z + d / 2],
-      [x + w / 2, y, z - d / 2],
-      [x - w / 2, y, z - d / 2],
+      set(corners[0], x - w / 2, y, z + d / 2),
+      set(corners[1], x + w / 2, y, z + d / 2),
+      set(corners[2], x + w / 2, y, z - d / 2),
+      set(corners[3], x - w / 2, y, z - d / 2),
       color,
       fx,
       u,
@@ -506,10 +579,10 @@ export class Kit {
     offsetV = 0,
   ) {
     this.quad(
-      [x - w / 2, y - h / 2, z],
-      [x + w / 2, y - h / 2, z],
-      [x + w / 2, y + h / 2, z],
-      [x - w / 2, y + h / 2, z],
+      set(corners[0], x - w / 2, y - h / 2, z),
+      set(corners[1], x + w / 2, y - h / 2, z),
+      set(corners[2], x + w / 2, y + h / 2, z),
+      set(corners[3], x - w / 2, y + h / 2, z),
       color,
       fx,
       u,
@@ -534,18 +607,21 @@ export class Kit {
     const rotate = rx || ry || rz;
     if (rotate) matrix.makeRotationFromEuler(euler.set(rx, ry, rz, "YXZ"));
     const m = matrix.elements;
-    const points = cube.map(([px, py, pz]): V => {
+    for (let t = 0; t < cube.length; t++) {
+      const [px, py, pz] = cube[t];
       const i = (px * w) / 2,
         j = (py * h) / 2,
         k = (pz * d) / 2;
-      if (!rotate) return [x + i, y + j, z + k];
-      return [
-        x + i * m[0] + j * m[4] + k * m[8],
-        y + i * m[1] + j * m[5] + k * m[9],
-        z + i * m[2] + j * m[6] + k * m[10],
-      ];
-    });
-    for (const [a, b, c, d] of faces) this.quad(points[a], points[b], points[c], points[d], color, fx);
+      if (!rotate) set(corners[t], x + i, y + j, z + k);
+      else
+        set(
+          corners[t],
+          x + i * m[0] + j * m[4] + k * m[8],
+          y + i * m[1] + j * m[5] + k * m[9],
+          z + i * m[2] + j * m[6] + k * m[10],
+        );
+    }
+    for (const [a, b, c, d] of faces) this.quad(corners[a], corners[b], corners[c], corners[d], color, fx);
     if (
       this.adaptive &&
       (fx < Fx.lamp || fx === Fx.brick || fx === Fx.panel || fx === Fx.chrome || fx === Fx.woodgrain)
@@ -554,14 +630,14 @@ export class Kit {
   }
   rod(a: V, b: V, r: number, color: number, fx: number = Fx.paint, segments = 7, end = r, caps = true) {
     const first = this.indices;
-    const axis = unit(sub(b, a));
-    const u = unit(cross(axis, Math.abs(axis[1]) < 0.95 ? [0, 1, 0] : [0, 0, 1])),
-      v = cross(axis, u);
+    const axis = unit(sub(rodAxis, b, a));
+    const u = unit(cross(tangent, axis, Math.abs(axis[1]) < 0.95 ? vertical : forward)),
+      v = cross(bitangent, axis, u);
     const ring = circle(segments);
-    const around = (p: V, s: number, step: number, dir = 1): V => {
+    const around = (out: V, p: V, s: number, step: number, dir = 1) => {
       const i = ring[step * 2] * s,
         j = ring[step * 2 + 1] * dir * s;
-      return [p[0] + i * u[0] + j * v[0], p[1] + i * u[1] + j * v[1], p[2] + i * u[2] + j * v[2]];
+      return set(out, p[0] + i * u[0] + j * v[0], p[1] + i * u[1] + j * v[1], p[2] + i * u[2] + j * v[2]);
     };
     const round =
       segments >= 7 &&
@@ -582,22 +658,23 @@ export class Kit {
       const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       const slope = (r - end) / (length || 1);
       const scale = 1 / Math.sqrt(1 + slope * slope);
-      const offset: V = [axis[0] * slope * scale, axis[1] * slope * scale, axis[2] * slope * scale];
+      const offset = set(rim[2], axis[0] * slope * scale, axis[1] * slope * scale, axis[2] * slope * scale);
       for (let i = 0; i < segments; i++) {
-        const normal = around(offset, scale, i);
-        this.point(around(a, r, i), normal, color, fx, i / segments, 0);
-        this.point(around(b, end, i), normal, color, fx, i / segments, 1);
+        const normal = around(rim[1], offset, scale, i);
+        this.point(around(rim[0], a, r, i), normal, color, fx, i / segments, 0);
+        this.point(around(rim[0], b, end, i), normal, color, fx, i / segments, 1);
         const x = base + 2 * i,
           y = base + 2 * ((i + 1) % segments);
         this.append(x, y, y + 1);
         this.append(x, y + 1, x + 1);
       }
     } else {
-      let l = around(a, r, 0),
-        h = around(b, end, 0);
+      let l = around(rim[0], a, r, 0),
+        h = around(rim[1], b, end, 0);
       for (let i = 1; i <= segments; i++) {
-        const lo = around(a, r, i),
-          hi = around(b, end, i);
+        const slot = (i & 1) * 2;
+        const lo = around(rim[slot], a, r, i),
+          hi = around(rim[slot + 1], b, end, i);
         if (end) this.quad(l, lo, hi, h, color, fx);
         else this.tri(l, lo, b, color, fx);
         l = lo;
@@ -610,9 +687,16 @@ export class Kit {
     }
     const cap = (p: V, rad: number, dir: number) => {
       const start = this.vertices;
-      const n: V = [axis[0] * dir, axis[1] * dir, axis[2] * dir];
+      const n = set(rim[1], axis[0] * dir, axis[1] * dir, axis[2] * dir);
       for (let i = 0; i < segments; i++) {
-        this.point(around(p, rad, i, dir), n, color, fx, 0.5 + 0.5 * ring[i * 2], 0.5 + 0.5 * ring[i * 2 + 1] * dir);
+        this.point(
+          around(rim[0], p, rad, i, dir),
+          n,
+          color,
+          fx,
+          0.5 + 0.5 * ring[i * 2],
+          0.5 + 0.5 * ring[i * 2 + 1] * dir,
+        );
         if (i > 1) this.append(start, start + i - 1, start + i);
       }
     };
@@ -642,23 +726,22 @@ export class Kit {
     const start = this.vertices;
     matrix.makeRotationFromEuler(euler.set(rx, ry, rz, "YXZ"));
     const a = matrix.elements;
-    const rotate = (i: number, j: number, k: number): V => [
-      i * a[0] + j * a[4] + k * a[8],
-      i * a[1] + j * a[5] + k * a[9],
-      i * a[2] + j * a[6] + k * a[10],
-    ];
+    const rotate = (out: V, i: number, j: number, k: number) =>
+      set(out, i * a[0] + j * a[4] + k * a[8], i * a[1] + j * a[5] + k * a[9], i * a[2] + j * a[6] + k * a[10]);
     const first = this.indices;
     const profile = ovalProfile(n, m, power);
     let offset = 0;
     for (let j = 0; j <= m; j++) {
       for (let i = 0; i < n; i++) {
-        const [dx, dy, dz] = rotate(
+        const point = rotate(
+          edgeA,
           (w * profile[offset++]) / 2,
           (h * profile[offset++]) / 2,
           (d * profile[offset++]) / 2,
         );
-        const normal = unit(rotate(profile[offset++] / w, profile[offset++] / h, profile[offset++] / d));
-        this.point([x + dx, y + dy, z + dz], normal, col, fx, i / n, j / m);
+        const normal = unit(rotate(faceNormal, profile[offset++] / w, profile[offset++] / h, profile[offset++] / d));
+        set(point, x + point[0], y + point[1], z + point[2]);
+        this.point(point, normal, col, fx, i / n, j / m);
         const k = start + i + n * j,
           o = start + ((i + 1) % n) + n * j;
         if (j < m) {
@@ -720,24 +803,43 @@ export class Kit {
       );
     }
   }
-  build() {
+  build(temporary = false) {
     const g = new T.BufferGeometry(),
       n = this.vertices;
-    const tint = this.colors.subarray(0, n * 4),
-      idx = this.triangles.subarray(0, this.indices);
-    g.setAttribute("position", new T.BufferAttribute(this.positions.slice(0, n * 3), 3));
-    g.setAttribute("normal", new T.BufferAttribute(this.normals.slice(0, n * 3), 3, true));
-    g.setAttribute("tint", new T.BufferAttribute(this.extended ? tint.slice() : new Uint8Array(tint), 4));
-    g.setAttribute("uv", new T.Float16BufferAttribute(this.uv.subarray(0, n * 2), 2));
-    g.setIndex(new T.BufferAttribute(n > 65535 ? idx.slice() : new Uint16Array(idx), 1));
-    g.computeBoundingSphere();
+    const { positions, normals, colors, triangles } = this.buffers;
+    const tint = colors.subarray(0, n * 4),
+      idx = triangles.subarray(0, this.indices);
+    const points = temporary ? positions.subarray(0, n * 3) : positions.slice(0, n * 3);
+    const directions = temporary ? normals.subarray(0, n * 3) : normals.slice(0, n * 3);
+    let paint: Uint8Array | Uint16Array = tint;
+    let indices: Uint16Array | Uint32Array = idx;
+    if (temporary) {
+      if (!this.extended) {
+        paint = new Uint8Array(tint.buffer, 0, tint.length);
+        paint.set(tint);
+      }
+      if (n <= 65535) {
+        indices = new Uint16Array(idx.buffer, 0, idx.length);
+        indices.set(idx);
+      }
+    } else {
+      paint = this.extended ? tint.slice() : new Uint8Array(tint);
+      indices = n > 65535 ? idx.slice() : new Uint16Array(idx);
+    }
+    g.setAttribute("position", new T.BufferAttribute(points, 3));
+    g.setAttribute("normal", new T.BufferAttribute(directions, 3, true));
+    g.setAttribute("tint", new T.BufferAttribute(paint, 4));
+    g.setAttribute("uv", new T.Float16BufferAttribute(this.buffers.uv.subarray(0, n * 2), 2));
+    g.setIndex(new T.BufferAttribute(indices, 1));
+    g.boundingSphere = bounds(points);
     this.vertices = this.indices = 0;
     this.edits.length = 0;
     this.extended = false;
+    if (!this.adaptive) this.release();
     return g;
   }
-  mesh(material: T.Material) {
-    const m = new T.Mesh(this.build(), material);
+  mesh(material: T.Material, temporary = false) {
+    const m = new T.Mesh(this.build(temporary), material);
     m.layers.enable(1);
     return m;
   }

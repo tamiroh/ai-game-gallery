@@ -101,6 +101,35 @@ export class Channels {
   }
 }
 const offsets = [-1, 1, -side, side, side - 1, side + 1, -side + 1, -side - 1];
+const shift = 8;
+const pageSize = 1 << shift;
+const mask = pageSize - 1;
+class RoutePage {
+  key = 0;
+  step = new Int8Array(pageSize);
+  price = new Float32Array(pageSize);
+}
+class RouteScratch {
+  private pages: (RoutePage | undefined)[] = new Array(Math.ceil(size / pageSize));
+  private pool: RoutePage[] = [];
+  private count = 0;
+  reset() {
+    for (let i = 0; i < this.count; i++) this.pages[this.pool[i].key] = undefined;
+    this.count = 0;
+    if (this.pool.length > 1024) this.pool.length = 1024;
+  }
+  page(id: number) {
+    const key = id >> shift;
+    const existing = this.pages[key];
+    if (existing) return existing;
+    const slot = this.count++;
+    const page = (this.pool[slot] ??= new RoutePage());
+    page.key = key;
+    page.step.fill(0);
+    this.pages[key] = page;
+    return page;
+  }
+}
 class Queue {
   data: number[] = [];
   weights: number[] = [];
@@ -138,12 +167,9 @@ class Queue {
 }
 export class Guide {
   private cost = new Uint8Array(size);
-  private previous = new Int8Array(size);
   private land: Directions;
   private sea?: Directions;
-  private price = new Float32Array(size);
-  private visited = new Int16Array(size);
-  private search = 0;
+  private scratch = new RouteScratch();
   private ranks = new Map<number, Point & { meters: number }>();
   constructor(
     city: City,
@@ -207,21 +233,25 @@ export class Guide {
     }
     for (const r of city.obstacles) if (r.bottom <= height(r.x, r.z) + 1.7) mark(r, 0, 1.2);
     const start = this.nearest(spawn, this.cost);
-    const queue = new Int32Array(this.price.buffer);
-    queue[0] = start;
-    this.visited[start] = 1;
-    let count = 1;
-    for (let i = 0; i < count; i++) {
-      for (let j = 0; j < 4; j++) {
-        const id = queue[i] + offsets[j];
-        if (this.cost[id] && !this.visited[id]) {
-          queue[count++] = id;
-          this.visited[id] = 1;
+    const visited = new Uint8Array(Math.ceil(size / 8));
+    let edge = [start],
+      next: number[] = [];
+    visited[start >> 3] = 1 << (start & 7);
+    while (edge.length) {
+      for (const cell of edge) {
+        for (let j = 0; j < 4; j++) {
+          const id = cell + offsets[j];
+          const flag = 1 << (id & 7);
+          if (this.cost[id] && !(visited[id >> 3] & flag)) {
+            visited[id >> 3] |= flag;
+            next.push(id);
+          }
         }
       }
+      edge.length = 0;
+      [edge, next] = [next, edge];
     }
-    for (let i = 0; i < size; i++) if (!this.visited[i]) this.cost[i] = 0;
-    this.visited.fill(0);
+    for (let i = 0; i < size; i++) if (!(visited[i >> 3] & (1 << (i & 7)))) this.cost[i] = 0;
     this.land = new Directions(side, this.cost);
   }
   private nearest(p: Point, cost: Uint8Array) {
@@ -329,13 +359,10 @@ export class Guide {
     const start = this.nearest(from, cost),
       target = this.nearest(to, cost);
     if (start < 0 || target < 0) return [];
-    if (this.search >= 32767) {
-      this.visited.fill(0);
-      this.search = 0;
-    }
-    const search = ++this.search;
-    this.price[start] = 0;
-    this.visited[start] = search;
+    const scratch = this.scratch;
+    const first = scratch.page(start);
+    first.price[start & mask] = 0;
+    first.step[start & mask] = 1;
     const frontier = new Queue();
     frontier.push(start, 0);
     const col = target % side,
@@ -349,29 +376,35 @@ export class Guide {
       if (n === target) {
         const points: Point[] = [to];
         let last = 0;
-        for (let k = n; k !== start; k -= offsets[this.previous[k]]) {
-          const dir = offsets[this.previous[k]];
+        for (let k = n; k !== start;) {
+          const dir = offsets[Math.abs(scratch.page(k).step[k & mask]) - 1];
           if (dir !== last) points.push(point(k));
           last = dir;
+          k -= dir;
         }
         points.push(point(start), { ...from });
+        scratch.reset();
         return points.reverse();
       }
-      if (this.visited[n] === -search) continue;
-      this.visited[n] = -search;
+      const here = scratch.page(n);
+      if (here.step[n & mask] < 0) continue;
+      here.step[n & mask] *= -1;
+      const base = here.price[n & mask];
       for (let j = 0; j < 8; j++) {
         const off = offsets[j],
           q = n + off;
-        if (!cost[q] || this.visited[q] === -search) continue;
+        if (!cost[q]) continue;
+        const page = scratch.page(q);
+        const slot = q & mask;
+        if (page.step[slot] < 0) continue;
         if (j > 3) {
           const delta = off > 0 ? side : -side;
           if (!cost[n + delta] || !cost[q - delta]) continue;
         }
-        const price = this.price[n] + cost[q] * (j > 3 ? 1.414 : 1);
-        if (this.visited[q] === search && price >= this.price[q]) continue;
-        this.visited[q] = search;
-        this.previous[q] = j;
-        this.price[q] = price;
+        const price = base + cost[q] * (j > 3 ? 1.414 : 1);
+        if (page.step[slot] && price >= page.price[slot]) continue;
+        page.step[slot] = j + 1;
+        page.price[slot] = price;
         const u = q % side,
           v = Math.floor(q / side);
         if (estimate) frontier.push(q, price + estimate(u, v));
@@ -382,6 +415,7 @@ export class Guide {
         }
       }
     }
+    scratch.reset();
     return [];
   }
 }

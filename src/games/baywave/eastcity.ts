@@ -1,4 +1,5 @@
 import { publicGardens } from "./public-gardens";
+import type { Progress } from "./districts";
 import { Fx, pick } from "./kit";
 import { dice, type Point } from "./map";
 import { westStreets, eastStreets, streetLines, inCivicSite } from "./eastbank";
@@ -209,7 +210,7 @@ function block(s: Scenery, trees: Planting, b: Block) {
     coreD = depth - inner * 2;
   plazas(s, trees, b, coreW, coreD, false, theme);
 }
-export function eastCity(s: Scenery) {
+export async function eastCity(s: Scenery, progress: Progress) {
   const plants = new Planting(s);
   for (const xs of [westStreets, eastStreets]) {
     for (let j = 1; j < streetLines.length; j++)
@@ -220,6 +221,7 @@ export function eastCity(s: Scenery) {
         const seed = 3885167 + 15232 * x + 35876 * z;
         block(s, plants, { x, z, width: xs[i] - xs[i - 1], depth: streetLines[j] - streetLines[j - 1], seed });
         s.flush(1013);
+        await progress();
       }
   }
   plants.finish();

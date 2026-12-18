@@ -5,6 +5,8 @@ import { grid, height, clamp, type Point } from "./map";
 export type Surface = "stone" | "wood" | "sand" | "grass" | "road";
 const { width, depth, north, west } = grid;
 const turf = 128;
+const shift = 6;
+const blockSize = 1 << shift;
 const index = (x: number, z: number) => (Math.floor(z) - north) * width + Math.floor(x) - west;
 const material: Record<number, Surface> = {
   [Fx.rubber]: "stone",
@@ -28,12 +30,37 @@ const walkable = new Uint8Array(Fx.rink + 1);
 for (const key of Object.keys(material)) walkable[Number(key)] = 1;
 export class Ground {
   private cells = new Uint8Array(width * depth);
+  private blocks?: Uint32Array;
+  compact() {
+    if (this.blocks) return;
+    const cells = this.cells;
+    const blocks = new Uint32Array(cells.length / blockSize);
+    let size = 0;
+    for (let i = 0; i < cells.length; i += blockSize) {
+      const value = cells[i];
+      let j = i + 1;
+      while (j < i + blockSize && cells[j] === value) j++;
+      if (j === i + blockSize) blocks[i >> shift] = value;
+      else {
+        blocks[i >> shift] = 256 + size;
+        cells.copyWithin(size, i, i + blockSize);
+        size += blockSize;
+      }
+    }
+    this.blocks = blocks;
+    this.cells = cells.slice(0, size);
+  }
+  private sample(i: number) {
+    if (!this.blocks) return this.cells[i];
+    const block = this.blocks[i >> shift];
+    return block < 256 ? block : this.cells[block - 256 + (i & (blockSize - 1))];
+  }
   at(p: Point): Surface {
-    const id = this.cells[index(p.x, p.z)];
+    const id = this.sample(index(p.x, p.z));
     return id >= turf ? "grass" : (material[id] ?? "stone");
   }
   grassLevel(x: number, z: number) {
-    const id = this.cells[index(x, z)];
+    const id = this.sample(index(x, z));
     return id >= turf ? height(x, z) + (id - turf - 64) / 160 : null;
   }
   add(geometry: BufferGeometry) {

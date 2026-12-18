@@ -1,4 +1,5 @@
 import { loadingBay } from "./workshops";
+import type { Progress } from "./districts";
 import { bluePool } from "./pearl-rise";
 import { isEastBridge, strand, river } from "./eastbank";
 import { pavement as finishRoad } from "./pavement";
@@ -28,7 +29,7 @@ function lamp(k: Kit, x: number, z: number, face: number, h = 6.4) {
     k.box(0, h + 0.068, 1.39, 0.36, 0.08, 1.036, 0xffdc94, Fx.lamp);
   });
 }
-export function streets(s: Scenery) {
+export async function streets(s: Scenery, progress: Progress) {
   const k = s.kit,
     city = s.city;
   for (const { x, z, w, d } of core) {
@@ -110,9 +111,13 @@ export function streets(s: Scenery) {
       }
       fence(left, b);
     }
-    if (k.count > 4700 || distant) s.flush(573);
+    if (k.count > 4700 || distant) {
+      s.flush(573);
+      await progress();
+    }
   }
   s.flush(682);
+  await progress();
   const width = 11.8;
   for (const n of city.nodes) road(k, n.x, n.z, width, width);
   for (const [a, b] of city.ways) {
@@ -152,7 +157,10 @@ export function streets(s: Scenery) {
     if (![34, -114].includes(z) && ![-4, 226].includes(x)) {
       for (let i = -3; i <= 3; i++) mark(i * 6.4, 0, 3.32, 0.139);
     }
-    if (k.count > 15781) s.flush(933);
+    if (k.count > 15781) {
+      s.flush(933);
+      await progress();
+    }
     s.detail(x, z, 123, (k) => {
       finishRoad(k, a, b, width, alongX ? z === 34 || z === -114 : x === -4 || x === 226, true);
       for (const side of [-1, 1]) {
@@ -168,6 +176,7 @@ export function streets(s: Scenery) {
     });
   }
   s.flush(991);
+  await progress();
   centerLights(s);
   ground(k, 6.98, 190, 9.8, 311, 0.003, 0xc2946b, Fx.deck);
   for (let j = 0; j < 17; j++) {

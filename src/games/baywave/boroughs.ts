@@ -250,7 +250,13 @@ function pineBranches(k: Kit, t: Tree) {
     );
   }
 }
-function greenery(s: Scenery, streets: Avenue[], roads: SpatialIndex<Region>, plots: Parcel[]) {
+async function greenery(
+  s: Scenery,
+  streets: Avenue[],
+  roads: SpatialIndex<Region>,
+  plots: Parcel[],
+  progress: Progress,
+) {
   const trees: Tree[] = [];
   const rng = dice(912);
   const add = (x: number, z: number, size: number, pine: boolean) => {
@@ -309,6 +315,7 @@ function greenery(s: Scenery, streets: Avenue[], roads: SpatialIndex<Region>, pl
       }
     }
     s.flush(630);
+    await progress();
   }
   for (const part of group(
     trees.filter((t) => t.pine),
@@ -385,7 +392,7 @@ export async function boroughs(s: Scenery, roads: Avenue[], progress: Progress) 
   const clear = regions(space, 18);
   const parcels = plan(s, roads, clear);
   await progress("Planting the sidewalks", 36);
-  greenery(s, roads, clear, parcels);
+  await greenery(s, roads, clear, parcels, progress);
   const homes = parcels.filter((p) => p.yard !== undefined);
   for (const home of homes) chooseEntrance(s, home);
   await progress("Lining the avenues", 38);
@@ -395,6 +402,7 @@ export async function boroughs(s: Scenery, roads: Avenue[], progress: Progress) 
       facade(s.kit, parcel, s.view.lamps);
     }
     s.flush(783);
+    await progress();
   }
   for (const part of group(parcels, 88)) {
     const p = part[0];
